@@ -356,3 +356,5 @@ A tab overview, handler count or AutomationId alone is not proof that its
 buttons and editable fields are documented. Completion requires zero supported
 controls or editable fields with missing Help coverage, deterministic drift
 detection for future additions and owner runtime/readability acceptance.
+
+Base materials website reference (2026-12-09): existing website.preview destination covers the generated Base materials tab, read-only selector, catalog ownership, source distinction and measurement-range interpretation. No WPF registration change; owner presentation/navigation accepted. Native live delivery and CSP-safe Range rendering verified; existing deterministic JS contracts cover geometry, missing/zero and equal values.

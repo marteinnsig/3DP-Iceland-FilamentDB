@@ -5459,3 +5459,6 @@ Maintenance rule: every build must add one new top entry here and keep the detai
   Excel and governed recovery contracts unchanged.
 - Owner runtime accepted zero unlinked Materials, conditional recovery controls
   and Full Data Verification 345/345.
+
+## Accepted — Base materials website reference (2026-12-09)
+Native Base materials page before Manufacturers: full polymer names, saved public printing/drying/catalog guidance, sourced material/storage background and independent per-filament mean/min–max/count. Flexible condition and Flexural comparison-key isolation preserved. CSP-safe SVG intervals show the gold mean on each row's min–max scale; equal values show one marker and No spread. Help and deterministic acceptance updated; no new WPF input or expanded scenario authorization. Debug/Release, Help/docs and Full Verification 509/509 PASS; final Range builds have zero warnings/errors. Owner accepted the page and correction; native FTPS, exact HTTPS/CSP/PDF and live browser verification PASS. The homepage overview was also updated through the active native SQLite template. See BASE_MATERIALS_WEBSITE_ACCEPTANCE.md.

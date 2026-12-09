@@ -392,3 +392,6 @@ Existing Engineering Whitepaper Help documents Izod/Charpy coverage and website 
 
 ## v70.0.5
 website.preview owns Izod/Charpy hover/click/keyboard evidence, pinned scrolling, same-method MaterialID ownership and grouped-result limits. Static bottom list retired; no new WPF control or editor. Owner accepted the reviewed preview presentation on 2026-11-05; normal Release promoted.
+
+## Base materials website reference — 2026-12-09
+Existing website.preview owns generated #base-materials navigation, saved public catalog settings, source-linked general/storage guidance and independent mean/min–max/count semantics. Base Materials app editing is unchanged; no new WPF field, editor, AutomationId or mutating scenario. Local profile paths are excluded. Read-only website select baseMaterialSelect is covered by website.preview and deterministic DOM/aggregation checks. Owner accepted presentation/navigation and the Range correction; native publication and independent HTTPS/CSP/browser verification passed.

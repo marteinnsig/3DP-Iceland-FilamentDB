@@ -19,6 +19,7 @@
   <ItemGroup>
     <EmbeddedResource Include="Assets\Website\FlexibleTestingPortal.html" />
     <EmbeddedResource Include="Assets\Website\HorizontalBarCharts.js" />
+    <EmbeddedResource Include="Assets\Website\BaseMaterialsWebsite.js" />
     <Content Include="..\..\LICENSE" Link="LICENSE">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

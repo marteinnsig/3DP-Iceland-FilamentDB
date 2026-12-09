@@ -211,6 +211,7 @@ public sealed class WebsiteVerificationService
             "portalPagePricing",
             "portalPageExperimental",
             "portalPageManufacturers",
+            "portalPageBaseMaterials",
             PrintingPriceCalculatorPortalService.PortalPageId,
             "portalPageReports",
             "portalPageMethodology",

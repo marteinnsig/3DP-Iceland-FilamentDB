@@ -1997,6 +1997,12 @@ internal static class HelpContentCatalog
             Generate Preview validates the active SQLite template and current canonical data, automatically rebuilds missing or stale
             eligible public reports, and writes index-test.html. It also writes export-manifest.txt and a timestamped ExportLogs entry.
             Main Website DATA includes every active, non-archived MaterialID; public-report checkboxes control linked report artifacts.
+            Base materials opens a read-only reference page in the generated website, with the full polymer name below each known abbreviation.
+            Saved category, printing, cooling, drying and
+            enclosure guidance comes from Configuration > Base Materials. Source-linked background and storage advice is separate
+            from app recommendations. Select a base material on the website; mean/min–max/count use independently available public
+            filament means, matching Average by material type without specimen pooling. Main-page filters do not restrict this page.
+            Missing values show Not measured; zero is retained. Local printer/slicer profile paths are never published.
             Website bar charts are horizontal, with material names beside the bars and values at their ends. Tensile and Impact
             keep separate orientation colors and horizontal SD whiskers. Hover or click a bar for its existing evidence details.
             Izod and Charpy bars show each material's saved same-method dates, mean, SD, CV%, Samples, Confidence and

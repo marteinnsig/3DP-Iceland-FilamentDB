@@ -3615,3 +3615,9 @@ Restored the prior writable deferred-focus editor, preserving selection, save an
 Owner reports the first-character delay in Materials too and explicitly stops further latency work.
 Debug/Release zero warnings/errors; Help and diff gates PASS. No further focus optimization or bridge retirement in this batch.
 The existing bridge remains a supported column/selection adapter; v67.0.11 is deferred by this owner decision.
+
+## Complete — Base materials website reference (owner accepted and published 2026-12-09)
+
+Bounded website addition; accepted application identity and existing major closure remain unchanged.
+- **Implementation — software verified:** add a native Base materials hash page from the saved catalog, with full polymer names below abbreviations and source-linked general material/drying/storage guidance and mean/min/max/count of existing public verified material summaries, matching Average by material membership. Preserve absent versus measured-zero values and independent test/orientation populations.
+- **Acceptance and delivery — complete:** 28 catalog materials have full names/background, saved public guidance and independent summary statistics. Debug/Release, aggregation/escaping/reused-template/navigation, Help/docs and Full Verification 509/509 PASS. Owner accepted the page and CSP-safe SVG Range correction. Native FTPS published the latest saved data and related public reports; exact HTTPS/CSP/PDF parity and live browser rendering PASS. Homepage overview updated in the active SQLite template. Existing guarded publication and backup policy retained; no installer release or measurement edits. See BASE_MATERIALS_WEBSITE_ACCEPTANCE.md.
