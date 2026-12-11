@@ -12,7 +12,7 @@ using System.Text.Json;
 
 namespace FilamentDbApp.Services;
 
-public sealed class FtpsWebsitePublisherService
+public sealed partial class FtpsWebsitePublisherService
 {
     public const int DefaultPort = 21;
     public const string BackupRoot = "/backups";
@@ -41,10 +41,11 @@ public sealed class FtpsWebsitePublisherService
     }
 
     public sealed record ConnectionProbe(bool Connected, string CertificateSubject, string Message);
-    public sealed record PublishFile(string LocalPath, string RemotePath);
-    public sealed record PublishResult(string BackupFolder, IReadOnlyList<string> PublishedFiles);
     public sealed record PublishProgress(string Phase, int Completed, int Total, string RemotePath);
-    public sealed record PlanPublishResult(string BackupFolder, string BaselineFolder, int PlannedFiles, int UnchangedFiles, int StagedFiles, int ActivatedFiles, long TotalBytes, int TransferWorkers, double StagingSeconds, double ActivationSeconds, bool DeltaBaselineUsed);
+    public sealed record PlanPublishResult(string BackupFolder, string BaselineFolder, int PlannedFiles, int UnchangedFiles, int StagedFiles, int ActivatedFiles, long TotalBytes, int TransferWorkers, double StagingSeconds, double ActivationSeconds, bool DeltaBaselineUsed)
+    {
+        public string SecuritySummary { get; init; } = string.Empty;
+    }
     public sealed record ProductionBackupSummary(string BackupFolder, string CreatedAtUtc, int Files, long PreviousBytes);
     public sealed record RestoreResult(string SourceBackupFolder, string RecoveryBackupFolder, int RestoredFiles, int RemovedFiles, long RestoredBytes);
 
@@ -65,76 +66,6 @@ public sealed class FtpsWebsitePublisherService
         }
     }
 
-    public PublishResult Publish(string password, IReadOnlyList<PublishFile> files)
-    {
-        using var client = CreateClient(password, _ => { });
-        client.Connect();
-        EnsureDirectory(client, BackupRoot);
-        EnsureDirectory(client, "/manufacturers");
-        var stamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss");
-        var backupFolder = $"{BackupRoot}/website_{stamp}";
-        EnsureDirectory(client, backupFolder);
-
-        var temporaryPaths = new Dictionary<string, string>(StringComparer.Ordinal);
-        var backupPaths = new Dictionary<string, string>(StringComparer.Ordinal);
-        var replacedPaths = new List<string>();
-        try
-        {
-            foreach (var file in files)
-            {
-                if (!File.Exists(file.LocalPath)) throw new FileNotFoundException("A production export file is missing.", file.LocalPath);
-                if (client.FileExists(file.RemotePath))
-                {
-                    var backupPath = $"{backupFolder}/{file.RemotePath.Trim('/').Replace('/', '_')}";
-                    using var backup = new MemoryStream();
-                    if (!client.DownloadStream(backup, file.RemotePath)) throw new IOException($"Could not download remote backup source {file.RemotePath}.");
-                    backup.Position = 0;
-                    var status = client.UploadStream(backup, backupPath, FtpRemoteExists.NoCheck, createRemoteDir: false);
-                    if (status != FtpStatus.Success || client.GetFileSize(backupPath) != backup.Length) throw new IOException($"Remote backup validation failed for {file.RemotePath}.");
-                    backupPaths[file.RemotePath] = backupPath;
-                }
-
-                var temporaryPath = file.RemotePath + ".uploading-" + Guid.NewGuid().ToString("N");
-                var uploadStatus = client.UploadFile(file.LocalPath, temporaryPath, FtpRemoteExists.NoCheck, createRemoteDir: false, FtpVerify.None);
-                if (uploadStatus != FtpStatus.Success || client.GetFileSize(temporaryPath) != new FileInfo(file.LocalPath).Length) throw new IOException($"Uploaded size validation failed for {file.RemotePath}.");
-                temporaryPaths[file.RemotePath] = temporaryPath;
-            }
-
-            foreach (var file in files)
-            {
-                replacedPaths.Add(file.RemotePath);
-                if (!client.MoveFile(temporaryPaths[file.RemotePath], file.RemotePath, FtpRemoteExists.Overwrite)) throw new IOException($"Could not activate {file.RemotePath}.");
-                temporaryPaths.Remove(file.RemotePath);
-            }
-
-            DisconnectBestEffort(client);
-            return new PublishResult(backupFolder, files.Select(file => file.RemotePath).ToList());
-        }
-        catch
-        {
-            foreach (var remotePath in replacedPaths.AsEnumerable().Reverse())
-            {
-                try
-                {
-                    if (!backupPaths.TryGetValue(remotePath, out var backupPath)) continue;
-                    using var original = new MemoryStream();
-                    if (!client.DownloadStream(original, backupPath)) continue;
-                    original.Position = 0;
-                    client.UploadStream(original, remotePath, FtpRemoteExists.Overwrite, createRemoteDir: false);
-                }
-                catch { }
-            }
-            throw;
-        }
-        finally
-        {
-            foreach (var temporaryPath in temporaryPaths.Values)
-            {
-                try { if (client.IsConnected && client.FileExists(temporaryPath)) client.DeleteFile(temporaryPath); } catch { }
-            }
-        }
-    }
-
     public PlanPublishResult PublishPlan(
         string password,
         WebsiteProductionPublishPlan plan,
@@ -146,14 +77,27 @@ public sealed class FtpsWebsitePublisherService
         ValidateLocalArtifacts(plan.Files, progress);
         using var client = CreateClient(password, _ => { });
         ConnectWithRetry(client);
+        progress?.Report(new PublishProgress("Preparing exact CSP hashes", 0, 1, string.Empty));
+        var csp = PrepareManagedCsp(client, plan);
         ExecuteControlOperationWithRetry(client, () => EnsureDirectoryTree(client, BackupRoot));
         var deploymentMode = string.Equals(plan.Schema, WebsiteProductionPublishPlanService.TestSchema, StringComparison.Ordinal) ? "Test" : "Production";
         var deltaSelection = ResolveDeltaPublishSelection(client, deploymentMode, plan, progress);
         var publishFiles = deltaSelection.Files;
+        if (csp?.HasChanges == true)
+        {
+            var changed = publishFiles.Select(file => file.RemotePath).ToHashSet(StringComparer.Ordinal);
+            changed.Add(csp.PagePath);
+            // Keep the governed entry-last ordering and a real content predecessor in the
+            // backup manifest even for a security-only repair of an unchanged page.
+            changed.Add(deploymentMode == "Test" ? WebsiteProductionPublishPlanService.TestEntryRemotePath : MainRemotePath);
+            publishFiles = plan.Files.Where(file => changed.Contains(file.RemotePath)).ToArray();
+        }
         if (publishFiles.Count == 0)
         {
+            csp?.VerifyUnchangedDeployment();
             DisconnectBestEffort(client);
-            return new PlanPublishResult(string.Empty, deltaSelection.BaselineFolder, plan.Files.Count, plan.Files.Count, 0, 0, 0, 1, 0, 0, true);
+            return new PlanPublishResult(string.Empty, deltaSelection.BaselineFolder, plan.Files.Count, plan.Files.Count, 0, 0, 0, 1, 0, 0, true)
+            { SecuritySummary = ManagedCspSummary(csp) };
         }
 
         var stamp = DateTime.Now.ToString("yyyy-MM-dd_HHmmss_fff");
@@ -177,6 +121,8 @@ public sealed class FtpsWebsitePublisherService
         DeploymentBackupManifest? backupManifest = null;
         try
         {
+            csp?.Stage(backupFolder);
+            progress?.Report(new PublishProgress("Security backup and staging verified", 1, 1, csp?.Security.RemotePath ?? string.Empty));
             var stagingTimer = Stopwatch.StartNew();
             DisconnectForParallelWorkers(client);
 
@@ -278,6 +224,7 @@ public sealed class FtpsWebsitePublisherService
                 Mode = deploymentMode,
                 CreatedAtUtc = DateTime.UtcNow.ToString("O"),
                 SourcePlanVersion = plan.Version,
+                ManagedCsp = csp?.Security,
                 Files = manifestEntries,
                 PublishedArtifacts = plan.Files.Select(file => new DeploymentPublishedArtifact
                 {
@@ -290,10 +237,12 @@ public sealed class FtpsWebsitePublisherService
             ExecuteControlOperationWithRetry(client, () => UploadManifest(client, backupFolder + "/" + BackupManifestFileName, backupManifest));
 
             publishPhase = "sequential activation";
+            csp?.Activate();
             var activationTimer = Stopwatch.StartNew();
             for (var index = 0; index < publishFiles.Count; index++)
             {
                 var file = publishFiles[index];
+                if (file.RemotePath == csp?.PagePath) csp.RequirePagePredecessor();
                 progress?.Report(new PublishProgress("Activating", index, publishFiles.Count, file.RemotePath));
                 activated.Add(file.RemotePath);
                 ActivateStagedFileWithRetry(client, stagedPaths[file.RemotePath], file.RemotePath, file.Bytes);
@@ -302,6 +251,9 @@ public sealed class FtpsWebsitePublisherService
             }
             activationTimer.Stop();
             activationSeconds = activationTimer.Elapsed.TotalSeconds;
+
+            publishPhase = "independent HTTPS page and CSP verification";
+            csp?.VerifyPublished();
 
             backupManifest.DeploymentCompleted = true;
             publishPhase = "completed backup manifest";
@@ -320,7 +272,7 @@ public sealed class FtpsWebsitePublisherService
                 transferWorkers,
                 stagingSeconds,
                 activationSeconds,
-                deltaSelection.BaselineUsed);
+                deltaSelection.BaselineUsed) { SecuritySummary = ManagedCspSummary(csp) };
         }
         catch (Exception publishError)
         {
@@ -342,6 +294,11 @@ public sealed class FtpsWebsitePublisherService
                     progress?.Report(new PublishProgress("Rolling back", activated.Count - 1 - index, activated.Count, remotePath));
                     try
                     {
+                        if (remotePath == csp?.PagePath)
+                        {
+                            csp.RestorePage(backupFolder);
+                            continue;
+                        }
                         if (backupPaths.TryGetValue(remotePath, out var backupPath))
                         {
                             using var original = new MemoryStream();
@@ -361,6 +318,8 @@ public sealed class FtpsWebsitePublisherService
                         rollbackErrors.Add(remotePath + ": " + ex.Message);
                     }
                 }
+                try { csp?.Rollback(backupFolder, rollbackErrors.Count == 0); }
+                catch (Exception ex) { rollbackErrors.Add("Managed CSP recovery: " + ex.Message); }
             }
 
             if (backupManifest is not null)
@@ -636,6 +595,11 @@ public sealed class FtpsWebsitePublisherService
 
     private static void ValidateManifest(DeploymentBackupManifest manifest, string expectedMode)
     {
+        if (manifest.ManagedCsp is { } security &&
+            (security.RemotePath != "/web.config" || security.AddedScriptHashes < 0 || security.AddedStyleHashes < 0 ||
+             (security.OriginalExisted ? security.OriginalSha256.Length != 64 : security.OriginalSha256.Length != 0) ||
+             (security.Changed ? security.PublishedSha256.Length != 64 : security.PublishedSha256 != security.OriginalSha256)))
+            throw new InvalidOperationException("The managed CSP backup evidence is invalid.");
         if (!string.Equals(manifest.Schema, BackupManifestSchema, StringComparison.Ordinal) ||
             !string.Equals(manifest.Mode, expectedMode, StringComparison.Ordinal) ||
             !manifest.DeploymentCompleted ||
@@ -860,6 +824,9 @@ public sealed class FtpsWebsitePublisherService
         public bool DeploymentCompleted { get; set; }
         public List<DeploymentBackupEntry> Files { get; init; } = new();
         public List<DeploymentPublishedArtifact> PublishedArtifacts { get; init; } = new();
+        // Historical manifests omit this. Manual content reverts deliberately retain the
+        // additive approved hashes, so all supported predecessor pages remain permitted.
+        public WebsiteCspDeployment.Evidence? ManagedCsp { get; init; }
     }
 
     private sealed record DeltaPublishSelection(bool BaselineUsed, string BaselineFolder, IReadOnlyList<WebsiteProductionPublishFile> Files);

@@ -28,11 +28,15 @@ public sealed class WebsiteChartGeneratorService
         var impactRows = new List<Dictionary<string, object?>>();
         var stiffnessRows = new List<Dictionary<string, object?>>();
         var thermalRows = new List<Dictionary<string, object?>>();
+        var torsionRows = new List<Dictionary<string, object?>>();
+        var shrinkageRows = new List<Dictionary<string, object?>>();
 
         foreach (var material in source)
         {
             var common = new Dictionary<string, object?>(material.CommonFields);
             var summary = material.Summary;
+            common["testedStatus"] = summary.TestedStatus;
+            common["isFullyTested"] = summary.IsCompleteEngineeringSummary;
             var profile = new EngineeringScoringService().BuildProfile(summary, FiniteCommonNumber(common, "thermalResultTemperatureC"));
             common["izodMeanKjM2"] = summary.Izod?.MeanKjM2;
             common["charpyMeanKjM2"] = summary.Charpy?.MeanKjM2;
@@ -50,8 +54,22 @@ public sealed class WebsiteChartGeneratorService
             common["scoreCoverage"] = profile.CoverageSummary;
             common["isOverallComparable"] = profile.IsOverallComparable;
             common["scorePolicyVersion"] = profile.ScorePolicyVersion;
+            common["torsionScore"] = summary.Torsion?.Score;
+            common["shrinkageScore"] = summary.Shrinkage?.Score;
+            common["shrinkageReferenceMaximumMm"] = ShrinkageStatistics.RadarMaximumShrinkageMm;
+            common["shrinkageReferenceMaximumPercent"] = ShrinkageStatistics.RadarMaximumShrinkagePercent;
+            common["shrinkageReferencePolicyVersion"] = ShrinkageStatistics.RadarPolicyVersion;
+            common["shrinkageMeanPercent"] = summary.Shrinkage?.MeanShrinkagePercent;
+            common["torsionMeanNm"] = summary.Torsion?.MeanTorqueNm;
+            common["torsionNominalShearMpa"] = summary.Torsion?.MeanNominalShearStressMpa;
+            common["torsionDiameterMm"] = summary.Torsion?.DiameterMm;
+            common["torsionReferenceMaximumNm"] = TorsionProjectionService.ReferenceMaximumNm;
+            common["torsionReferencePolicyVersion"] = TorsionProjectionService.ReferencePolicyVersion;
+            common["flexural"] = material.Flexural;
             izodRows.Add(BuildPendulumRow(common, summary.Izod, profile.IzodScore, material.PendulumResults, "Izod"));
             charpyRows.Add(BuildPendulumRow(common, summary.Charpy, profile.CharpyScore, material.PendulumResults, "Charpy"));
+            torsionRows.Add(BuildTorsionRow(common, summary.Torsion, material.PublishTorsionRawDetails));
+            shrinkageRows.Add(BuildShrinkageRow(common, summary.Shrinkage));
 
             tensileRows.Add(new Dictionary<string, object?>(common)
             {
@@ -92,7 +110,46 @@ public sealed class WebsiteChartGeneratorService
             });
         }
 
-        return new WebsiteChartPayload(tensileRows, impactRows, stiffnessRows, thermalRows) { Izod = izodRows, Charpy = charpyRows };
+        return new WebsiteChartPayload(tensileRows, impactRows, stiffnessRows, thermalRows) { Izod = izodRows, Charpy = charpyRows, Torsion = torsionRows, Shrinkage = shrinkageRows };
+    }
+
+    // Aggregate numerical allowlist only; notes and individual owner readings stay private.
+    private static Dictionary<string, object?> BuildShrinkageRow(Dictionary<string, object?> common, ShrinkageResults? result) => new(common)
+    {
+        ["value"] = NumberValue(result?.MeanShrinkagePercent),
+        ["standardDeviation"] = NumberValue(result?.StandardDeviationSample),
+        ["cvPercent"] = NumberValue(result?.CvPercent),
+        ["samples"] = result?.SampleCount ?? 0,
+        ["confidence"] = result?.Confidence,
+        ["score"] = result?.Score,
+        ["modelLengthMm"] = 80
+    };
+
+    // Explicit numerical/date allowlist: source notes, paths and record serialization never enter public DATA.
+    private static Dictionary<string, object?> BuildTorsionRow(Dictionary<string, object?> common, TorsionMaterialResults? result, bool publishRawDetails)
+    {
+        var row = new Dictionary<string, object?>(common)
+        {
+            ["measuredDate"] = result?.MeasuredDate,
+            ["score"] = result?.Score,
+            ["referenceMaximumNm"] = TorsionProjectionService.ReferenceMaximumNm,
+            ["referencePolicyVersion"] = TorsionProjectionService.ReferencePolicyVersion,
+            ["rawDetailsPublished"] = publishRawDetails
+            ,["diameterMm"] = result?.DiameterMm
+        };
+        foreach (var (key, orientation) in new[] { ("upright", result?.Upright), ("flat", result?.Flat) })
+        {
+            row[key] = NumberValue(orientation?.MeanTorqueNm);
+            row[key + "Err"] = NumberValue(orientation?.SampleStdDevNm);
+            row[key + "NominalShearMpa"] = NumberValue(orientation?.MeanNominalShearStressMpa);
+            row[key + "NominalShearSdMpa"] = NumberValue(orientation?.SampleStdDevMpa);
+            row[key + "CvPercent"] = NumberValue(orientation?.CvPercent);
+            row[key + "Samples"] = orientation?.SampleCount ?? 0;
+            row[key + "Confidence"] = orientation?.Confidence;
+            row[key + "Readings"] = publishRawDetails ? orientation?.RawSamples.Select(raw =>
+                TorsionStatistics.TryParse(raw, out var number) ? (double?)number : null).ToArray() ?? new double?[5] : null;
+        }
+        return row;
     }
 
     private static Dictionary<string, object?> BuildPendulumRow(Dictionary<string, object?> common,
@@ -136,6 +193,8 @@ public sealed record WebsiteChartMaterialInput(
     MaterialResults Summary)
 {
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public bool PublishTorsionRawDetails { get; init; }
+    public IReadOnlyDictionary<string, object?>? Flexural { get; init; }
 }
 
 public sealed record WebsiteChartPayload(
@@ -146,4 +205,6 @@ public sealed record WebsiteChartPayload(
 {
     [JsonPropertyName("izod")] public IReadOnlyList<Dictionary<string, object?>> Izod { get; init; } = Array.Empty<Dictionary<string, object?>>();
     [JsonPropertyName("charpy")] public IReadOnlyList<Dictionary<string, object?>> Charpy { get; init; } = Array.Empty<Dictionary<string, object?>>();
+    [JsonPropertyName("torsion")] public IReadOnlyList<Dictionary<string, object?>> Torsion { get; init; } = Array.Empty<Dictionary<string, object?>>();
+    [JsonPropertyName("shrinkage")] public IReadOnlyList<Dictionary<string, object?>> Shrinkage { get; init; } = Array.Empty<Dictionary<string, object?>>();
 }

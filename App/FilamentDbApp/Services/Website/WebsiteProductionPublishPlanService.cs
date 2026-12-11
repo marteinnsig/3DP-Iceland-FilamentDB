@@ -20,6 +20,7 @@ public sealed class WebsiteProductionPublishPlanService
     public WebsiteProductionPublishPlan Build(string websiteRoot, DateTime generatedAt)
     {
         var root = Path.GetFullPath(websiteRoot);
+        FlexuralWebsitePublicArtifactPolicy.RequirePublishable(IOFile.ReadAllText(IOPath.Combine(root, "index.html")));
         var reportsRoot = Path.Combine(root, "reports");
         var catalogPath = Path.Combine(reportsRoot, PublicEngineeringReportPackageService.CatalogFileName);
         var required = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -86,6 +87,7 @@ public sealed class WebsiteProductionPublishPlanService
     public WebsiteProductionPublishPlan BuildTest(string websiteRoot, DateTime generatedAt)
     {
         var root = Path.GetFullPath(websiteRoot);
+        FlexuralWebsitePublicArtifactPolicy.RequirePublishable(IOFile.ReadAllText(IOPath.Combine(root, "index-test.html")));
         var reportsRoot = Path.Combine(root, "reports");
         var catalogPath = Path.Combine(reportsRoot, PublicEngineeringReportPackageService.CatalogFileName);
         var entryPath = Path.Combine(root, TestEntryFileName);
@@ -181,10 +183,28 @@ public sealed class WebsiteProductionPublishPlanService
         plan.TotalBytes == plan.Files.Sum(entry => entry.Bytes) &&
         plan.Files.Select(entry => entry.RemotePath).Distinct(StringComparer.Ordinal).Count() == plan.Files.Count &&
         plan.Files.All(entry => IsSafeTestRemotePath(entry.RemotePath) && entry.Bytes > 0 && entry.Sha256.Length == 64) &&
+        plan.Files.Count(entry => entry.RemotePath == "/preview/index-test.html") == 1 &&
         string.Equals(plan.Files[^1].RemotePath, TestEntryRemotePath, StringComparison.Ordinal) &&
         plan.Files.Count(entry => string.Equals(entry.RemotePath, TestEntryRemotePath, StringComparison.Ordinal)) == 1;
 
     public bool VerifyForPublish(WebsiteProductionPublishPlan plan) => Verify(plan) || VerifyTest(plan);
+
+    public static bool VerifyManagedConfigurationIsolation()
+    {
+        static WebsiteProductionPublishFile File(string path) => new() { LocalPath = "fixture", RemotePath = path, Bytes = 1, Sha256 = new string('a', 64) };
+        static WebsiteProductionPublishPlan Plan(bool test, params string[] paths) => new()
+        {
+            Schema = test ? TestSchema : Schema, Version = BuildInfo.ShortLabel,
+            PublicMaterials = 1, CatalogEntries = 1, TotalBytes = paths.Length,
+            Files = paths.Select(File).ToList()
+        };
+        var service = new WebsiteProductionPublishPlanService();
+        return service.Verify(Plan(false, "/index.html")) &&
+            !service.Verify(Plan(false, "/web.config", "/index.html")) &&
+            service.VerifyTest(Plan(true, "/preview/index-test.html", TestEntryRemotePath)) &&
+            !service.VerifyTest(Plan(true, "/preview/web.config", "/preview/index-test.html", TestEntryRemotePath)) &&
+            !service.VerifyTest(Plan(true, TestEntryRemotePath));
+    }
 
     public bool VerifyLocalArtifacts(WebsiteProductionPublishPlan plan, string websiteRoot, out string failure)
     {
@@ -236,6 +256,11 @@ public sealed class WebsiteProductionPublishPlanService
                 failure = "A publish-plan artifact changed content after Production generation: " + entry.LocalPath;
                 return false;
             }
+            if (entry.RemotePath is "/index.html" or "/preview/index-test.html")
+            {
+                try { FlexuralWebsitePublicArtifactPolicy.RequirePublishable(IOFile.ReadAllText(fullPath)); }
+                catch (InvalidOperationException ex) { failure = ex.Message; return false; }
+            }
         }
 
         return true;
@@ -280,6 +305,7 @@ public sealed class WebsiteProductionPublishPlanService
 
     private static bool IsSafeRemotePath(string path) =>
         path.StartsWith("/", StringComparison.Ordinal) &&
+        !ContainsServerConfiguration(path) &&
         !path.Contains("..", StringComparison.Ordinal) &&
         !path.Contains('\\') &&
         !path.Contains("index-test.html", StringComparison.OrdinalIgnoreCase) &&
@@ -287,12 +313,17 @@ public sealed class WebsiteProductionPublishPlanService
 
     private static bool IsSafeTestRemotePath(string path) =>
         (string.Equals(path, TestEntryRemotePath, StringComparison.Ordinal) || path.StartsWith(TestRemoteRoot + "/", StringComparison.Ordinal)) &&
+        !ContainsServerConfiguration(path) &&
         !path.Contains("..", StringComparison.Ordinal) &&
         !path.Contains('\\') &&
         !string.Equals(path, "/index.html", StringComparison.OrdinalIgnoreCase) &&
         !path.StartsWith("/reports/", StringComparison.OrdinalIgnoreCase) &&
         !string.Equals(path, "/manufacturers/index.html", StringComparison.OrdinalIgnoreCase) &&
         !path.StartsWith("/backups/", StringComparison.OrdinalIgnoreCase);
+
+    private static bool ContainsServerConfiguration(string path) => path.Split('/').Any(segment =>
+        segment.EndsWith(".config", StringComparison.OrdinalIgnoreCase) ||
+        segment.Equals(".htaccess", StringComparison.OrdinalIgnoreCase) || segment.Equals("_headers", StringComparison.OrdinalIgnoreCase));
 }
 
 public sealed class WebsiteProductionPublishPlan

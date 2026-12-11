@@ -32,9 +32,12 @@ internal static class HelpContentCatalog
 
             The footer shows loaded totals independent of filters. Materials counts all rows. Tensile, Impact and Stiffness count
             material rows with numeric raw readings; empty rows are excluded, zero counts and either orientation is sufficient.
-            Izod and Charpy count distinct materials with recorded readings, including historical energy readings; empty sample slots
-            do not count. Heat counts rows with measurement data. Flexible sessions counts all test sessions, including inactive ones.
-            These counts are not valid-result or individual-specimen totals. Hover over the counts for the same explanation.
+            Izod and Charpy count active materials with valid direct kJ/m² results, matching a freshly generated unfiltered website.
+            Historical energy readings, NB, invalid and excluded samples do not create a numeric result. Torsion counts active
+            materials with a numeric torque result in either orientation; blank rows are excluded and measured zero counts.
+            Heat counts rows with measurement data. Flexible sessions counts all test sessions, including inactive ones.
+            Counts are material/session totals, not individual specimens or standardized-test certification. The live website reflects
+            its latest publication; generate and publish updated data after adding materials or measurements. Hover for this explanation.
 
             1. Create the Purchase Order
             Click New Order. The Draft order is saved immediately and later grid edits auto-save. Enter supplier, order number/date,
@@ -94,8 +97,10 @@ internal static class HelpContentCatalog
 
             11. Generate and inspect Website Preview
             In Website Export, confirm the active SQLite template and root folder, then click Generate Preview. The main Website DATA
-            contains every active, non-archived MaterialID; Publish public reports controls linked report artifacts. Inspect
-            index-test.html, navigation, experimental content, links and representative reports. Preview never changes Production.
+            contains every active, non-archived MaterialID; Publish public reports controls linked report artifacts.
+            Each measurement bar chart shows only materials with a finite result for that test. Missing results are excluded before
+            group averages are formed; measured zero remains visible. A material can appear in one test and be absent from another.
+            Inspect index-test.html, navigation, experimental content, links and representative reports. Preview never changes Production.
 
             12. Verify and stop on failure
             Open Help > Verification Center and click Refresh after final changes. Require Full Data Verification PASS and Website
@@ -105,7 +110,11 @@ internal static class HelpContentCatalog
             13. Publish only with explicit authority
             An optional Publish Website Test is isolated below /preview/ and is not Production evidence. Generate Production requires a
             default-No confirmation and creates local backups plus a verified publish plan. Publish Website Production regenerates
-            Production, then requires a second default-No live FTPS confirmation. Retain the manifest, publish plan, Verification
+            Production, then requires a second default-No live FTPS confirmation.
+            Publishing automatically adds the exact generated script/style hashes to the existing IIS security policy. No manual
+            hash maintenance is needed when adding materials or measurements. The app verifies a security backup, activates the
+            compatible policy before the page, and checks the public HTTPS page and policy before reporting success. Unsupported
+            policies or source/remote drift stop publication; never disable the policy to bypass a failure. Retain the manifest, publish plan, Verification
             export and completion log, and independently inspect the live site. Deep failure and recovery guidance is in Safety and
             support.
             """,
@@ -191,12 +200,16 @@ internal static class HelpContentCatalog
             Variant / Finish, Reinforcement and Color are editable text. Category is derived/read-only. Public reports and Public test
             details are independent checkboxes: the first controls linked public report artifacts, the second permits eligible raw test
             detail. Manufacturer Website and YouTube Review URL accept reviewed URLs. Video, Tested Status and In Tensile/Impact/
-            Stiffness/Heat/Izod/Charpy/Flexible are read-only state. In Heat is Yes only while the Material ID has a valid Heat Deflection result.
+            Stiffness/Heat/Izod/Charpy/Torsion/Flexural/Flexible are read-only state. In Heat is Yes only while the Material ID has a valid Heat Deflection result.
             In Flexible is Yes only when a linked Flexible specimen has at least one factual compression, relaxation, recovery or Shore
-            measurement; an empty prepared row is not enough. Tested Status remains independent of In Flexible: it is Not tested with
-            zero Tensile/Impact/Stiffness/Heat/Izod/Charpy modules, Partially tested with one to five, and Fully tested only with all six.
+            measurement; an empty prepared row is not enough. For In Flexible = Yes, Tested Status requires valid saved Shore hardness (A or D), compression force and Shrinkage results: all three give Fully tested, one or two give Partially tested, none gives Not tested. Other materials are Not tested with
+            zero Tensile/Stiffness/Heat/Izod/Charpy/Torsion/Flexural/Shrinkage tests, Partially tested with one to seven, and Fully tested only with all eight. Legacy Impact does not contribute to completion.
             In Izod and In Charpy follow In Flexible in Materials and require a valid numeric reading;
-            blank and NB alone do not qualify. Adding
+            blank and NB alone do not qualify. In Torsion requires at least one valid numeric torque reading in either Flat or Upright,
+            including measured zero. In Flexural requires a valid numeric result from any non-development series, independent of selected
+            history and provisional publication approval. NotTested attempts and notes alone do not qualify. Presence does not require all
+            five specimens and does not approve publication. The Module filter includes Torsion and Flexural. Material Detail and descriptive
+            CSV/report and website completion coverage use the same material-specific status; these coverage fields do not change Overall rating weights. Adding
             or clearing a qualifying result refreshes its membership field. Notes is editable multiline content.
             Website Display Name, Material Key and Validation are
             read-only derived output. Duplicate Website Display Name values are advisory because separate Materials can share public
@@ -207,9 +220,9 @@ internal static class HelpContentCatalog
             Default column order
             The default begins with identity and test status, then Notes, website identity/media, spool and price facts, inventory,
             purchase evidence, publication choices and internal metadata. Existing saved user layouts keep their own width/order until
-            Reset Columns is explicitly accepted. All 52 Materials columns remain visible and unfrozen; layout never changes canonical
-            data, report/PDF fields or website-export fields. The complete default layout contains 54 Materials columns; In Flexible
-            appears immediately after In Heat.
+            Reset Columns is explicitly accepted. All 58 Materials columns remain visible and unfrozen; layout never changes canonical
+            data, report/PDF fields or website-export fields. In Flexible appears immediately after In Heat; In Torsion and In Flexural
+            are read-only module-presence columns beside the other membership fields.
 
             Inventory and purchase-evidence cells
             Spool Weight g / spool and Remaining Weight g / spool are grams; Remaining cannot exceed spool weight. Manufacturer SKU,
@@ -752,6 +765,12 @@ internal static class HelpContentCatalog
             first saved edit. Existing saved geometry stays unchanged. The default remaining fracture section is 4 x 8 mm.
             Direct instrument kJ/m² readings are already normalized: geometry settings do not recalculate these values.
 
+            Torsion nominal diameter
+            General Settings > Torsion > Specimen diameter is a finite positive diameter in mm, default 6 mm, for a solid circular
+            printed measuring section. Save Settings stores it and refreshes all current derived torsion MPa, including existing readings.
+            Raw N·m readings are unchanged. This global setting is not a historical per-specimen geometry snapshot. Generated website
+            and PDF files freeze the diameter at generation; changing the setting never silently rewrites published files.
+
             Document branding
             The Document Branding group owns an optional Brand / Organization Name and PNG for generated documents only. Save Brand Name
             trims repeated whitespace and immediately stores 1–80 visible characters in this SQLite database. Select PNG validates and
@@ -780,10 +799,28 @@ internal static class HelpContentCatalog
             rows only, and leaves Deployment and Base Materials unchanged. Reset Columns confirms and changes local Settings/Base
             Material layout only.
 
+            Torsion diameter and current calculations
+            In General Settings, Section Torsion contains Specimen diameter, in mm, default 6. Enter a finite value greater than zero
+            in Value and click Save Settings. Saving recalculates current nominal torsion shear stress for all readings using that global
+            diameter; N·m inputs and the fixed 2 N·m radar reference stay unchanged. Invalid diameter cannot be saved. Reload Saved
+            Settings discards unsaved diameter edits; Restore Built-in Defaults restores 6 mm with the other General defaults.
+            This is a calculation assumption, not a saved geometry measurement for each specimen. Regenerate website/PDF outputs
+            to freeze the new diameter, then publish explicitly; Save Settings does not publish.
+
             Measurement and calculation values
             Measurement constants govern native/experimental calculations and validation. Calculation/Printer values govern
             prospective machine, labor, energy and buffer results. Use the displayed Unit and Notes for exact allowed range; invalid
             values block Save and retain the last accepted SQLite value.
+
+            Flexural fixed-position defaults
+            In Settings Manager > General Settings, Section Flexural contains D1, D2 and End D in mm.
+            Click Save Settings explicitly. These values initialize newly created Flexural series only;
+            use finite mm values satisfying 0 ≤ D1 < D2 < End D. End D is a reference position, not an
+            equipment/fixture safety limit; the immutable configured analysis target remains separate.
+            existing snapshots, actual specimen overrides and historical raw measurements are preserved.
+            End D supplies the reference Ref D position in a new v1.1 series. Actual overrides remain
+            retained in saved Flexural measurement snapshots; the table-only page has no Details action. Changing these
+            settings does not recalculate or approve existing series or change their publication status.
 
             Flexible Material Testing values
             Default specimen diameter, Default specimen height, Default specimen thickness and Default compression displacement are
@@ -999,10 +1036,12 @@ internal static class HelpContentCatalog
 
             Analytics
             Chart Mode chooses the visible-scope grouping. Select one row or Ctrl-click multiple Analytics Results rows to control the
-            radar overlay. Clear radar selection clears local selection only. Group, Count, Tensile, Legacy Impact, Izod, Charpy, Stiffness, Consistency,
+            radar overlay. Clear radar selection clears local selection only. Group, Count, Tensile, Legacy Impact, Izod, Charpy, Torsion, Stiffness, Consistency,
             Layer Adhesion, Thermal, Overall Profile, Score coverage and Radar are read-only calculated display columns. Thermal is the fixture result
             divided by the fixed 200 °C reference; it never changes Overall. Score coverage explains eligibility and pending method references.
             Legacy Impact on the radar is a visual percentage of the matching rig limit, not a modern score or Overall component.
+            Torsion is the ninth radar axis: mean of available Flat/Upright peak-torque means / fixed 2 N·m × 100, capped at 100.
+            It does not change Overall or Consistency. The shared Torsion summary shows raw slots, separate statistics and date.
 
             Compare
             Material A-D selectors choose up to four canonical Materials. Use Selected copies the current Materials selection into the
@@ -1067,6 +1106,115 @@ internal static class HelpContentCatalog
             """,
             "rankings controls", "top 25", "rank score", "category rows per group", "award set",
             "runner up", "export csv", "dashboard insights", "read-only analysis"),
+        new(
+            "measurements.flexural", "Testing and engineering", "Flexural Measurements reference",
+            "One table, one material row and five measurements with same-row calculated results.",
+            """
+            Open Navigate > Measurements & Testing > Flexural Measurements. Use the table directly:
+            each material has Sample1–5 on the same row, followed by calculated statistics and statuses.
+            No toolbar, options, Details window, Results subpage, inner tabs or manual create/copy/select
+            step is required. Existing record selection, stored history, method snapshots and calculations
+            remain unchanged; distinct tests are not joined. Historical data remains supported for recovery.
+
+            Click an editable numeric cell once and type. After Tab/Shift+Tab or an arrow move,
+            the next editable cell must accept typing immediately, without waiting on a blue selected cell.
+            Tab/Shift+Tab and arrows move predictably,
+            skipping calculated/read-only cells. Commit with Tab, Enter or leaving the cell; valid commits
+            save to SQLite and update same-row calculations. Decimal comma or point is accepted.
+            Hover column headers for general field/result definitions only. Tooltips do not appear over
+            table body cells or show per-material counts/warnings. Read available CV, Valid samples and
+            survival numerator/denominator directly in the row; metric populations remain independent.
+            Invalid input stays for correction or Escape cancellation. Save errors appear below the table;
+            empty/success status is hidden. Unchanged editors do not round or overwrite raw precision.
+
+            Settings Manager > General Settings > Flexural owns D1, D2, Reference D and End D in mm.
+            Click Save Settings explicitly. These prospective defaults initialize immutable snapshots;
+            existing actual readings/provenance are not overwritten. Default reference5.973333mm is separate
+            from nominal End20mm. A valid End F commit accepts its available nominal endpoint; untouched
+            defaults never create an attempt or result. No setting moves equipment or establishes a safe limit.
+
+            Each sample records first/second/reference force, Max D/F, explicit Peak, End F and Break D/F.
+            Automatic status describes valid readings: fracture evidence gives Fractured, a valid endpoint
+            pair Completed, reference forces Tested, partial In progress, none Not tested. Target/termination
+            classifications use the saved versioned analysis. Break fields accept fracture-first entry.
+            Modulus appears from valid accepted F1/F2; CV/SD require two valid modulus pairs. Singleton
+            spread says Needs 2 samples; zero-mean CV is undefined. Counts are metric-specific, never
+            the number of visible input slots. Missing/invalid/excluded results are unavailable, never zero.
+
+            Peak means a genuine observed maximum followed by falling force during continued loading,
+            or applicable established fracture evidence; pausing or stopping while force rises is not Peak.
+            It is manual and never gates modulus/CV or maximum measured stress. Strength requires valid
+            consistent genuine maximum and accepted Max D regardless3.5%; Stress@3.5 is independent,
+            Extended Peak is the informational above3.5% subset. Different valid populations may give
+            different means. Maximum measured stress uses the highest valid instantaneous force; inconsistent
+            declared Max F stays raw with a warning and cannot establish peak/location qualification.
+
+            Same-row post-peak summaries show configured Force at limit, Retention at limit and Survival
+            with evaluated numerator/denominator/indeterminate counts. General Final is the last loading
+            point, not automatically maximum or fracture. New analysis uses provisional20mm target and
+            0.10mm tolerance; old snapshots remain. Unknown break position or premature support/equipment/
+            operator termination is indeterminate; missing data never implies zero. Sparse recorded points
+            are not a continuous curve. This is modified nominal beam analysis with large-deflection limits,
+            not ISO certification, physical repeatability proof or an unlimited20mm standard.
+            """, "flexural", "five measurements", "D1", "D2", "Reference D", "End D", "Peak", "same-row statistics"),
+        new(
+            "measurements.torsion", "Testing and engineering", "Torsion Measurements reference",
+            "Five Upright and five Flat peak-torque samples per material in N·m.",
+            """
+            Open Navigate > Measurements & Testing > Torsion Measurements in the application. Materials search/filter
+            determines visible rows. Each material has five Upright and five Flat peak-torque slots in N·m.
+            Orientations describe how specimens were printed. Enter finite non-negative numbers with comma or dot decimals.
+            Blank means unmeasured; zero is measured. Identity and summary columns are read-only.
+
+            Click once and type. Tab/Shift+Tab commits and moves through editable cells; arrows use the shared Tensile editor.
+            Invalid input or save failure retains the editor for correction; Escape cancels it. Valid committed edits auto-save
+            SQLite offline. The first nonblank sample assigns today's date if empty. Test Notes and Measured date are editable.
+            Clear a sample to remove that reading. Column widths/order are retained locally. Reset Columns restores layout only after confirmation.
+
+            Each orientation has an independent mean and sample SD (n−1), both in N·m. CV % = SD / mean × 100.
+            Empty groups have no mean; SD/CV need two samples; CV is blank at zero mean. Samples / 5 shows completeness.
+            Confidence / 10 follows Tensile's sample-count convention: five samples display 5. It is not a confidence interval
+            or strength/quality certification. Nominal shear stress is calculated alongside the original N·m results for a solid circular
+            printed section: τnom (MPa) = 16 × 1000 × T (N·m) / (π × d³), with d in mm. Settings Manager > General Settings > Torsion >
+            Specimen diameter owns the global diameter, default 6 mm. At 6 mm, 1.5 N·m gives 35.368 MPa. Each orientation's mean
+            and sample SD scale by the same factor; CV%, count and confidence are unchanged. Save Settings recalculates all current
+            derived MPa, including existing readings, without changing raw torque. The setting is not historical specimen geometry.
+            Material Detail shows the two orientation summaries and five raw slots,
+            date and radar score above every inner tab. Analytics has a Torsion axis: average available orientation means / 2 N·m × 100,
+            capped at 100. The fixed versioned reference changes only through an explicit future policy update. Missing is unavailable;
+            measured zero is zero. Torsion does not change Overall or Consistency. Ordinary completion requires eight modules including Shrinkage.
+            The website Torsion results retain Flat/Upright N·m and include nominal MPa with the diameter used. Click a bar for orientation measurement
+            details; grouped tooltips list constituent materials rather than pooled specimen statistics. Follow Torsion methodology
+            for the comparative method description and the companion Methodology PDF. Public payloads exclude private notes.
+            Nominal MPa is the outer-surface stress from a linear-elastic solid round-shaft model, not true local failure stress or
+            certified material strength. Printed anisotropy, voids, plastic deformation, stress concentrations and unverified fixture/rate
+            details limit interpretation. Website/PDF artifacts freeze the diameter at generation; previously published files need explicit
+            regeneration/publication to change. The raw torque-based radar reference is unaffected by the diameter.
+            SQLite backup and Excel recovery preserve raw samples, notes and date. Materials with saved torsion records
+            cannot be deleted or renamed. Clearing samples retains the record for traceability.
+            """, "torsion", "torque", "N·m", "upright", "flat", "CV", "auto-save"),
+        new(
+            "measurements.shrinkage", "Testing and engineering", "Shrinkage Measurements reference",
+            "Five measured lengths for an 80 mm model; signed shrinkage, sample SD, CV, confidence and radar.",
+            """
+            Open the Shrinkage Measurements workspace tab or its Navigate menu item. Materials filters determine visible material rows.
+            Click Length 1 (mm) once and type immediately. Tab/Shift+Tab and arrows use the shared FAST editor, skipping identity and calculated cells.
+            Enter up to five finite positive lengths in mm. Blank means not measured. Valid committed edits save automatically to SQLite;
+            the first sample assigns today only if measured date is blank. Invalid input stays in the editor until corrected or cancelled with Escape.
+            Shrinkage (%) = (80 − measured length) / 80 × 100. A 79 mm print has 1.25% shrinkage. 80 mm is a measured zero;
+            values above 80 mm represent expansion and remain signed. Reference length is fixed at 80 mm.
+            Mean shrinkage and sample standard deviation describe percentages (SD in percentage points). SD requires two readings;
+            CV = sample SD / absolute mean × 100%, undefined at mean zero. Confidence follows Tensile numeric sample count, capped at 10;
+            five readings score 5/10, not a statistical confidence interval. Reset Columns changes layout only.
+            Material Detail > General starts with a Shrinkage results group: mean %, sample SD, CV, samples, confidence, mean/raw lengths and date. Mechanical has a dedicated Shrinkage card alongside Izod and Charpy. Charts has a Shrinkage Score card with the fixed reference. Analytics radar uses 0 mm shortening = 100 and 2 mm shortening (2.5%) = 0, linear and clamped.
+            Missing readings leave a radar gap. Shrinkage is independent of Overall and Consistency. Compare includes Shrinkage mean/SD/CV/n/confidence; lower shrinkage is better. Torsion shows separate Flat/Upright torque and nominal shear statistics plus its score. Flexural shows the active non-development series, or latest non-development series when no eligible active series exists, with series/method/orientation and independent per-metric mean/SD/CV/n. Different histories and orientations are never pooled; no Flexural score or confidence is invented, and no cross-method Flexural winner is inferred.
+            Materials In Shrinkage is read-only and derived from at least one valid saved length. Ordinary Fully tested requires all eight
+            modules: Tensile, Stiffness, Heat, Izod, Charpy, Torsion, Flexural and Shrinkage. Flexible requires Shore, compression and Shrinkage.
+            The footer counts distinct active measured materials independently of filters. Website generation includes measured-only bars,
+            SD/CV/count/confidence and the same radar reference; it excludes private raw lengths and notes. Existing live pages require explicit publication.
+            SQLite backup and Excel recovery preserve readings and metadata. Saved measurement records prevent MaterialID deletion or rename;
+            archive materials to preserve history. Clearing samples retains the record.
+            """, "shrinkage", "80 mm", "length", "CV", "confidence", "FAST", "auto-save"),
         new(
             "measurements.tensile", "Testing and engineering", "Tensile Measurements reference",
             "Upright/Flat force samples, calculated MPa, validation, date ownership and auto-save.",
@@ -1223,8 +1371,9 @@ internal static class HelpContentCatalog
             Samples counts valid numeric readings, including explicit zero, and excludes blanks and NB.
             Confidence is the numeric sample count capped at 10; it is not a confidence interval.
             Summary columns and Validation are read-only. Materials shows read-only In Izod and In Charpy membership.
-            Each method contributes independently to Tested Status: all six required methods give Fully tested; one to five give
-            Partially tested; none gives Not tested. A valid numeric zero counts; an empty row or NB alone does not.
+            Each method contributes independently to Tested Status: all eight required tests (Tensile, Stiffness,
+            Heat, Izod, Charpy, Torsion, Flexural and Shrinkage) give Fully tested; one to seven give Partially tested; none gives Not tested.
+            For In Flexible = Yes, Shore A/D, compression and Shrinkage replace the ordinary requirements; all three valid saved results give Fully tested. Legacy Impact never contributes. A valid numeric zero counts; an empty row or NB alone does not.
             Material Detail shows saved summaries above every inner tab, statistics in Mechanical and separate axes in Charts,
             Analytics and Compare. Izod and Charpy remain separate methods from legacy Impact. Their scores require independently approved
             fixed method references: 80 kJ/m² = 100 points for each method (impact-reference-v2-80-kjm2). Score = mean / 80 × 100, capped at 100; measured kJ/m² remains unchanged. These owner-approved comparison references are not ISO ratings or hammer capacities.
@@ -1429,14 +1578,17 @@ internal static class HelpContentCatalog
             "Canonical test status, calculated properties, reliability and expanded evidence.",
             """
             Mechanical shows identity/status plus canonical Tensile, Impact, Izod, Charpy, Stiffness and fixture-specific Thermal outputs.
-            Izod and Charpy cards show mean kJ/m², sample SD, CV%, numeric sample count and Confidence. The shared summary above
-            every inner tab follows the selected MaterialID. Correct readings in the corresponding measurement tab. Orientation metrics, consistency,
+            Izod and Charpy cards show mean kJ/m², sample SD, CV%, numeric sample count and Confidence. The shared Izod/Charpy and Torsion summaries above every inner tab follow the selected MaterialID.
+            Torsion shows Flat/Upright raw slots, mean N·m, nominal MPa with the global diameter used, sample SD, CV %, n/5, date
+            and fixed-reference radar score. MPa mean/SD scale from torque using Settings Manager > General Settings > Torsion >
+            Specimen diameter (default 6 mm); CV and torque-based radar remain unchanged. Correct readings in the corresponding measurement tab. Orientation metrics, consistency,
             counts and reliability come from native measurements and ResultsService. Expand Canonical mechanical data for source rows.
             Flexible Material Testing shows a compact result table per saved method: condition, result/unit, mean, n, SD, CV % and range.
             Test setup expands the saved method once; it is collapsed initially. Shared conditions appear once for adjacent results.
             Active sessions are included, n counts independent specimens, and missing statistics display an em dash.
             A Flexible-only material has Mechanical Data available; existing Tested Status and Overall calculation remain unchanged.
-            General has only a short coverage summary and the Mechanical location. Correct inputs on measurement tabs; both views are read-only.
+            General keeps the short Flexible coverage summary and Mechanical location, and also has a detailed Torsion group.
+            Correct inputs on measurement tabs; General and Mechanical are read-only.
             """, "mechanical", "tensile", "impact", "stiffness", "reliability"),
         new(
             "material-detail.charts", "Material detail", "Material Detail — Charts reference",
@@ -1468,7 +1620,9 @@ internal static class HelpContentCatalog
             Score coverage reports available families and method scores. Group rows state how many member profiles are eligible for
             Overall; individual axes average only their available evidence, while group Overall averages only eligible profiles.
             Missing axes leave gaps with no invented zero markers or filled polygon. Measured zero keeps its marker. Partial profiles
-            remain visible even without Overall. Thermal remains independent. This view changes no data.
+            remain visible even without Overall. Thermal remains independent. Torsion is the ninth axis, using average available
+            Flat/Upright mean peak torque / fixed 2 N·m × 100, capped at 100; it stays outside Overall and Consistency.
+            Individual and grouped Torsion scores use the same versioned reference; the reference never follows filters. This view changes no data.
             Flexible Material Testing shows separate native-unit bars and mean/n/SD/CV/range for visible materials, even without Overall.
             Chart Mode groups these rows by manufacturer, material type or the other selected category; it does not pool their statistics.
             Each test condition has its own labelled bar scale. Zero stays measured; missing values have no bar. Expand Test setup for details.
@@ -1702,12 +1856,22 @@ internal static class HelpContentCatalog
             Publish Test and Publish Production
             Publish Website Test regenerates/transfers only the isolated Preview route and is not Production evidence. Publish Website
             Production first regenerates governed Production, then requires a second default-No live FTPS confirmation. It transfers
-            the governed changed set and root index last. Independently inspect the live HTTPS site after success.
+            the governed changed set and root index last. Exact inline script/style hashes are added automatically to the existing
+            policy without adding broad permissions or changing unrelated settings. A verified security backup and staged policy
+            precede page activation; public HTTPS content and policy must match before success. Test uses an app-owned policy under
+            /preview/ and leaves the root policy unchanged. Unsupported or unowned policy configurations stop before activation.
+            An older Test page already blocked by missing CSP hashes can be replaced by the newly generated local Preview;
+            permissions are not imported from that blocked page. Production still requires a trusted, compatible predecessor.
+            If a transfer or HTTPS check fails, owned page changes roll back before their policy; concurrent edits are preserved and
+            incomplete recovery is reported explicitly. Never disable security to bypass a failure. Independently inspect the live
+            HTTPS charts after success. Verification uses https://3dpiceland.is/ and Test uses /index-test.html on that site.
 
             Restore and evidence
             Restore Last Production Backup is live website recovery, not SQLite recovery. It requires confirmation, a completed
-            governed backup and retained transfer/recovery evidence. Export Log is read-only and must identify paths, stage, success/
-            failure and transfer results without secrets. Preview, Production, FTPS and Restore are four separate contracts.
+            governed backup and retained transfer/recovery evidence. Export Log is read-only and must identify paths, stage,
+            success/failure and transfer results without secrets. Preview, Production, FTPS and Restore are four separate contracts.
+            A manual content restore retains the additive approved CSP hashes, so supported older pages remain permitted; it does
+            not overwrite later administrator security changes. Security predecessor bytes and hashes remain in the deployment backup.
             """,
             "website controls", "template versions", "generate preview", "generate production", "password",
             "test connection", "publish website test", "publish website production", "restore production backup"),
@@ -1901,7 +2065,7 @@ internal static class HelpContentCatalog
             non-archived MaterialID while the public-report flags govern linked report artifacts.
 
             Website DATA and eligible material/comparison reports include nullable fixture thermal result °C, normalized score,
-            method version and limitation wording. The six-axis public radar uses Tensile, Impact, Stiffness, Thermal, Layer adhesion
+            method version and limitation wording. The nine-axis public radar uses Tensile, Legacy Impact (%), Izod, Charpy, Torsion, Stiffness, Thermal, Layer adhesion
             and Consistency; legacy Overall remains separate. Thermal wording identifies the nearby BlueDOT probe and states that the
             non-standard fixture result is not ASTM D648, ISO 75, specimen temperature, certified HDT or a manufacturer limit.
             Missing thermal evidence remains null/n/a. Source files, hashes, internal notes and paths are not public fields.
@@ -2012,6 +2176,20 @@ internal static class HelpContentCatalog
             statistics are not pooled. Filters also apply to the material details.
             Experimental score bars retain best-result and baseline highlights. Line, scatter and radar charts keep their axes.
 
+            In the Filament Database tab, Flexural Performance contains five bar charts. Extended Flexural Analysis provides
+            one metric selector, followed by one Flexural Behavior Explorer. Select at most five products for Force–Deflection or nominal Stress–Strain.
+            All Samples inspects one product. Bars use independently exported valid n and sample SD; SD whiskers need n ≥ 2.
+            Generate Preview automatically includes the latest saved non-development Flexural measurements and numeric specimen points
+            for each active material. Preview matches the public presentation without warning banners. Hidden export metadata identifies Preview data; the app output mode and index-test.html filename distinguish it from Production.
+            Straight lines guide the eye between recorded points of each sample,
+            without bridging missing readings or inventing a smooth measured curve. Graph labels show product names; sample counts stay in tooltips.
+            Configured-limit comparisons automatically use compatible test settings. The Flexural Modulus radar axis is always present,
+            Engineering Comparison and Performance vs Price reuse exported results without changing Overall scores.
+            There is no separate Flexural series-selection or approval step. Generate Production and public Test generation ask you
+            to approve the captured Flexural summaries and numeric specimen points for those generated files. Development data,
+            private notes and operators are excluded. This does not alter saved measurement approvals or the Materials public-detail
+            checkbox, which retains its separate report scope. Do not enable that checkbox just to display Flexural points.
+
             Flexible Testing sits beside Pricing & Value. Its filters mirror Filament Database; the Filaments list selects individual materials.
             No filament selection shows all matches. Mean bars keep each saved result's own n, sample SD and CV percent in hover/click tips.
             Compression Force in N and Min/Max are omitted. Different measured conditions have separate charts; setup notes are not published.
@@ -2021,7 +2199,7 @@ internal static class HelpContentCatalog
             temperature bar chart appears directly below Stiffness. In Selected filament vs material type averages, choose
             Fixture thermal temperature, °C from Metric to compare the selected result with matching material-type averages.
             Material Family Heatmap includes a Thermal column based on normalized thermal score. Verify that measured rows show
-            Thermal in the material detail and six-axis radar while unmeasured rows remain unavailable.
+            Thermal in the material detail and nine-axis radar while unmeasured rows remain unavailable.
             Thermal is a nearby BlueDOT probe-indicated fixture result, not ASTM D648, ISO 75 or specimen temperature.
 
             Preview does not replace index.html, use Production paths or perform FTPS. Open index-test.html and inspect navigation,
@@ -2052,6 +2230,13 @@ internal static class HelpContentCatalog
             consequences. If approved, it ensures required public artifacts, backs up the existing index.html under Backups and then
             writes the new local index.html. The selected external index is never modified as template input.
 
+            The same confirmation reviews the captured latest non-development Flexural measurements and approves their summaries
+            and numeric specimen points for this generated output only. No per-series checkbox or manual approval field is needed.
+            Private notes/operators and unrelated public-report preferences are not included by this approval. If measurements or
+            the active material list change while dependent reports are prepared, generation stops and asks you to generate again;
+            it never silently publishes a newer unreviewed reading or substitutes stale data. New measurement edits are included
+            by the next Preview and reviewed again by the next Production generation.
+
             A successful generation records export evidence and creates the publish plan used to compare local output with a completed
             remote deployment state. Review the local index.html and plan before any transfer. If validation, backup or generation
             fails, stop; do not bypass the missing stage or infer that the previous file is safe.
@@ -2068,8 +2253,10 @@ internal static class HelpContentCatalog
             explicit TLS/passive connection and credentials without uploading website content. After a successful encrypted
             connection, the password may be retained in Windows Credential Manager; it is never embedded in exported files.
 
-            Publish Website Test builds the current Preview and transfers it only to the isolated server test route. It does not replace
-            Production. Inspect the test URL and retain the transfer log, including the exact remote target and completion result.
+            Publish Website Test first generates a public Test snapshot and asks you to approve its current Flexural summaries and
+            numeric specimen points. It does not upload the unapproved local-preview file. A separate FTPS confirmation then transfers
+            that reviewed package only to the isolated server test route. It does not replace Production. Inspect the test URL and
+            retain the transfer log, including the exact remote target and completion result.
 
             Connection success proves only authentication/connectivity. Test-publish success is not Production approval, does not
             authorize a live transfer and cannot substitute for checking the live Production site.
@@ -2082,6 +2269,11 @@ internal static class HelpContentCatalog
             Publish Website Production is a live action. It regenerates and verifies guarded Production first, compares local files
             with completed remote deployment evidence, and shows a second default-No confirmation specifically for FTPS. Cancel at
             either confirmation if the root, endpoint, file set or release intent is wrong.
+
+            The first generation confirmation approves the displayed current Flexural snapshot, including numeric sample points.
+            After that, the guarded FTPS action publishes exactly the generated, hash-verified files; later measurement edits are
+            not silently added to the transfer. Measuring more samples therefore needs no special Flexural workflow: save readings,
+            inspect Generate Preview, then use Publish Website Production and review its ordinary confirmations.
 
             When approved, the publisher takes the governed recovery snapshot and transfers only changed files over explicit FTPS,
             ordering the root index last. Completion requires retained transfer evidence; a partial or failed operation must remain
@@ -2761,6 +2953,9 @@ internal static class HelpContentCatalog
         "Base Materials" => "base-materials.overview",
         "Settings Manager" => "settings.overview",
         "Material Detail" => "material-detail.general",
+        "Torsion Measurements" => "measurements.torsion",
+        "Shrinkage Measurements" => "measurements.shrinkage",
+        "Flexural Measurements" => "measurements.flexural",
         "Tensile Measurements" => "measurements.tensile",
         "Impact Measurements" => "measurements.impact",
         "Izod Measurements" => "measurements.pendulum-impact",

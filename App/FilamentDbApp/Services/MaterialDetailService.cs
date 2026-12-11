@@ -1,4 +1,4 @@
-﻿using FilamentDbApp.Models;
+using FilamentDbApp.Models;
 using System.Data;
 
 namespace FilamentDbApp.Services;
@@ -40,7 +40,7 @@ public sealed class MaterialDetailService
         ["Supplier / Purchase"] = new[] { "Inventory ID", "Purchase ID", "Purchased From", "Supplier", "Vendor", "Supplier URL", "Purchase Date", "Order Number", "Batch", "Batch Number", "Lot", "Storage Location", "Inventory Status", "Quantity", "Spool Weight", "Remaining Weight", "Net Weight", "Weight" },
         ["Pricing"] = new[] { "Purchase Price", "Purchase Currency", "Shipping", "VAT", "MSRP Amount", "MSRP Currency", "MSRP USD", "MSRP USD/kg", "Landed Cost Amount", "Landed Cost Currency", "Landed Cost USD", "Landed Cost USD/kg", "Price Checked", "Price Checked Date" },
         ["Material Information"] = new[] { "Density", "Nozzle", "Nozzle Size", "Print Temperature", "Printing Temperature", "Bed Temperature", "Chamber Temperature", "Drying", "Drying Temperature", "Drying Time", "Spool Material" },
-        ["Test Information"] = new[] { "Tested Status", "Test Status", "In Tensile", "In Impact", "In Stiffness", "In Heat", "In Flexible", "In Izod", "In Charpy", "Tensile", "Impact", "Stiffness", "Samples", "Rating", "Confidence" },
+        ["Test Information"] = new[] { "Tested Status", "Test Status", "In Tensile", "In Impact", "In Stiffness", "In Heat", "In Flexible", "In Izod", "In Charpy", "In Shrinkage", "In Torsion", "In Flexural", "Tensile", "Impact", "Stiffness", "Samples", "Rating", "Confidence" },
         ["Website"] = new[] { "Website Display Name", "Website Hidden", "Website Visible", "Manufacturer Website", "Manufacturer Web", "YouTube URL", "YouTube Review URL", "YouTube Available", "Thumbnail URL" },
         ["Notes"] = new[] { "Notes", "Technical Notes", "Tech Notes", "Test Notes" }
     };

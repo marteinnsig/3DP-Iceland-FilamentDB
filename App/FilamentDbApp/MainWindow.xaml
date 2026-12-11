@@ -133,6 +133,7 @@
             <Setter Property="BorderThickness" Value="0,0,1,1" />
         </Style>
 
+        <Style x:Key="ComparisonMetricLabelStyle" TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="4,3"/></Style>
         <DataTemplate x:Key="ComparisonValueCellTemplate">
             <Border Padding="4,2" CornerRadius="4">
                 <Border.Style>
@@ -207,6 +208,9 @@
                     <MenuItem Header="Tensile Measurements" Tag="TensileMeasurementsTab"
                               Click="NavigateWorkspaceTab_Click"
                               AutomationProperties.AutomationId="NavigateTensileMeasurementsTab" />
+                    <MenuItem Header="Flexural Measurements" Tag="FlexuralMeasurementsTab" Click="NavigateWorkspaceTab_Click" AutomationProperties.AutomationId="NavigateFlexuralMeasurementsTab" />
+                    <MenuItem Header="Shrinkage Measurements" Tag="ShrinkageMeasurementsTab" Click="NavigateWorkspaceTab_Click" AutomationProperties.AutomationId="NavigateShrinkageMeasurementsTab" />
+                    <MenuItem Header="Torsion Measurements" Tag="TorsionMeasurementsTab" Click="NavigateWorkspaceTab_Click" AutomationProperties.AutomationId="NavigateTorsionMeasurementsTab" />
                     <MenuItem Header="Impact Measurements" Tag="ImpactMeasurementsTab"
                               Click="NavigateWorkspaceTab_Click"
                               AutomationProperties.AutomationId="NavigateImpactMeasurementsTab" />
@@ -428,7 +432,7 @@
             <StatusBarItem>
                 <TextBlock x:Name="NativeCountStatusText" Text="Native workflow" TextWrapping="Wrap"
                            AutomationProperties.AutomationId="NativeCountStatusText"
-                           ToolTip="Loaded totals, independent of filters. Materials: all material rows. Tensile/Impact/Stiffness: material rows with numeric raw readings; empty rows excluded, zero included. Izod/Charpy: materials with recorded readings (including historical energy readings). Heat: rows with measurement data. Flexible: all test sessions, including inactive sessions. Counts do not certify valid results." />
+                           ToolTip="Loaded totals, independent of filters. Materials: all material rows. Tensile/Impact/Stiffness: material rows with numeric raw readings; empty rows excluded, zero included. Izod/Charpy: active materials with valid direct kJ/m² results, matching a freshly generated unfiltered website; historical energy, NB, invalid and excluded readings do not count. Shrinkage: active materials with at least one valid measured length; 80 mm counts as zero shrinkage. Torsion: active materials with a numeric torque result in either orientation; blank rows excluded, zero included. Flexural: active materials with a valid numeric result in any non-development series; each material counts once, missing/invalid/excluded results do not count, measured zero does. Heat: rows with measurement data. Flexible: all test sessions, including inactive sessions. Counts do not certify standardized tests; live website totals reflect its latest publication." />
             </StatusBarItem>
         </StatusBar>
 
@@ -564,6 +568,8 @@
 <Border DockPanel.Dock="Top" Padding="14,8" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="0,0,0,1">
     <TextBlock x:Name="PendulumDetailSummaryText" AutomationProperties.AutomationId="PendulumDetailSummaryText" Text="Izod: — | Charpy: —" TextWrapping="Wrap" Foreground="#1E3A8A" />
 </Border>
+<Border DockPanel.Dock="Top" Padding="14,8" Background="#EFF6FF"><TextBlock x:Name="ShrinkageDetailSummaryText" AutomationProperties.AutomationId="ShrinkageDetailSummaryText" Text="Shrinkage: not measured" TextWrapping="Wrap" /></Border>
+<Border DockPanel.Dock="Top" Padding="14,8" Background="#F0FDFA"><TextBlock x:Name="TorsionDetailSummaryText" AutomationProperties.AutomationId="TorsionDetailSummaryText" Text="Torsion: not measured" TextWrapping="Wrap" Foreground="#134E4A" /></Border>
 <TabControl x:Name="MaterialDetailTabs" AutomationProperties.AutomationId="MaterialDetailTabs">
 <TabItem Header="General" AutomationProperties.AutomationId="MaterialDetailGeneralTab">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -687,6 +693,7 @@
                                         </Border>
                                     <Border Padding="12" CornerRadius="6" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" Margin="4,8,4,8"><StackPanel><TextBlock Text="Izod Impact Strength" FontWeight="SemiBold" FontSize="15" /><TextBlock Text="Mean · kJ/m²" Foreground="#64748B" Margin="0,8,0,0" /><TextBlock x:Name="DashboardIzodMeanText" AutomationProperties.AutomationId="DashboardIzodMeanText" Text="—" FontSize="20" FontWeight="SemiBold" /><TextBlock x:Name="DashboardIzodStatisticsText" AutomationProperties.AutomationId="DashboardIzodStatisticsText" Text="No numeric readings" Foreground="#64748B" TextWrapping="Wrap" Margin="0,8,0,0" /></StackPanel></Border>
 <Border Padding="12" CornerRadius="6" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" Margin="4,8,4,8"><StackPanel><TextBlock Text="Charpy Impact Strength" FontWeight="SemiBold" FontSize="15" /><TextBlock Text="Mean · kJ/m²" Foreground="#64748B" Margin="0,8,0,0" /><TextBlock x:Name="DashboardCharpyMeanText" AutomationProperties.AutomationId="DashboardCharpyMeanText" Text="—" FontSize="20" FontWeight="SemiBold" /><TextBlock x:Name="DashboardCharpyStatisticsText" AutomationProperties.AutomationId="DashboardCharpyStatisticsText" Text="No numeric readings" Foreground="#64748B" TextWrapping="Wrap" Margin="0,8,0,0" /></StackPanel></Border>
+<Border Padding="12" CornerRadius="6" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" Margin="4,8,4,8" AutomationProperties.AutomationId="MaterialDetailsShrinkageDashboard"><StackPanel><TextBlock Text="Shrinkage — 80 mm model" FontWeight="SemiBold" FontSize="15" /><TextBlock Text="Mean shrinkage · %" Foreground="#64748B" Margin="0,8,0,0" /><TextBlock x:Name="DashboardShrinkageMeanText" AutomationProperties.AutomationId="DashboardShrinkageMeanText" Text="—" FontSize="20" FontWeight="SemiBold" /><TextBlock x:Name="DashboardShrinkageStatisticsText" AutomationProperties.AutomationId="DashboardShrinkageStatisticsText" Text="Not measured" Foreground="#64748B" TextWrapping="Wrap" Margin="0,8,0,0" /><TextBlock x:Name="DashboardShrinkageReadingsText" AutomationProperties.AutomationId="DashboardShrinkageReadingsText" Text="—" Foreground="#64748B" TextWrapping="Wrap" Margin="0,8,0,0" /></StackPanel></Border>
 </UniformGrid>
 
                                     <Border Padding="12" CornerRadius="6" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" Margin="0,0,0,12"
@@ -796,6 +803,7 @@
                                         </Border>
                                     <Border Padding="12" CornerRadius="6" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" Margin="4,8,4,8"><StackPanel><TextBlock Text="Izod Score" FontWeight="SemiBold" FontSize="15" /><TextBlock x:Name="ChartIzodScoreText" AutomationProperties.AutomationId="ChartIzodScoreText" Text="—" FontSize="24" FontWeight="SemiBold" Margin="0,8,0,0" /><TextBlock x:Name="ChartIzodSourceText" Text="Mean relative to the same-method comparison cohort" Foreground="#64748B" TextWrapping="Wrap" /></StackPanel></Border>
 <Border Padding="12" CornerRadius="6" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" Margin="4,8,4,8"><StackPanel><TextBlock Text="Charpy Score" FontWeight="SemiBold" FontSize="15" /><TextBlock x:Name="ChartCharpyScoreText" AutomationProperties.AutomationId="ChartCharpyScoreText" Text="—" FontSize="24" FontWeight="SemiBold" Margin="0,8,0,0" /><TextBlock x:Name="ChartCharpySourceText" Text="Mean relative to the same-method comparison cohort" Foreground="#64748B" TextWrapping="Wrap" /></StackPanel></Border>
+<Border Padding="12" CornerRadius="6" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" Margin="4,8,4,8" AutomationProperties.AutomationId="MaterialDetailsShrinkageChart"><StackPanel><TextBlock Text="Shrinkage Score" FontWeight="SemiBold" FontSize="15" /><TextBlock x:Name="ChartShrinkageScoreText" AutomationProperties.AutomationId="ChartShrinkageScoreText" Text="—" FontSize="24" FontWeight="SemiBold" Margin="0,8,0,0" /><TextBlock x:Name="ChartShrinkageSourceText" AutomationProperties.AutomationId="ChartShrinkageSourceText" Text="0 mm shortening = 100 points; 2 mm shortening (2.5%) = 0 points; linear and clamped." Foreground="#64748B" TextWrapping="Wrap" /></StackPanel></Border>
 </UniformGrid>
 
                                     <Border Padding="12" CornerRadius="6" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" Margin="0,12,0,0">
@@ -883,6 +891,8 @@
                                                     <DataGridTextColumn Header="Legacy Impact (% rig max)" Binding="{Binding ImpactDisplay}" Width="155" />
                                                     <DataGridTextColumn Header="Izod" Binding="{Binding IzodDisplay}" Width="90" />
                                                     <DataGridTextColumn Header="Charpy" Binding="{Binding CharpyDisplay}" Width="90" />
+                                                    <DataGridTextColumn Header="Shrinkage" Binding="{Binding ShrinkageDisplay}" Width="95" />
+                                                    <DataGridTextColumn Header="Torsion" Binding="{Binding TorsionDisplay}" Width="90" />
                                                     <DataGridTextColumn Header="Stiffness" Binding="{Binding StiffnessDisplay}" Width="90" />
                                                     <DataGridTextColumn Header="Consistency" Binding="{Binding ConsistencyDisplay}" Width="105" />
                                                     <DataGridTextColumn Header="Layer Adhesion" Binding="{Binding LayerAdhesionDisplay}" Width="120" />
@@ -895,7 +905,7 @@
                                     </Grid>
 
                                     <Border Padding="12" CornerRadius="6" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" Margin="0,12,0,0">
-                                        <TextBlock Text="The radar preview uses eight axes: Tensile, Impact, Izod, Charpy, Stiffness, Consistency, Layer Adhesion and Thermal. Izod and Charpy compare only with the same method in the comparison cohort. Missing values remain unavailable and render at the center; they never become score evidence. Overall includes Izod and Charpy; missing components are omitted." TextWrapping="Wrap" Foreground="#1E3A8A" />
+                                        <TextBlock Text="The radar uses ten axes: Tensile, Legacy Impact (%), Izod, Charpy, Stiffness, Thermal, Layer Adhesion, Consistency, Torsion and Shrinkage. Shrinkage uses 0 mm shortening = 100 points and 2 mm shortening (2.5%) = 0 points, clamped. Torsion averages available Flat/Upright mean peak torque; fixed 2 N·m = 100 points, capped at 100. Missing values leave gaps; zero retains a marker. Overall still requires all five existing families; Torsion is a separate comparative axis." TextWrapping="Wrap" Foreground="#1E3A8A" />
                                     </Border>
                                 </StackPanel>
                             </ScrollViewer>
@@ -950,7 +960,7 @@
                                     </Border>
                                     <DataGrid x:Name="ComparisonMetricsList" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal" BorderBrush="#E2E8F0" BorderThickness="1" Margin="0,0,0,16">
                                         <DataGrid.Columns>
-                                            <DataGridTextColumn Header="Metric" Binding="{Binding Metric}" Width="150" />
+                                            <DataGridTextColumn Header="Metric" Binding="{Binding Metric}" Width="150" ElementStyle="{StaticResource ComparisonMetricLabelStyle}" />
                                             <DataGridTemplateColumn x:Name="ComparisonMetricColumnA" Header="Material A" Width="190">
                                                 <DataGridTemplateColumn.CellTemplate>
                                                     <DataTemplate><ContentControl Content="{Binding A}" ContentTemplate="{StaticResource ComparisonValueCellTemplate}" /></DataTemplate>
@@ -1624,6 +1634,9 @@
                     </GroupBox>
                 </Grid>
             </TabItem>
+            <TabItem Header="Flexural Measurements" AutomationProperties.AutomationId="FlexuralMeasurementsTab"><ContentControl Name="FlexuralViewHost" AutomationProperties.AutomationId="FlexuralViewHost" Margin="12"/></TabItem>
+            <TabItem Header="Shrinkage Measurements" AutomationProperties.AutomationId="ShrinkageMeasurementsTab"><ContentControl Name="ShrinkageViewHost" AutomationProperties.AutomationId="ShrinkageViewHost" Margin="12"/></TabItem>
+            <TabItem Header="Torsion Measurements" AutomationProperties.AutomationId="TorsionMeasurementsTab"><ContentControl Name="TorsionViewHost" AutomationProperties.AutomationId="TorsionViewHost" Margin="12"/></TabItem>
             <TabItem Header="Impact Measurements" AutomationProperties.AutomationId="ImpactMeasurementsTab">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
@@ -2019,8 +2032,8 @@
                             <TextBox Grid.Row="2" Grid.Column="1" x:Name="WebsiteExportFolderBox" MinWidth="360" Margin="0,0,8,0" ToolTip="Website root containing the canonical index.html; every export also maintains the manufacturers redirect." />
                             <Button Grid.Row="2" Grid.Column="2" Click="ChooseWebsiteExportFolder_Click" Style="{StaticResource IconActionButton}" Margin="0,0,8,0"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ActionIcon}" Text="&#xE8B7;"/><TextBlock Text="Choose Folder"/></StackPanel></Button>
                             <StackPanel Grid.Row="2" Grid.Column="3" Orientation="Horizontal" Margin="0,0,8,0">
-                                <Button Click="GenerateWebsiteExportPreview_Click" Style="{StaticResource IconActionButton}" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Automatically build missing or stale public reports, then generate the local website preview."><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ActionIcon}" Text="&#xE768;"/><TextBlock Text="Generate Preview"/></StackPanel></Button>
-                                <Button Click="GenerateWebsiteProductionExport_Click" Style="{StaticResource IconActionButton}" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Automatically ensure public reports, then replace index.html after confirmation; the current file is backed up first."><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ActionIcon}" Text="&#xE898;"/><TextBlock Text="Generate Production"/></StackPanel></Button>
+                                <Button Click="GenerateWebsiteExportPreview_Click" Style="{StaticResource IconActionButton}" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Build required reports and a local preview with the latest saved Flexural readings and numeric sample points; no publication approval is changed."><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ActionIcon}" Text="&#xE768;"/><TextBlock Text="Generate Preview"/></StackPanel></Button>
+                                <Button Click="GenerateWebsiteProductionExport_Click" Style="{StaticResource IconActionButton}" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Review current Flexural summaries and numeric sample points, ensure required reports, then replace local index.html after confirmation and backup. No FTPS transfer."><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ActionIcon}" Text="&#xE898;"/><TextBlock Text="Generate Production"/></StackPanel></Button>
                             </StackPanel>
                             <Button Grid.Row="2" Grid.Column="4" Click="OpenWebsiteExportFolder_Click" Style="{StaticResource IconActionButton}"><StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ActionIcon}" Text="&#xE838;"/><TextBlock Text="Open Folder"/></StackPanel></Button>
                             <TextBlock Grid.Row="4" Grid.Column="0" Text="Template versions" FontWeight="SemiBold" Foreground="#334155" VerticalAlignment="Center" />
@@ -2037,8 +2050,8 @@
                             </StackPanel>
                             <StackPanel Grid.Row="6" Grid.Column="2" Grid.ColumnSpan="3" Orientation="Horizontal">
                                 <Button x:Name="TestFtpsConnectionButton" Content="Test Connection" Click="TestFtpsConnection_Click" Padding="10,5" Margin="0,0,8,0" />
-                                <Button x:Name="PublishWebsiteTestFtpsButton" Content="Publish Website Test" Click="PublishWebsiteTestFtps_Click" Padding="10,5" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Build Preview and publish it to the isolated server test route without changing Production." />
-                                <Button x:Name="PublishWebsiteFtpsButton" Content="Publish Website Production" Click="PublishWebsiteFtps_Click" Padding="10,5" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Generate and verify Production, compare it with the completed remote deployment state, then back up and publish only changed files over explicit FTPS." />
+                                <Button x:Name="PublishWebsiteTestFtpsButton" Content="Publish Website Test" Click="PublishWebsiteTestFtps_Click" Padding="10,5" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Review and generate a public Test snapshot, then confirm FTPS transfer to the isolated test route. Never uploads an unapproved local draft or changes Production." />
+                                <Button x:Name="PublishWebsiteFtpsButton" Content="Publish Website Production" Click="PublishWebsiteFtps_Click" Padding="10,5" Margin="0,0,8,0" FontWeight="SemiBold" ToolTip="Review current Flexural data, generate and verify Production, then separately confirm backup and publication of only changed files over explicit FTPS." />
                                 <Button x:Name="RestoreWebsiteBackupButton" Content="Restore Last Production Backup" Click="RestoreWebsiteBackup_Click" Padding="10,5" FontWeight="SemiBold" ToolTip="Create a recovery snapshot, then restore the latest completed Production deployment backup with root index last." />
                             </StackPanel>
                         </Grid>

@@ -1,5 +1,6 @@
 using FilamentDbApp.Models;
 using FilamentDbApp.Services;
+using FilamentDbApp.Services.Calculations;
 using Microsoft.Data.Sqlite;
 using System.Reflection;
 using System.Text.Json;
@@ -149,11 +150,11 @@ public partial class MainWindow
         var result = method == "Izod" ? summary.Izod : summary.Charpy;
         var profile = _scoringService.BuildProfile(summary, summary.HeatTemperatureC);
         var score = method == "Izod" ? profile.IzodScore : profile.CharpyScore;
-        var expectedStatus = summary.ResultModuleCount == 0 ? "Not tested" : summary.ResultModuleCount == 6 ? "Fully tested" : "Partially tested";
+        var expectedStatus = summary.TestedStatus;
         if (membership != (expected ? "Yes" : "No") || (result?.HasResults == true) != expected ||
             (expected ? score != result?.Score : score is not null) ||
             material.TestedStatus != expectedStatus)
-            throw new InvalidOperationException("Pendulum membership, shared summary, radar score or six-module status drifted for " + method);
+            throw new InvalidOperationException("Pendulum membership, shared summary, radar score or seven-test status drifted for " + method);
         if (NativeMaterialMatchesTestedFilter(material, method) != expected)
             throw new InvalidOperationException("Pendulum Materials test filter disagrees with canonical membership.");
     }

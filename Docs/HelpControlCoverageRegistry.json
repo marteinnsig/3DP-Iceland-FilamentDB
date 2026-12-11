@@ -1,7 +1,19 @@
 {
   "Schema": "3dpiceland.help-control-coverage.v1",
-  "Release": "v70.0.4",
+  "Release": "v71.0.35",
   "ReadOnlyStatusOwners": [
+    {
+      "EntryPoint": "ShrinkageDetailSummaryText",
+      "HelpDestination": "measurements.shrinkage",
+      "Status": "manual-only",
+      "Scope": "Saved five lengths, percent, SD/CV/count/confidence and fixed0–5% radar; owner acceptance pending."
+    },
+    {
+      "EntryPoint": "TorsionDetailSummaryText",
+      "HelpDestination": "measurements.torsion",
+      "Status": "manual-only",
+      "Scope": "Selected MaterialID orientation raw five-slot readings, mean/SD/CV/n/date and fixed2Nm radar reference above all detail tabs; owner visual acceptance pending."
+    },
     {
       "EntryPoint": "AutoSaveStatusText",
       "HelpDestination": "start-here",
@@ -12,13 +24,13 @@
       "EntryPoint": "NativeCountStatusText",
       "HelpDestination": "start-here",
       "Status": "manual-only",
-      "Scope": "Loaded totals; Materials counts all rows; Tensile/Impact/Stiffness count material rows with numeric raw readings. Empty rows excluded, zero included. Other units unchanged. Owner runtime acceptance 2026-10-11; Full Verification 483/483 PASS."
+      "Scope": "Loaded totals; Materials counts all rows; Tensile/Impact/Stiffness count material rows with numeric raw readings. Empty rows excluded, zero included. v71.0.5 adds active valid-result Torsion count and aligns active direct numeric Izod/Charpy with fresh website projections; live snapshots require explicit publication. v71.0.5 owner review accepted 2026-12-05; exact normal Release and current-data website delivered; prior raw-count acceptance retained 2026-10-11. Flexural counts distinct active materials with valid numeric non-development results, independent of filters/history, including zero; refreshes on save/startup."
     }
   ],
   "XamlSource": "App/FilamentDbApp/MainWindow.xaml",
   "XamlCounts": {
     "Button": 178,
-    "MenuItem": 63,
+    "MenuItem": 66,
     "TextBox": 36,
     "PasswordBox": 2,
     "ComboBox": 52,
@@ -26,13 +38,22 @@
     "RadioButton": 0,
     "DatePicker": 0,
     "DataGrid": 38,
-    "DataGridColumn": 430
+    "DataGridColumn": 432
   },
   "SurfaceCounts": {
-    "TopLevelTab": 26,
+    "TopLevelTab": 29,
     "NestedTab": 16
   },
   "CoveredOwnerIncrements": [
+    "shrinkage-detail-followup",
+    "shrinkage-foundation",
+    "v71.0.35",
+    "v71.0.28",
+    "v71.0.3",
+    "v71.0.3",
+    "v71.0.2",
+    "v71.0.1",
+    "v71.0.0",
     "v70.0.1",
     "v70.0.0",
     "v69.0.0",
@@ -108,6 +129,33 @@
   ],
   "CustomColumnRegistries": [
     {
+      "Key": "measurements.fast-shrinkage",
+      "Builder": "BuildShrinkageColumns",
+      "KeyContract": "PrototypeColumnKey",
+      "Columns": 24,
+      "OwnerIncrement": "shrinkage-foundation",
+      "HelpDestination": "measurements.shrinkage",
+      "Status": "manual-only"
+    },
+    {
+      "Key": "measurements.fast-flexural",
+      "Builder": "BuildFlexuralColumns",
+      "KeyContract": "PrototypeColumnKey",
+      "Columns": 85,
+      "OwnerIncrement": "v71.0.25",
+      "HelpDestination": "measurements.flexural",
+      "Status": "manual-only"
+    },
+    {
+      "Key": "measurements.fast-torsion",
+      "Builder": "BuildTorsionColumns",
+      "KeyContract": "PrototypeColumnKey",
+      "Columns": 38,
+      "OwnerIncrement": "v71.0.35",
+      "HelpDestination": "measurements.torsion",
+      "Status": "covered"
+    },
+    {
       "Key": "flexible.fast-input",
       "Builder": "ActivateFastFlexibleViews",
       "KeyContract": "PropertyName",
@@ -120,8 +168,8 @@
       "Key": "materials.fast-grid",
       "Builder": "BuildFastMaterialsColumns",
       "KeyContract": "PrototypeColumnKey",
-      "Columns": 52,
-      "OwnerIncrement": "v50.4.1",
+      "Columns": 59,
+      "OwnerIncrement": "v71.0.13",
       "HelpDestination": "materials.controls-fields",
       "Status": "covered"
     },
@@ -182,15 +230,73 @@
   ],
   "RuntimeSurfaces": [
     {
+      "Key": "runtime.shrinkage-detail-cards",
+      "EntryPoint": "RenderShrinkageDetails",
+      "OwnerIncrement": "shrinkage-detail-followup",
+      "HelpDestination": "measurements.shrinkage",
+      "Status": "manual-only",
+      "Controls": [
+        "MaterialDetailsShrinkageGeneral",
+        "DashboardShrinkageMeanText",
+        "DashboardShrinkageStatisticsText",
+        "DashboardShrinkageReadingsText",
+        "ChartShrinkageScoreText",
+        "ChartShrinkageSourceText"
+      ]
+    },
+    {
+      "Key": "runtime.shrinkage-measurements",
+      "EntryPoint": "InitializeShrinkageMeasurements",
+      "OwnerIncrement": "shrinkage-foundation",
+      "HelpDestination": "measurements.shrinkage",
+      "Status": "manual-only",
+      "Controls": [
+        "ShrinkageMeasurementsGrid",
+        "ResetShrinkageColumns",
+        "ShrinkageSaveStatus"
+      ]
+    },
+    {
+      "Key": "runtime.flexural-measurements",
+      "EntryPoint": "InitializeFlexuralMeasurements",
+      "OwnerIncrement": "v71.0.25",
+      "HelpDestination": "measurements.flexural",
+      "Status": "manual-only",
+      "Controls": [
+        "FlexuralMeasurementsGrid",
+        "FlexuralSaveStatus"
+      ]
+    },
+    {
+      "Key": "runtime.torsion-measurements",
+      "EntryPoint": "InitializeTorsionMeasurements",
+      "OwnerIncrement": "v71.0.35",
+      "HelpDestination": "measurements.torsion",
+      "Status": "covered",
+      "Controls": [
+        "TorsionMeasurementsGrid",
+        "ResetTorsionColumns",
+        "status.sqlite-save"
+      ]
+    },
+    {
       "Key": "runtime.pendulum-details",
       "EntryPoint": "RenderMechanicalTab",
       "OwnerIncrement": "v68.0.2",
       "HelpDestination": "material-detail.mechanical",
       "Status": "covered",
       "Controls": [
-        "PendulumDetailSummaryText", "DashboardIzodMeanText", "DashboardIzodStatisticsText",
-        "DashboardCharpyMeanText", "DashboardCharpyStatisticsText", "ChartIzodScoreText",
-        "ChartIzodSourceText", "ChartCharpyScoreText", "ChartCharpySourceText", "IzodDisplay", "CharpyDisplay"
+        "PendulumDetailSummaryText",
+        "DashboardIzodMeanText",
+        "DashboardIzodStatisticsText",
+        "DashboardCharpyMeanText",
+        "DashboardCharpyStatisticsText",
+        "ChartIzodScoreText",
+        "ChartIzodSourceText",
+        "ChartCharpyScoreText",
+        "ChartCharpySourceText",
+        "IzodDisplay",
+        "CharpyDisplay"
       ]
     },
     {
@@ -200,8 +306,19 @@
       "HelpDestination": "measurements.pendulum-impact",
       "Status": "covered",
       "Controls": [
-        "IzodImpactViewHost", "CharpyImpactViewHost", "IzodImpactMeasurementsGrid", "CharpyImpactMeasurementsGrid",
-        "Sample1-10", "TestNotes", "MeasuredDateText", "Mean", "StdDev", "Cv", "Samples", "Confidence", "Validation"
+        "IzodImpactViewHost",
+        "CharpyImpactViewHost",
+        "IzodImpactMeasurementsGrid",
+        "CharpyImpactMeasurementsGrid",
+        "Sample1-10",
+        "TestNotes",
+        "MeasuredDateText",
+        "Mean",
+        "StdDev",
+        "Cv",
+        "Samples",
+        "Confidence",
+        "Validation"
       ]
     },
     {

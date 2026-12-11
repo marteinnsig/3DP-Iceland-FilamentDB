@@ -41,6 +41,14 @@ public sealed class PublicReportSourceFingerprintService
         ("StressRelaxationPoints", "SELECT * FROM StressRelaxationPoints ORDER BY RelaxationPointId"),
         ("RecoveryMeasurements", "SELECT * FROM RecoveryMeasurements ORDER BY RecoveryMeasurementId"),
         ("ShoreHardnessReadings", "SELECT * FROM ShoreHardnessReadings ORDER BY ShoreReadingId"),
+        ("NativeTorsionMeasurements", "SELECT * FROM NativeTorsionMeasurements ORDER BY MaterialID COLLATE NOCASE"),
+        ("NativeShrinkageMeasurements", "SELECT * FROM NativeShrinkageMeasurements ORDER BY MaterialID COLLATE NOCASE"),
+        ("NativeTorsionGeometry", "SELECT Parameter,Value,Unit FROM NativeSettingsRows WHERE trim(Section) = 'Torsion' COLLATE NOCASE ORDER BY Parameter COLLATE NOCASE"),
+        ("FlexuralTestMethods", "SELECT * FROM FlexuralTestMethods ORDER BY MethodID"),
+        ("FlexuralEquipment", "SELECT * FROM FlexuralEquipment ORDER BY EquipmentID"),
+        ("FlexuralTestSeries", "SELECT * FROM FlexuralTestSeries ORDER BY SeriesID"),
+        ("FlexuralTestSpecimens", "SELECT * FROM FlexuralTestSpecimens ORDER BY SpecimenID"),
+        ("FlexuralMeasurementPoints", "SELECT * FROM FlexuralMeasurementPoints ORDER BY SpecimenID,PointNumber"),
         ("NativeTensileResults", "SELECT * FROM NativeTensileResults ORDER BY MaterialId COLLATE NOCASE"),
         ("NativeTensileSamples", """
             SELECT * FROM NativeTensileSamples
@@ -66,7 +74,8 @@ public sealed class PublicReportSourceFingerprintService
             string.Equals(query.Name, "BaseMaterialCatalog", StringComparison.Ordinal) ||
             query.Name is "FlexibleTestSessions" or "FlexibleTestSpecimens" or "CompressionMeasurementPoints" or
                 "StressRelaxationPoints" or "RecoveryMeasurements" or "ShoreHardnessReadings" or
-                "PendulumImpactRuns" or "PendulumImpactSpecimens");
+                "PendulumImpactRuns" or "PendulumImpactSpecimens" or "FlexuralTestMethods" or
+                "FlexuralEquipment" or "FlexuralTestSeries" or "FlexuralTestSpecimens" or "FlexuralMeasurementPoints");
 
     public string Compute(string databasePath, IEnumerable<string> publicMaterialIds, string canonicalReportProjection)
     {
@@ -101,6 +110,51 @@ public sealed class PublicReportSourceFingerprintService
     private static string Digest(StringBuilder canonical) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical.ToString()))).ToLowerInvariant();
 
+    public static bool VerifyTorsionGeometryFreshness()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        void Execute(string sql) { using var command = connection.CreateCommand(); command.CommandText = sql; command.ExecuteNonQuery(); }
+        Execute("CREATE TABLE NativeSettingsRows(Section TEXT,Parameter TEXT,Value TEXT,Unit TEXT); INSERT INTO NativeSettingsRows VALUES('Torsion','Specimen diameter','6','mm');");
+        string Hash() { var text = new StringBuilder(); AppendQueryRows(text, connection, CanonicalQueries.Where(q => q.Name == "NativeTorsionGeometry")); return Digest(text); }
+        var before = Hash();
+        Execute("UPDATE NativeSettingsRows SET Value='8';");
+        if (Hash() == before) return false;
+        Execute("UPDATE NativeSettingsRows SET Value='6';");
+        return Hash() == before;
+    }
+
+    public static bool VerifyShrinkageSourceFreshness()
+    {
+        using var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        void Execute(string sql, string? json = null)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = sql;
+            if (json is not null) command.Parameters.AddWithValue("$json", json);
+            command.ExecuteNonQuery();
+        }
+        string Hash()
+        {
+            var text = new StringBuilder();
+            AppendQueryRows(text, connection, CanonicalQueries.Where(query => query.Name == "NativeShrinkageMeasurements"));
+            return Digest(text);
+        }
+        Execute("CREATE TABLE NativeShrinkageMeasurements(MaterialID TEXT PRIMARY KEY,RecordJson TEXT NOT NULL,UpdatedAtUtc TEXT NOT NULL);");
+        const string baselineJson = "{\"MaterialID\":\"A\",\"Lengths\":[\"80\",\"\",\"79\",\"\",\"\"]}";
+        Execute("INSERT INTO NativeShrinkageMeasurements VALUES('A',$json,'fixture');", baselineJson);
+        var before = Hash();
+        Execute("UPDATE NativeShrinkageMeasurements SET RecordJson=$json;", baselineJson.Replace("\"80\"", "\"78\"", StringComparison.Ordinal));
+        if (Hash() == before) return false;
+        Execute("UPDATE NativeShrinkageMeasurements SET RecordJson=$json;", baselineJson);
+        if (Hash() != before) return false;
+        Execute("DELETE FROM NativeShrinkageMeasurements WHERE MaterialID='A';");
+        if (Hash() == before) return false;
+        Execute("INSERT INTO NativeShrinkageMeasurements VALUES('A',$json,'fixture');", baselineJson);
+        return Hash() == before;
+    }
+
     private static void AppendQueryRows(StringBuilder canonical, SqliteConnection connection,
         IEnumerable<(string Name, string Sql)> queries)
     {
@@ -119,7 +173,7 @@ public sealed class PublicReportSourceFingerprintService
         }
     }
 
-    /// <summary>Exercises Flexible and pendulum SELECT queries and canonical hashing with synthetic in-memory SQLite only.</summary>
+    /// <summary>Exercises Flexible, pendulum, torsion and shrinkage SELECT queries and hashing with synthetic in-memory SQLite only.</summary>
     public static bool VerifyFlexibleSourceFreshness()
     {
         (string Name, string Id)[] tables =
@@ -127,7 +181,8 @@ public sealed class PublicReportSourceFingerprintService
             ("FlexibleTestSessions", "FlexibleTestSessionId"), ("FlexibleTestSpecimens", "SpecimenId"),
             ("CompressionMeasurementPoints", "CompressionPointId"), ("StressRelaxationPoints", "RelaxationPointId"),
             ("RecoveryMeasurements", "RecoveryMeasurementId"), ("ShoreHardnessReadings", "ShoreReadingId"),
-            ("PendulumImpactRuns", "RunId"), ("PendulumImpactSpecimens", "SpecimenId")
+            ("PendulumImpactRuns", "RunId"), ("PendulumImpactSpecimens", "SpecimenId"),
+            ("NativeTorsionMeasurements", "MaterialID"), ("NativeShrinkageMeasurements", "MaterialID")
         ];
         var queries = CanonicalQueries.Where(query => tables.Any(table => table.Name == query.Name)).ToArray();
         if (queries.Length != tables.Length) return false;
@@ -167,7 +222,7 @@ public sealed class PublicReportSourceFingerprintService
         Execute("UPDATE ShoreHardnessReadings SET RawValue = NULL;");
         if (Fingerprint() == baseline) return false;
         Execute("UPDATE ShoreHardnessReadings SET RawValue = '10';");
-        return Fingerprint() == baseline;
+        return Fingerprint() == baseline && VerifyShrinkageSourceFreshness();
     }
     public string BuildMetadataJson(string fingerprint, int publicMaterials, DateTime generatedAt) =>
         JsonSerializer.Serialize(new PublicReportSourceFingerprintRecord

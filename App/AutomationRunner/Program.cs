@@ -125,7 +125,7 @@ internal static class Program
 
             var topLevelTabIds = new[]
             {
-                "MaterialsTab", "MaterialDetailTab", "TensileMeasurementsTab",
+                "MaterialsTab", "MaterialDetailTab", "TensileMeasurementsTab", "TorsionMeasurementsTab", "ShrinkageMeasurementsTab", "FlexuralMeasurementsTab",
                 "ImpactMeasurementsTab", "IzodMeasurementsTab", "CharpyMeasurementsTab",
                 "StiffnessMeasurementsTab", "ThermalDeflectionMeasurementsTab", "FlexibleMaterialTestingTab", "ExperimentalTestingTab",
                 "WebsiteExportTab", "ManufacturersTab", "BaseMaterialsTab", "PrintersTab",
@@ -138,14 +138,14 @@ internal static class Program
             {
                 SelectTab(main, tabId, application.Id);
             }
-            Require(topLevelTabIds.Distinct(StringComparer.Ordinal).Count() == 26,
-                "Top-level tab registry is not exactly 26 unique AutomationIds.");
+            Require(topLevelTabIds.Distinct(StringComparer.Ordinal).Count() == 29,
+                "Top-level tab registry is not exactly 29 unique AutomationIds.");
             Record("top-level-tab-navigation", true,
-                $"Visited {topLevelTabIds.Length}/26 unique top-level tabs by AutomationId");
+                $"Visited {topLevelTabIds.Length}/29 unique top-level tabs by AutomationId");
 
             InvokeNavigateMenuNavigation(main, application.Id);
             Record("navigate-menu-navigation", true,
-                "Invoked 26/26 grouped Navigate commands and verified each stable tab destination");
+                "Invoked 29/29 grouped Navigate commands and verified each stable tab destination");
 
             SelectTab(main, "MaterialsTab", application.Id);
             var materialFacetIds = new[]
@@ -242,6 +242,7 @@ internal static class Program
             {
                 SelectTab(main, tabId, application.Id);
                 FindById(main, "PendulumDetailSummaryText");
+                FindById(main, "TorsionDetailSummaryText");
                 if (tabId == "MaterialDetailMechanicalTab")
                     foreach (var id in new[] { "DashboardIzodMeanText", "DashboardIzodStatisticsText", "DashboardCharpyMeanText", "DashboardCharpyStatisticsText" })
                         FindById(main, id);
@@ -1007,6 +1008,55 @@ internal static class Program
                 ValidateUsageWorkspace(main, application.Id, materialCrudId, 1);
                 ValidateUsageAnalytics(main, materialCrudId, 1, 1, "100.00 g", "1 h");
                 Record("crud-create-save", true, materialCrudId);
+                SelectTab(main, "TorsionMeasurementsTab", application.Id);
+                FindById(main, "TorsionMeasurementsGrid");
+                CaptureWindow(main, IOPath.Combine(root, "evidence", "torsion-crud-created.png"));
+                SelectTab(main, "FlexuralMeasurementsTab", application.Id);
+                FindById(main, "FlexuralMeasurementsGrid");
+                foreach (var retiredId in new[] { "FlexuralNewSeries", "FlexuralSeriesHistory", "FlexuralUseExtendedEntry",
+                    "FlexuralUseSharedEndPosition", "FlexuralUseExtendedAnalysis", "FlexuralSeriesDetails", "FlexuralUseEndAsMax",
+                    "ResetFlexuralView", "FlexuralWorkflowTabs", "FlexuralMeasurementEntryTab", "FlexuralResultsTab",
+                    "FlexuralShowSampleCalculations", "FlexuralShowAdvancedStatistics", "FlexuralShowSummaryResults",
+                    "FlexuralNavigateSample1", "FlexuralNavigateSample2", "FlexuralNavigateSample3", "FlexuralNavigateSample4",
+                    "FlexuralNavigateSample5", "FlexuralNavigateSummary", "FlexuralNavigateIncomplete", "FlexuralResultsGrid",
+                    "FlexuralResultsFilter", "FlexuralResultsExportCsv", "FlexuralResultsExportHtml", "FlexuralResultsChart" })
+                    if (main.FindFirst(TreeScope.Descendants,
+                        new PropertyCondition(AutomationElement.AutomationIdProperty, retiredId)) is not null)
+                        throw new InvalidOperationException("Retired Flexural auxiliary control is still exposed: " + retiredId);
+                CaptureWindow(main, IOPath.Combine(root, "evidence", "flexural-table-only.png"));
+                Record("flexural-table-only", true, "One material row, five specimen groups and same-row results; no toolbar, visibility options, navigation, Details or Results subpages.");
+                using (var tooltipProof = JsonDocument.Parse(IOFile.ReadAllText(IOPath.Combine(root, "evidence", "flexural-header-tooltips.json"))))
+                {
+                    var proof = tooltipProof.RootElement;
+                    Require(proof.GetProperty("Status").GetString() == "PASS" && proof.GetProperty("MaterialID").GetString() == materialCrudId &&
+                        proof.GetProperty("HeaderHelpPresent").GetBoolean() && proof.GetProperty("ColumnsChecked").GetInt32() == 2 &&
+                        proof.GetProperty("BodyRowsChecked").GetInt32() == 3 && proof.GetProperty("BodyTooltipsAbsent").GetBoolean(),
+                        "Flexural header-only tooltip contract failed.");
+                    Record("flexural-header-only-tooltips", true, "Input and result headers retain help; body cells in three rows suppress tooltips after horizontal navigation.");
+                }
+                using (var tabProof = JsonDocument.Parse(IOFile.ReadAllText(IOPath.Combine(root, "evidence", "flexural-immediate-tab.json"))))
+                {
+                    var proof = tabProof.RootElement;
+                    Require(proof.GetProperty("Status").GetString() == "PASS" &&
+                        proof.GetProperty("MaterialID").GetString() == materialCrudId &&
+                        proof.GetProperty("NextEditorFocusedBeforeDispatch").GetBoolean() &&
+                        proof.GetProperty("TextAfterQueuedCallbacks").GetString() == "273" &&
+                        proof.GetProperty("ExactRawRecovery").GetBoolean(), "Immediate routed Flexural Tab proof failed.");
+                    Record("flexural-immediate-tab", true, "Real SQLite commit; next editor focused before the next dispatcher input; typed 27+3 retained; exact raw recovery. Handler ms=" +
+                        proof.GetProperty("TabHandlerMilliseconds").GetDouble().ToString("0.###", CultureInfo.InvariantCulture));
+                }
+                using (var clickProof = JsonDocument.Parse(IOFile.ReadAllText(IOPath.Combine(root, "evidence", "flexural-click-tab.json"))))
+                {
+                    var proof = clickProof.RootElement;
+                    Require(proof.GetProperty("Status").GetString() == "PASS" && proof.GetProperty("MaterialID").GetString() == materialCrudId &&
+                        proof.GetProperty("NativeClicks").GetInt32() == 3 && proof.GetProperty("MouseDownEvents").GetInt32() == 3 &&
+                        proof.GetProperty("MouseUpEvents").GetInt32() == 3 && proof.GetProperty("ImmediateTyping").GetBoolean() &&
+                        proof.GetProperty("TabReadySameEvent").GetBoolean() && proof.GetProperty("ExactRawRecovery").GetBoolean(),
+                        "Owned physical click + Tab acceptance failed.");
+                    Record("flexural-physical-click-tab", true, "Three owned foreground HWND native mouse-down/up pairs, typing after single click, Tab typing, click while Tab editor open, horizontal-scroll re-entry, SQLite and exact raw recovery.");
+                }
+                Record("crud-flexural-persistence", true, "Guarded exact-MaterialID shared editor; live modulus/CV/Peak/endpoint updates, raw precision, ignored retired view preferences, five specimens and restart. Owner physical keyboard acceptance remains separate.");
+                Record("crud-torsion-consumers", true, "Saved and restarted raw slots, separate orientation statistics, fixed2Nm radar projection and Material Detail parity; guarded fixture only.");
                 Record("crud-material-periodic-autosave", true,
                     "Authorized fixture exercised the five-minute callback: pending notes persisted, validation blocked invalid Product Line, error survived statistics refresh and unrelated save, corrected data saved and original notes restored. No wall-clock wait or owner data access.");
                 Record("crud-pendulum-coverage-and-consumers", true,
@@ -2004,6 +2054,10 @@ internal static class Program
             throw new InvalidOperationException(
                 $"{itemName} does not expose SelectionItemPattern.");
         ((SelectionItemPattern)pattern).Select();
+        // UIA selection can leave the owned ComboBox popup open. Close that exact
+        // control before applying the unchanged unexpected-window guard.
+        if (comboBox.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var collapsePattern))
+            ((ExpandCollapsePattern)collapsePattern).Collapse();
         Thread.Sleep(100);
         AssertNoUnexpectedWindows(processId, "MainWindow");
     }
@@ -2027,6 +2081,9 @@ internal static class Program
                 Destinations: new[]
                 {
                     ("NavigateTensileMeasurementsTab", "TensileMeasurementsTab"),
+                    ("NavigateFlexuralMeasurementsTab", "FlexuralMeasurementsTab"),
+                    ("NavigateTorsionMeasurementsTab", "TorsionMeasurementsTab"),
+                    ("NavigateShrinkageMeasurementsTab", "ShrinkageMeasurementsTab"),
                     ("NavigateImpactMeasurementsTab", "ImpactMeasurementsTab"),
                     ("NavigateIzodMeasurementsTab", "IzodMeasurementsTab"),
                     ("NavigateCharpyMeasurementsTab", "CharpyMeasurementsTab"),

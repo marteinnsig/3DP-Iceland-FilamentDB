@@ -4,6 +4,7 @@ public sealed class PublicMaterialEngineeringReportModel
 {
     public double? LegacyImpactRadarPercent { get; init; }
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public string MaterialId { get; init; } = string.Empty;
     public string MaterialName { get; init; } = string.Empty;
@@ -166,6 +167,7 @@ public sealed class PublicComparisonReportModel
 public sealed class PublicComparisonMaterialModel
 {
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public string MaterialId { get; init; } = string.Empty;
     public string MaterialName { get; init; } = string.Empty;
@@ -235,6 +237,7 @@ public sealed class PublicManufacturerCategoryPositionModel
 public sealed class PublicManufacturerMaterialModel
 {
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public string MaterialId { get; init; } = string.Empty;
     public string MaterialName { get; init; } = string.Empty;
@@ -268,6 +271,7 @@ public sealed class PublicManufacturerPublicationResult
 public sealed class PublicTestSessionReportModel
 {
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public string MaterialId { get; init; } = string.Empty;
     public string MaterialName { get; init; } = string.Empty;
@@ -289,6 +293,7 @@ public sealed class PublicTestSessionPublicationResult { public string RelativeD
 public sealed class PublicPrintingRecommendationReportModel
 {
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public string MaterialId { get; init; } = string.Empty; public string MaterialName { get; init; } = string.Empty; public string Manufacturer { get; init; } = string.Empty; public string BaseMaterial { get; init; } = string.Empty; public string TestCoverage { get; init; } = string.Empty; public int EngineeringAxes { get; init; }
     public string OverallScore { get; init; } = "n/a"; public string TensileScore { get; init; } = "n/a"; public string ImpactScore { get; init; } = "n/a";
@@ -351,6 +356,7 @@ public sealed class PublicSummaryDistributionModel
 public sealed class PublicMaterialSummaryRowModel
 {
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public string MaterialId { get; init; } = string.Empty;
     public string MaterialName { get; init; } = string.Empty;

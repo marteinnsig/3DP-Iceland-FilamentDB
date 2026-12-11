@@ -256,6 +256,16 @@ public partial class MainWindow
 
     private bool ApplyFastNativeSettingsChanges(IReadOnlyList<MaterialsPrototypeChange> changes)
     {
+        if (!TryValidateTorsionGeometry(changes, out var torsionError))
+        {
+            ShowTransientStatus("Settings not changed: " + torsionError);
+            return false;
+        }
+        if (!TryValidateFlexuralSettings(changes, out var flexuralSettingsError))
+        {
+            ShowTransientStatus("Settings not changed: " + flexuralSettingsError);
+            return false;
+        }
         if (changes.Any(change => change.Row.Source is NativeSettingRow row && row.Section == PendulumSettingsSection) && !ValidatePendulumSettings(changes))
         {
             MessageBox.Show(this, "Specimen dimensions must be positive; notch depth must be nonnegative and smaller than the width.", "Izod / Charpy Settings");

@@ -60,6 +60,7 @@ xaml.application-menu.menuitem.navigateconfigurationmenu	Application menu	MenuIt
 xaml.application-menu.menuitem.navigatedashboardinsightstab	Application menu	MenuItem	NavigateDashboardInsightsTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigateexperimentaltestingtab	Application menu	MenuItem	NavigateExperimentalTestingTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigateflexiblematerialtestingtab	Application menu	MenuItem	NavigateFlexibleMaterialTestingTab	action	v59.0.2	menu-runtime.controls-fields	covered
+xaml.application-menu.menuitem.navigateflexuralmeasurementstab	Application menu	MenuItem	NavigateFlexuralMeasurementsTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigateimpactmeasurementstab	Application menu	MenuItem	NavigateImpactMeasurementsTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigateinventorytab	Application menu	MenuItem	NavigateInventoryTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigateizodmeasurementstab	Application menu	MenuItem	NavigateIzodMeasurementsTab	action	v59.0.2	menu-runtime.controls-fields	covered
@@ -77,9 +78,11 @@ xaml.application-menu.menuitem.navigatepurchaseorderstab	Application menu	MenuIt
 xaml.application-menu.menuitem.navigaterankingsdashboardtab	Application menu	MenuItem	NavigateRankingsDashboardTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigatereportstab	Application menu	MenuItem	NavigateReportsTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigatesettingsmanagertab	Application menu	MenuItem	NavigateSettingsManagerTab	action	v59.0.2	menu-runtime.controls-fields	covered
+xaml.application-menu.menuitem.navigateshrinkagemeasurementstab	Application menu	MenuItem	NavigateShrinkageMeasurementsTab	action	shrinkage-foundation	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigatestiffnessmeasurementstab	Application menu	MenuItem	NavigateStiffnessMeasurementsTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigatetensilemeasurementstab	Application menu	MenuItem	NavigateTensileMeasurementsTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigatethermaldeflectionmeasurementstab	Application menu	MenuItem	NavigateThermalDeflectionMeasurementsTab	action	v61.0.2	menu-runtime.controls-fields	covered
+xaml.application-menu.menuitem.navigatetorsionmeasurementstab	Application menu	MenuItem	NavigateTorsionMeasurementsTab	action	v71.0.0	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigateusagetab	Application menu	MenuItem	NavigateUsageTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigatewebsiteexporttab	Application menu	MenuItem	NavigateWebsiteExportTab	action	v59.0.2	menu-runtime.controls-fields	covered
 xaml.application-menu.menuitem.navigateyoutuberesearchtab	Application menu	MenuItem	NavigateYouTubeResearchTab	action	v59.0.2	menu-runtime.controls-fields	covered
@@ -412,9 +415,11 @@ xaml.material-detail-analytics.datagridtextcolumn.layer-adhesion	Material Detail
 xaml.material-detail-analytics.datagridtextcolumn.legacy-impact-rig-max	Material Detail > Analytics	DataGridTextColumn	Legacy Impact (% rig max)	editable-column-candidate	v70.0.1	material-detail.controls-fields	covered
 xaml.material-detail-analytics.datagridtextcolumn.overall-profile	Material Detail > Analytics	DataGridTextColumn	Overall Profile	editable-column-candidate	v50.4.2	material-detail.controls-fields	covered
 xaml.material-detail-analytics.datagridtextcolumn.score-coverage	Material Detail > Analytics	DataGridTextColumn	Score coverage	editable-column-candidate	v70.0.0	material-detail.controls-fields	covered
+xaml.material-detail-analytics.datagridtextcolumn.shrinkage	Material Detail > Analytics	DataGridTextColumn	Shrinkage	editable-column-candidate	shrinkage-foundation	measurements.shrinkage	covered
 xaml.material-detail-analytics.datagridtextcolumn.stiffness	Material Detail > Analytics	DataGridTextColumn	Stiffness	editable-column-candidate	v50.4.2	material-detail.controls-fields	covered
 xaml.material-detail-analytics.datagridtextcolumn.tensile	Material Detail > Analytics	DataGridTextColumn	Tensile	editable-column-candidate	v50.4.2	material-detail.controls-fields	covered
 xaml.material-detail-analytics.datagridtextcolumn.thermal	Material Detail > Analytics	DataGridTextColumn	Thermal	editable-column-candidate	v50.4.2	material-detail.controls-fields	covered
+xaml.material-detail-analytics.datagridtextcolumn.torsion	Material Detail > Analytics	DataGridTextColumn	Torsion	editable-column-candidate	v71.0.1	measurements.torsion	covered
 xaml.material-detail-compare.button.useselectedforcomparison-click	Material Detail > Compare	Button	UseSelectedForComparison_Click	action	v50.4.2	material-detail.controls-fields	covered
 xaml.material-detail-compare.combobox.comparemateriala	Material Detail > Compare	ComboBox	CompareMaterialA	choice	v50.4.2	material-detail.controls-fields	covered
 xaml.material-detail-compare.combobox.comparematerialb	Material Detail > Compare	ComboBox	CompareMaterialB	choice	v50.4.2	material-detail.controls-fields	covered

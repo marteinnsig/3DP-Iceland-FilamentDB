@@ -51,6 +51,7 @@ function baseMaterialMeasurementRows(data, type, flexibleRows = []) {
     ['stiffness','value',"Young’s modulus / stiffness",'MPa'],['thermal','value','Fixture thermal deflection temperature','°C'],
     ['torsion','flat','Peak torque · Flat','N·m'],['torsion','upright','Peak torque · Upright','N·m'],
     ['torsion','flatNominalShearMpa','Nominal torsion shear · Flat','MPa'],['torsion','uprightNominalShearMpa','Nominal torsion shear · Upright','MPa'],
+    ['shrinkage','value','Linear print shrinkage · 80 mm model','%'],
     ['tensile','tpuCompressionForce30N','TPU compression · 20% strain, 30 s','N']
   ];
   return metrics.map(([dataset,key,label,unit]) => ({label,unit,stats:baseMaterialStats(data[dataset],type,key)})).concat(baseMaterialAdditionalRows(data,type,flexibleRows));
@@ -79,7 +80,7 @@ function renderBaseMaterialsReference(){
       if(!s) return '<tr><th scope="row">'+esc(label)+'</th><td colspan="3" class="bm-empty">Not measured</td></tr>';
       return '<tr><th scope="row">'+esc(label)+'</th><td>'+fmt(s.mean)+' '+esc(unit)+'</td><td>'+fmt(s.min)+'–'+fmt(s.max)+' '+esc(unit)+baseMaterialRangeGraphic(s)+'</td><td>'+s.count+'</td></tr>';
     }).join('');
-    card.querySelector('.bm-measurements').innerHTML='<div class="bm-table-scroll"><table><caption>Mean of available filament means · each bar: its own min–max scale · blue: range · gold: mean · count: filaments with this result. No spread: all available values are equal.</caption><thead><tr><th>Measurement</th><th>Average</th><th>Range</th><th>Count</th></tr></thead><tbody>'+body+'</tbody></table></div><p>Fixture thermal results are comparative, not certified HDT. Nominal torsion MPa uses the generation-time assumed solid diameter in the Filament Database details. Legacy impact, Izod and Charpy are separate methods. Flexible results retain their method/condition groups; Flexural modulus and confirmed strength retain method, orientation and geometry groups (provisional comparative beam-theory results). See <a href="#methodology">Methodology</a> for test limits.</p>';
+    card.querySelector('.bm-measurements').innerHTML='<div class="bm-table-scroll"><table><caption>Mean of available filament means · each bar: its own min–max scale · blue: range · gold: mean · count: filaments with this result. No spread: all available values are equal.</caption><thead><tr><th>Measurement</th><th>Average</th><th>Range</th><th>Count</th></tr></thead><tbody>'+body+'</tbody></table></div><p>Fixture thermal results are comparative, not certified HDT. Nominal torsion MPa uses the generation-time assumed solid diameter in the Filament Database details. Shrinkage compares printed length with an 80 mm model; negative values mean expansion. Legacy impact, Izod and Charpy are separate methods. Flexible results retain their method/condition groups; Flexural modulus and confirmed strength retain method, orientation and geometry groups (provisional comparative beam-theory results). See <a href="#methodology">Methodology</a> for test limits.</p>';
   }
   document.getElementById('baseMaterialSelect')?.addEventListener('change',event=>{
     const selected=event.target.value;

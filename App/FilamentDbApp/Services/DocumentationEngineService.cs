@@ -9,13 +9,17 @@ public sealed class DocumentationEngineService
 {
     public const string WhitepaperFileName = "3DPIceland_Labs_Mechanical_Testing_Methodology_v1.0.pdf";
 
-    public DocumentationDocument BuildDocument(DateTime generatedAt) => new(
+    public DocumentationDocument BuildDocument(DateTime generatedAt, double torsionDiameterMm = Calculations.TorsionShearStressService.DefaultDiameterMm)
+    {
+        _ = Calculations.TorsionShearStressService.Factor(torsionDiameterMm);
+        return new(
         "3DPIceland Labs Mechanical Testing Methodology",
         "1.0",
         generatedAt,
-        BuildSections());
+        BuildSections(torsionDiameterMm));
+    }
 
-    private static IReadOnlyList<DocumentationSection> BuildSections() => new List<DocumentationSection>
+    private static IReadOnlyList<DocumentationSection> BuildSections(double torsionDiameterMm) => new List<DocumentationSection>
     {
         S("introduction", "1. Introduction and scope",
             "Purpose, intended use, terminology and boundaries of the 3DPIceland Labs mechanical-testing programme.",
@@ -23,7 +27,7 @@ public sealed class DocumentationEngineService
             "3DPIceland Labs maintains a comparative database of fused-filament-fabrication materials. The purpose of the programme is to print specimens under controlled and repeatable conditions, measure their mechanical response with the same equipment and calculation path, and make the resulting comparisons understandable to makers, designers and filament manufacturers.",
             "The project is designed around consistency rather than accreditation. A result is most useful when it can be compared directly with other results produced by the same workflow. Every specimen therefore passes through a common chain: material preparation, controlled slicing, printing, specimen identification, physical testing, native calculation, verification and publication.",
             "## What the whitepaper covers",
-            "This document describes the current printing standard, specimen handling, tensile and layer-adhesion testing, legacy pendulum impact testing, direct Izod and Charpy impact testing, stiffness testing, flexible-material compression, Recovery, Shore A/D hardness measurements, fixture-specific Heat Deflection testing, statistical processing, confidence indicators, data governance and publication pipeline. It also documents known limitations and the conditions under which results should be interpreted.",
+            "This document describes the current printing standard, specimen handling, tensile and layer-adhesion testing, peak-torque torsion testing, manual and extended flexural testing, legacy pendulum impact testing, direct Izod and Charpy impact testing, stiffness testing, flexible-material compression, Recovery, Shore A/D hardness measurements, fixture-specific Heat Deflection testing, statistical processing, confidence indicators, data governance and publication pipeline. It also documents known limitations and the conditions under which results should be interpreted.",
             "## What the whitepaper does not claim",
             "The equipment is not represented as an accredited ISO or ASTM laboratory system. The specimen geometries, fixtures and calculations are optimized for internal comparison and practical repeatability. Values should not be substituted automatically for certified material-datasheet values, structural design allowables or safety-critical engineering calculations.",
             "NOTE: A published number should always be read together with print orientation, sample count, spread and methodology version."),
@@ -98,6 +102,33 @@ public sealed class DocumentationEngineService
             "The practical tensile-test demonstration is available at https://www.youtube.com/watch?v=kax8Ha_AGcQ. The video shows the homemade tester, specimen development, peak-force recording, flat/upright workflow and conversion to MPa.",
             "NOTE: Tensile Strength and Layer Adhesion Strength are separate engineering outputs. They must not be relabelled as interchangeable orientations in consumer-facing reports."),
 
+        S("torsion", "5A. Torsion: peak torque and nominal shear stress",
+            "Five Flat and five Upright specimens; direct torque, nominal MPa, statistics and radar reference.",
+            "## What is measured",
+            "The recorded input remains the highest twisting torque for each specimen, in N m (newton metres). Nominal shear stress in MPa is an additional calculated result for a solid circular printed specimen; it is not a direct stress measurement or the true local failure stress.",
+            "## Specimen geometry and setting ownership",
+            $"The documented specimen is printed solid with a circular measuring section. Settings Manager > General Settings > Torsion > Specimen diameter owns its global nominal diameter in mm; the built-in default is 6 mm. The configured diameter frozen for this generated document is {torsionDiameterMm.ToString("0.###", CultureInfo.InvariantCulture)} mm.",
+            "Save Settings applies the saved diameter to all current derived torsion results, including existing readings. It does not change the raw torques and is not a historical per-specimen geometry snapshot. Generated website/PDF artifacts retain the diameter at generation; existing published files do not update until regenerated and published. Compare specimens only when the assumed diameter and physical setup are appropriate.",
+            "## Sample plan and record ownership",
+            "Each MaterialID has five Flat and five Upright slots. These are independently printed specimens; Flat and Upright describe printing orientation. The two sample groups remain separate for means, sample standard deviation, CV, count and confidence. A shared measurement date belongs to the material record. Unmeasured slots are blank, not zero; a recorded zero is a numeric sample.",
+            "## Calculation contract",
+            "FORMULA: Orientation mean = sum of available torque readings / number of numeric readings.",
+            "FORMULA: Sample SD = sqrt(sum((torque - mean)^2) / (n - 1)); CV percent = sample SD / mean * 100.",
+            "FORMULA: Nominal shear stress tau_nom (MPa) = 16 * 1000 * T (N m) / (pi * d (mm)^3).",
+            "For a solid circular section, J = pi * d^4 / 32 and tau_nom = T * (d / 2) / J. Convert N m to N mm by multiplying by 1000; N/mm2 equals MPa. Example: 1.5 N m and d = 6 mm give 35.368 MPa. The cubic diameter term makes the assumption particularly important.",
+            "At a common diameter, each numeric torque reading, orientation mean and sample SD are multiplied by the same positive factor 16000 / (pi * d^3). CV, sample count and confidence are unchanged. Missing values remain missing, measured zero remains zero, and Flat/Upright groups remain separate.",
+            "An empty group has no mean. Sample SD needs at least two numeric readings. CV needs at least two readings and a nonzero mean; two measured zero readings have mean zero, sample SD zero and unavailable CV. Mean and sample SD retain N m units. Groups are never pooled across orientations or materials to invent specimen-level spread.",
+            "## Confidence and comparison display",
+            "The existing Tensile sample-count convention is retained: confidence is the numeric sample count capped at ten. A complete five-specimen torsion orientation displays five. This is a coverage indicator, not a confidence interval, accuracy claim or material-quality certification. Website bars show Flat and Upright means separately; the material detail exposes the saved raw readings, measurement date and statistics.",
+            "## Provisional radar reference",
+            "FORMULA: Torsion radar score = clamp(mean of available Flat/Upright means / 2 N m * 100, 0, 100).",
+            "The versioned reference is 2 N m = 100 points; 1 N m = 50 points. Values above 2 N m retain their raw torque but their radar score is capped at 100. One measured orientation supplies its own mean; the other remains explicitly missing. No measured orientation means no score, rather than zero. The reference is provisional and may be revised explicitly when further measurements justify it. It is not recalculated from the current cohort maximum and does not denote instrument capacity, a standard grade or a physical limit. This radar extension does not add Torsion to Overall or Consistency.",
+            "## Physical protocol and limits",
+            "The formula is the nominal maximum outer-surface shear stress from a linear-elastic circular-shaft model. Printed anisotropy, internal voids, plastic deformation and stress concentrations can violate its assumptions; solid print intent does not prove a homogeneous void-free section. The calculated MPa is a geometry-normalized comparison value, not true local failure stress, certified shear strength or a design allowable.",
+            "Grips, clamping, loading rate, twist angle, conditioning and instrument calibration still require documentation; those remaining physical protocol details are not established by the diameter setting. No loading speed, failure criterion, equipment capacity or ISO/ASTM compliance is inferred here.",
+            "NOTE: Compare results only within the same documented specimen and fixture setup. Neither peak torque nor nominal MPa establishes a universal material-strength ranking, torsional modulus, failure angle or design allowable."),
+
+        FlexuralMethodologyContent.Chapter(),
         S("impact", "6. Legacy pendulum impact testing",
             "How the custom pendulum tester compares fracture and deformation energy across orientations.",
             "## Equipment concept",
@@ -362,7 +393,10 @@ public sealed class DocumentationEngineService
             "Platform v41.6 - Calibrated repeatability interpretation to the internal 3DPIceland score scale and documented known impact-pointer, tensile low-force and stiffness-angle limitations. The established consistency-score formula and historic rankings were preserved.",
             "Platform v63.0.1 - Added the already governed v61 Heat Deflection fixture, endpoint, method-version and limitation contract to public methodology documentation. No measurement constant, stored result or score calculation changed.",
             "Platform v67.0.2 - Documented Recovery using unchanged TVL zero and the established Shore A/D procedure: 50 x 50 x 8 mm, 24 hours rest, five locations and 10 seconds per reading. Added within-specimen location statistics; stored raw readings and Overall are unchanged.",
+            "Platform v71.0.1 (2026-12-05) - Added Torsion peak torque, five Flat plus five Upright specimens, independent sample statistics, click-through evidence and provisional fixed 2 N m radar reference. No physical protocol, geometry-normalized strength or standards compliance is inferred. The stable v1.0 PDF route is retained.",
+            "2026-12-08 - Added nominal torsion shear stress for a solid round printed section using a global Settings Manager diameter (default 6 mm). Raw N m readings and the fixed 2 N m radar reference remain unchanged. Current derived results use the saved setting; generated artifacts freeze it. Nominal elastic-model MPa is not true local failure stress or certified strength. The stable v1.0 PDF route is retained.",
             "Platform v70.0.4 (2026-09-29) - Added separate Izod/Charpy method descriptions, specimen geometry, direct-input statistics, fixed 80 kJ/m2 score references and historical Impact separation to website methodology and this whitepaper. No measurement values or calculations changed; the stable v1.0 download filename is retained for existing links.",
+            "2026-12-07 preview71.0.20: configured provisional post-peak analysis, last loading Final, paired retention/increase and explicit survival evaluated/indeterminate populations; FixtureVersion and ExtendedAnalysisVersion retained per snapshot. Confirmed maximum Strength remains independent of 3.5% reference strain. Internal ISO-inspired nominal method, not ISO-compliant certification; sparse points are not a continuous measured curve. Historical snapshots retained; physical validation pending.",
             "Future revisions must state the date, affected test, reason for change, whether constants changed and whether historic results were migrated or remain under an earlier methodology version.")
     };
 
@@ -446,6 +480,9 @@ public sealed class DocumentationEngineService
                 }
             }
         }
+        var flexuralLastPage = pages.FindLastIndex(page => page.Title == "5B. Manual and extended flexural testing");
+        if (flexuralLastPage >= 0)
+            pages.Insert(flexuralLastPage + 1, new PdfPage("flexural-schematic", Array.Empty<PdfLine>(), "Extended flexural test - schematic"));
         return pages;
     }
 
@@ -506,8 +543,33 @@ public sealed class DocumentationEngineService
             "matrix" => BuildMatrixStream(pageNumber, pageCount, document, hasLogo),
             "diagram" => BuildDiagramStream(pageNumber, pageCount, document, hasLogo),
             "graph" => BuildGraphStream(pageNumber, pageCount, document, hasLogo),
+            "flexural-schematic" => BuildFlexuralSchematicStream(pageNumber, pageCount, document, hasLogo),
             _ => BuildContentStream(page, pageNumber, pageCount, document, hasLogo)
         };
+    }
+
+    private static string BuildFlexuralSchematicStream(int pageNumber, int pageCount, DocumentationDocument document, bool hasLogo)
+    {
+        var sb = NewStandardPage("Extended flexural test - schematic", pageNumber, pageCount, document, hasLogo);
+        Text(sb, "SCHEMATIC ONLY - NOT MEASURED PRODUCTION DATA", 58, 675, 12, true, 0.05, 0.39, 0.82);
+        Text(sb, "Independent reference, maximum-force and fracture observations", 58, 650, 10, false, 0.16, 0.18, 0.21);
+        sb.AppendLine("0.25 0.29 0.33 RG 1 w 68 270 m 540 270 l S 68 270 m 68 590 l S");
+        Text(sb, "Force (N)", 72, 605, 11, true, 0.16, 0.18, 0.21);
+        Text(sb, "Displacement (mm)", 380, 245, 11, true, 0.16, 0.18, 0.21);
+        sb.AppendLine("0.05 0.39 0.82 RG 2 w 72 280 m 110 310 l 160 350 l 300 455 l 405 510 l 500 475 l S");
+        sb.AppendLine("0.65 0.2 0.2 RG [4 4] 0 d 500 475 m 500 315 l S [] 0 d");
+        foreach (var (x, y, label) in new[] { (110, 310, "1"), (160, 350, "2"), (300, 455, "3"), (405, 510, "4"), (500, 475, "5") })
+        {
+            sb.AppendLine($"0.05 0.39 0.82 rg {x - 3} {y - 3} 6 6 re f");
+            Text(sb, label, x - 3, y + 12, 12, true, 0.05, 0.39, 0.82);
+        }
+        var legends = new[] { "1  D1 / F1: first modulus observation", "2  D2 / F2: second modulus observation",
+            "3  Ref D / Ref F: approximately 3.5% strain reference", "4  Max D / Max F: maximum force; Peak Confirmed is separate",
+            "5  Break D / Break F: displacement and force just BEFORE fracture" };
+        for (var i = 0; i < legends.Length; i++) Text(sb, legends[i], 64, 210 - i * 21, 10, false, 0.16, 0.18, 0.21);
+        Text(sb, "Illustrative shape only. Pause relaxation is not proof of a genuine peak.", 64, 91, 10, true, 0.16, 0.18, 0.21);
+        Footer(sb, pageNumber, pageCount, document);
+        return sb.ToString();
     }
 
     private static string BuildCoverStream(DocumentationDocument document, int pageNumber, int pageCount, bool hasLogo)
@@ -520,7 +582,8 @@ public sealed class DocumentationEngineService
         Text(sb, "ENGINEERING WHITEPAPER", 46, 477, 12, true, 0.05, 0.39, 0.82);
         Text(sb, "Mechanical Testing Methodology", 46, 432, 27, true, 0.10, 0.12, 0.15);
         Text(sb, "Comparative testing of FFF filament specimens", 46, 397, 14, false, 0.25, 0.29, 0.33);
-        Text(sb, "Tensile  |  Layer adhesion  |  Izod  |  Charpy  |  Legacy Impact  |  Stiffness", 46, 368, 10, false, 0.25, 0.29, 0.33);
+        Text(sb, "Tensile  |  Layer adhesion  |  Torsion  |  Izod  |  Charpy  |  Legacy Impact  |  Stiffness", 46, 368, 10, false, 0.25, 0.29, 0.33);
+        Text(sb, "Flexural - independent reference, maximum force and fracture", 46, 346, 10, false, 0.25, 0.29, 0.33);
         Text(sb, "Version " + document.Version, 46, 158, 13, true, 0.10, 0.12, 0.15);
         Text(sb, "Platform implementation: " + BuildInfo.ShortLabel, 46, 135, 10, false, 0.25, 0.29, 0.33);
         Text(sb, "Generated " + document.GeneratedAt.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture), 46, 116, 10, false, 0.25, 0.29, 0.33);
@@ -572,7 +635,7 @@ public sealed class DocumentationEngineService
         Text(sb, "The programme separates properties, orientations, inputs and verified outputs.", 48, 680, 10, false, 0.25, 0.29, 0.33);
         var xs = new[] { 48, 152, 272, 386, 564 };
         var yTop = 638;
-        var rowH = 40;
+        var rowH = 38;
         sb.AppendLine($"0.09 0.16 0.24 rg 48 {yTop} 516 34 re f");
         var headers = new[] { "Test", "Primary input", "Orientation", "Published output" };
         for (var i = 0; i < headers.Length; i++) Text(sb, headers[i], xs[i] + 8, yTop + 12, 9, true, 1, 1, 1);
@@ -580,6 +643,8 @@ public sealed class DocumentationEngineService
         {
             new[] { "Tensile", "Peak force (N)", "Flat", "Tensile strength (MPa)" },
             new[] { "Tensile", "Peak force (N)", "Upright", "Layer adhesion (MPa)" },
+            new[] { "Torsion", "Peak torque (N m)", "5 Flat / 5 Upright", "Torque + nominal MPa" },
+            new[] { "Flexural", "Force + deflection", "5 / one orientation", "Reference, max, fracture" },
             new[] { "Legacy Impact", "Pendulum return (%)", "Flat / upright", "Historical kJ/m2" },
             new[] { "Izod", "Direct kJ/m2", "Printed flat", "Izod mean, SD, CV" },
             new[] { "Charpy", "Direct kJ/m2", "Printed flat", "Charpy mean, SD, CV" },
@@ -603,8 +668,9 @@ public sealed class DocumentationEngineService
         for (var i = 0; i < xs.Length; i++) sb.AppendLine($"0.72 0.76 0.80 RG {xs[i]} {yTop - rows.Length * rowH} m {xs[i]} {yTop + 34} l S");
         for (var r = 0; r <= rows.Length; r++) { var y = yTop - r * rowH; sb.AppendLine($"0.72 0.76 0.80 RG 48 {y} m 564 {y} l S"); }
         sb.AppendLine($"0.72 0.76 0.80 RG 48 {yTop + 34} m 564 {yTop + 34} l S");
-        Text(sb, "Publication rule", 48, 144, 13, true, 0.10, 0.12, 0.15);
-        Text(sb, "Published results use verified saved evidence; planned tests have no inferred results.", 48, 124, 10, false, 0.20, 0.23, 0.27);
+        var publicationY = Math.Min(144, yTop - rows.Length * rowH - 30);
+        Text(sb, "Publication rule", 48, publicationY, 13, true, 0.10, 0.12, 0.15);
+        Text(sb, "Published results use verified saved evidence; planned tests have no inferred results.", 48, publicationY - 20, 10, false, 0.20, 0.23, 0.27);
         Footer(sb, pageNumber, pageCount, document);
         return sb.ToString();
     }

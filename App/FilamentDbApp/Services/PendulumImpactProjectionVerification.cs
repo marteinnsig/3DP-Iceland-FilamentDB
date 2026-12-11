@@ -56,9 +56,12 @@ public static class PendulumImpactProjectionVerification
         var complete = new MaterialResults("A", new(measured, measured, 1, DateTime.UnixEpoch),
             new(measured, measured, 1, 1, 1, DateTime.UnixEpoch), new(1, 1, rating, DateTime.UnixEpoch), DateTime.UnixEpoch)
             { Izod = a.Izod, Charpy = a.Charpy, HeatTemperatureC = 0 };
-        if (!complete.IsCompleteEngineeringSummary || complete.ResultModuleCount != 6 ||
+        if (complete.IsCompleteEngineeringSummary || complete.ResultModuleCount != 6 || complete.SummaryStatus != "Partial") return false;
+        complete = complete with { HasFlexuralResults = true, Shrinkage = ShrinkageStatistics.Build(new ShrinkageMeasurementRecord { Lengths = ["80", "", "", "", ""] }),
+            Torsion = TorsionProjectionService.Build(new TorsionMeasurementRecord { UprightSamples = ["0", "", "", "", ""] }) };
+        if (!complete.IsCompleteEngineeringSummary || complete.ResultModuleCount != 9 ||
             (complete with { Charpy = null }).IsCompleteEngineeringSummary ||
-            (complete with { Izod = null }).ResultModuleCount != 5 ||
+            (complete with { Izod = null }).ResultModuleCount != 8 ||
             (complete with { HeatTemperatureC = double.NaN }).HasHeatResults) return false;
         var inputs = new[] { new ReportingMaterialInput("A", new Dictionary<string, object?>(), partial) };
         var pipeline = new ReportingDataPipelineService();

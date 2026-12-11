@@ -9,10 +9,10 @@ namespace FilamentDbApp;
 /// </summary>
 public static class BuildInfo
 {
-    public const string ReleaseCode = "PENDULUM-WEBSITE-DETAILS";
-    public const string ReleaseTitle = "Izod and Charpy Website Details";
+    public const string ReleaseCode = "SHRINKAGE-PREVIEW";
+    public const string ReleaseTitle = "Shrinkage Measurement Preview";
     public const int MinimumUpdateDatabaseSchema = 29;
-    public const int CurrentDatabaseSchema = 45;
+    public const int CurrentDatabaseSchema = 55;
 
     public static string Version
     {

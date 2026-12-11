@@ -1,14 +1,14 @@
 # 3DPIceland Engineering Platform — Master Roadmap
 
-Current canonical release: **v59.0.11 — Public Base-material Printing Guidance**
+Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last runtime-accepted baseline: **v70.0.5 — Izod and Charpy Website Details**
+Last owner interaction acceptance: **v71.0.35 — Torsion MPa and diameter setting, 2026-12-08**
 
-Current canonical application release: **v70.0.5 — Izod and Charpy Website Details**
+Current canonical application release: **v71.0.35 — Torsion nominal shear stress; exact accepted files promoted**
 
-Current roadmap increment: **v70.0.5 — Izod and Charpy Website Details (complete)**
+Current roadmap increment: **v71.0.35 — owner accepted; normal Release and native live website delivery complete**
 
-Current acceptance note: owner accepted the website tooltip presentation and requested Release promotion on 2026-11-05; all 54 exact v70.0.5 candidate files verified in normal Release.
+Current acceptance note: owner accepted v71.0.35 MPa results and diameter setting on 2026-12-08 and explicitly authorized normal Release/live publication. Exact accepted app files promoted; native current website/public-report package delivered with root-last activation and independent HTTPS/CSP/PDF/browser PASS. See Docs/V71_TORSION_SHEAR_ACCEPTANCE.md. Earlier major Help closure and installer/update distribution remain separate.
 
 Footer correction accepted 2026-10-11: measured Tensile/Impact/Stiffness material counts; owner acceptance, Debug/Release, Help/docs and Full Verification 483/483 PASS. Evidence: Docs/MEASUREMENT_FOOTER_COUNTS_ACCEPTANCE.md.
 Next note: v70.0.0 replaces cohort-relative impact scoring with versioned references and explicit coverage.
@@ -20,6 +20,378 @@ Production/FTPS remain gated: no v66 installer/update package has received exact
 This file is the canonical strategic roadmap. Completed build details belong in
 `Docs/CHANGELOG.md`, `Docs/BUILD_HISTORY.md`, `Docs/MILESTONES.md` and
 `Reports/VERIFICATION_HISTORY.md`.
+
+## Active — Shrinkage measurement foundation (owner requested 2026-12-11)
+
+**Radar-reference correction — owner accepted2026-12-11:** fixed80mm model;0mm shortening=100points,2mm shortening=0points (2.5%), linear/clamped. Apply one shared policy to app/website/report projections and update displayed references, stale-template upgrade and deterministic acceptance. Percent measurements, SD/CV, confidence and saved raw lengths remain unchanged. Completion: Debug/Release, numerical/presentation tests, disposable Full Verification/CRUD and owner visual review.
+
+Owner input acceptance recorded2026-12-11: Shrinkage FAST typing works correctly. **Presentation follow-up — owner accepted2026-12-11:** prominent structured General results, dedicated Mechanical Shrinkage card, Charts score card, and missing Torsion/Flexural Compare evidence. Completion: Debug/Release, deterministic consumer/selection/missing-zero verification, disposable runtime acceptance and owner visual review; accepted input remains unchanged.
+
+Dedicated next-major theme; numeric identity remains reserved pending existing closure. Canonical accepted release remains unchanged.
+
+1. **Foundation and FAST entry — owner accepted2026-12-11:** fixed 80 mm reference, five measured lengths, signed shrinkage percentage, sample SD, CV and Tensile count-based confidence; atomic SQLite persistence, migration and recovery. Completion: deterministic verification and owner single-click typing, Tab/Shift+Tab and arrow acceptance.
+2. **Application integration — owner accepted2026-12-11:** details, analytics radar (0mm shortening = 100; 2mm = 0; clamped), In Shrinkage, completion, filters, exports and active-material footer. Completion: data verification and owner review; eight required ordinary modules, Flexible additionally requires Shrinkage alongside Shore/compression.
+3. **Website and acceptance — implemented, final acceptance pending:** measured-only bars, radar, details, synchronized Help and automated acceptance. Completion: Debug/Release, Full Data Verification and owner app/preview acceptance. Production/live publication remains separately guarded.
+
+## Complete — Base materials website reference (owner accepted and published 2026-12-09)
+
+Bounded website addition; accepted application identity and existing major closure remain unchanged.
+- **Implementation — software verified:** add a native Base materials hash page from the saved catalog, with full polymer names below abbreviations and source-linked general material/drying/storage guidance and mean/min/max/count of existing public verified material summaries, matching Average by material membership. Preserve absent versus measured-zero values and independent test/orientation populations.
+- **Acceptance and delivery — complete:** 28 catalog materials have full names/background, saved public guidance and independent summary statistics. Debug/Release, aggregation/escaping/reused-template/navigation, Help/docs and Full Verification 509/509 PASS. Owner accepted the page and CSP-safe SVG Range correction. Native FTPS published the latest saved data and related public reports; exact HTTPS/CSP/PDF parity and live browser rendering PASS. Homepage overview updated in the active SQLite template. Existing guarded publication and backup policy retained; no installer release or measurement edits. See BASE_MATERIALS_WEBSITE_ACCEPTANCE.md.
+
+## Active — Torsion nominal shear stress (owner requested 2026-12-08; preview71.0.35)
+
+Related torsion correction; does not close the earlier major Help milestone, promote
+unaccepted Flexural work, or change canonical71.0.9. Preserve all existing previews.
+
+1. **Settings and calculation — implemented/software verified:** Settings Manager > General Settings >
+   Torsion > Specimen diameter (mm), default6, finite positive validated geometry.
+   Saved global diameter recalculates current derived torsion results; raw N·m remains
+   authoritative, no historical specimen geometry is invented. Formula16*1000*T/(π*d³),
+   orientation means and sample SD in MPa, CV unchanged, fixed2N·m radar unchanged.
+2. **Consumers and methodology — implemented/software verified:** app measurement computed columns and Material
+   Detail, current website payload/charts/click details including reused templates,
+   Methodology and generated Technical Whitepaper, Help and owned acceptance contracts.
+   Exports freeze/display the generation-time diameter and nominal elastic-model limits.
+3. **Verification and handoff — complete — software gates, final smoke, owner acceptance and exact Release/native live delivery PASS:** Debug/Release, independent mathematics, settings
+   invalid/pending/save/restart recovery, raw/privacy/export/reused-template regressions,
+   existing guarded CRUD and Full Verification, PDF visual review. Owner settings/input
+   keyboard and visual acceptance required before Release/live delivery; no FTPS implied.
+## Planned — Flexural Testing (owner requested 2026-12-06)
+
+Dedicated next major theme: Manual Three-Point Flexural Testing, 3DPI-FLEX-001 v1.0.
+The next major number remains reserved until recorded v71 Help closure is resolved;
+this work does not close v71 or change the canonical runtime-accepted release.
+Source: owner supplied Flexural Testing Framework Implementation Specification.
+Preview evidence: Docs/FLEXURAL_FOUNDATION_ACCEPTANCE.md; Debug/Release, Help/docs,
+independent calculations/persistence, guarded CRUD and Full Verification 492/492 PASS.
+Owner keyboard/Help acceptance remains pending. The temporary v71.0.10 preview
+identity is not a canonical release or major closure; replace it with the approved
+dedicated-major identity when the recorded v71 closure/next-major gate is resolved.
+
+1. **Foundation — implemented and software verified (2026-12-06):** normalized method/series/specimen storage, migration,
+   metric-specific calculations/validation, independent examples and Verification.
+   Complete after Debug/Release, isolated persistence and calculation gates pass.
+2. **FAST measurement entry — in progress (v71.0.10 preview; next-major number reserved):** accepted Layer Adhesion/Tensile canvas editor,
+   one material per row, five horizontal specimen groups, actual displacement overrides,
+   outcomes and explicit position confirmation, autosave without focus loss.
+   Complete after deterministic gates and owner single-click/Tab/Shift+Tab/arrows/restart acceptance.
+2a. **Footer and launch correction — implemented/software verified; owner visual acceptance pending (2026-12-06):** Flexural active-material count, updated after save/restart, and visible diagnostic double-click launcher. Complete after both builds, guarded CRUD/Full Verification and actual launcher smoke test; owner input acceptance remains separate.
+2c. **Extended flexural v1.1 — implemented/software verified, owner runtime pending (2026-12-06):**
+   - Independent Ref D/F, Max D/F/Peak Confirmed and Break D/F in all five horizontal groups,
+     with per-specimen maximum stress/strain display and outcome-aware break editing.
+   - Version1.1 and optional operator-confirmed extended displacement limit; no arbitrary limit.
+   - Schema48 preserves original1.0 method/raw semantics, maps only unambiguous historical
+     endpoint/reference/fracture fields, flags ambiguity and never invents historical peak positions.
+   - Central nominal engineering calculations, metric-specific validation/statistics/rates,
+     extended public export contract and provisional methodology/whitepaper text.
+   - Extend existing guarded CRUD and Full Verification; Debug/Release, Help/docs,
+     isolated migration/recovery/equation/export gates and owner keyboard/visual acceptance. Software gates: Debug/Release, guarded CRUD and Full Verification494/494 PASS; Docs/FLEXURAL_EXTENDED_ACCEPTANCE.md.
+   - No accepted1.0 historical/recovery support is retired; original website/radar/publication,
+     frozen columns and rectangular paste deficits remain separately owned below.
+   Completion: exact software gates PASS plus owner input/Help acceptance; physical validation
+   remains pending and no Production, owner-data migration or live FTPS is inferred.
+2d. **Flexural UI/workflow optimization — implemented/software verified, owner runtime pending (owner specification 2026-12-07; preview71.0.11):**
+   - Five consecutive12-input groups, no manual Positions confirmed columns; per-reading nominal/overridden/missing/unperformed provenance and automatic acceptance on valid force commit without changing historical provenance/methods.
+   - Independent persisted Show sample calculations(off), Show advanced statistics(off), Show summary results(on), Reset View, compact seven-column summary with no duplicate advanced columns.
+   - Frozen material identifiers, row/scroll-safe Sample1–5/Summary/Next incomplete navigation, shared applicable-field keyboard movement, compact precision with full internal/raw precision.
+   - Separate read-only Flexural Results workflow with complete statistics/specimen details/equipment/warnings, sorting/filtering, comparison charts and bounded reporting/export using shared calculations.
+   - Existing guardedCRUD/Verification extensions, old data/provenance/publication preservation, Help/ledger/registry, Debug/Release, Full Verification and owner single-click/keyboard/navigation/readability acceptance.
+   - No method renumbering, raw rounding, owner-data mutation, normal Release promotion or live publication. Old preview binaries/history remain retained until runtime acceptance; PositionsConfirmed retained for historical compatibility.
+   Completion: applicable software gates PASS and owner runtime/visual acceptance; remaining original website/radar/research scope remains separately owned. This recorded increment absorbs the frozen-column/navigation portion of2b; rectangular Excel paste and any unfulfilled2b contracts remain explicitly tracked.
+2e. **Shared Flexural positions — implemented/software verified; owner runtime pending (owner correction2026-12-07; preview71.0.12):**
+   Remove repeated D1/D2/End-reference D worksheet columns; expose their common defaults
+   in Settings Manager > General Settings > Flexural using the accepted FAST settings editor.
+   Saved settings initialize immutable new-series method snapshots only; preserve all raw
+   historical positions/actual overrides and existing methods. Keep Max D/Break D per specimen.
+   Explain independent metric counts and compact versus complete Results; diagnose the supplied
+   old-preview screenshot without owner-data mutation. Extend existing guarded CRUD, Help and
+   Verification. Complete after Debug/Release, relevant gates/Full Verification and owner
+   settings/input/results acceptance. No normal Release promotion or live publication inferred.
+2f. **Retired Force-first adapter cleanup — planned immediately after2e owner acceptance:**
+   Remove the shared optional navigation predicate and its Force-first-only regression
+   branch after the force-only worksheet is runtime accepted. Preserve frozen-column,
+   conditional editing and canonical navigation contracts; review all callers/Help/test
+   contracts and run Debug/Release/Full Verification before cleanup acceptance. No unrelated
+   feature advance while this bounded retirement remains unowned.
+2g. **Materials Torsion/Flexural coverage — implemented/software verified; owner runtime pending (owner request2026-12-07; preview71.0.13):**
+   Add derived read-only In Torsion/In Flexural columns, matching module filters, Material
+   Detail and Materials CSV. Extend Fully tested from six to eight required methods,
+   consistently in Materials and verified summaries/counts/reports. Preserve valid zero,
+   exclude absent/development-only Flexural data, and do not change Overall score weights
+   or public raw-data approval. Update safe CRUD/restart/recovery and Help contracts.
+   Complete after Debug/Release, Full Verification, exact disposable state recovery and
+   owner Materials/status/filter/readability acceptance; no live publication inferred.
+2h. **Flexural readable forces and historical entry bridge — implemented/software verified; owner runtime pending (owner correction2026-12-07; preview71.0.15):**
+   Rename force headers by shared nominal displacement, remove cryptic inline n suffixes,
+   expose human-readable valid sample count and singleton SD/CV reason. Use the owner's
+   exact15-column default summary/order; keep SD in advanced statistics/Results. Provide an explicit, provenance-
+   retaining new1.1 entry copy for historical1.0 rows; never rewrite source methods/raw
+   outcomes, never infer reference/max/break positions or peaks. Keep fracture fields
+   conditional on Fractured and explain disabled fields with contextual tooltips.
+   Verify live computed-row refresh without manual rebind when a second valid specimen
+   is committed; preserve canonical editor focus/scroll. Update Help/tester/evidence,
+   Debug/Release/Full Verification; complete only after owner readability/input acceptance.
+   Qualified strength projection uses reviewed1.1 results; legacy1.0 strength is retained
+   separately as unqualified scope, never silently relabelled conventional strength.
+   No automatic startup conversion, owner-data mutation, normal Release or publication.
+2i. **Automatic Flexural status — software PASS; owner runtime and retirement pending (owner correction2026-12-07; preview71.0.16):**
+   Replace manual Outcome in current1.1 entry with derived read-only far-right status.
+   Eight input fields per sample; fracture fields always editable. Valid break evidence
+   establishes Fractured, three valid forces Tested, partial readings In progress and
+   no readings Not tested. Valid accepted F1/F2 pairs compute modulus immediately;
+   two valid pairs compute SD/CV without a manual outcome. Peak remains explicit and
+   never gates independent modulus/CV/maximum measured stress. Preserve historical1.0,
+   exclusions, explicit stop observations and source-retaining extended-copy route.
+   No read/startup mutation; schema51 persists outcomes only on committed measurement.
+   Complete after Debug/Release, pure transition/capacity/legacy/read-only tests,
+   guarded CRUD/restart/exact recovery, Full Verification and owner eight-field
+   keyboard/status/fracture-first/Help readability acceptance. Canonical71.0.9 and
+   normal Release/owner database/publication remain unchanged. Current owner checklist:
+   Docs/FLEXURAL_AUTOMATIC_STATUS_ACCEPTANCE.md; supersedes manual Outcome/gray Break steps.
+2j. **Independent terminal measurement — software PASS; owner runtime pending (owner request2026-12-07; preview71.0.17/schema52):**
+   Add independent current-series StopD/StopF, displayed End D mm/End F N, without
+   reusing historical1.0 EndD/EndF. Valid terminal position/force establish Completed;
+   fracture remains distinct. Add terminal deflection/stress/strain to shared analysis.
+   Ten inputs per sample; eighteen summary fields and five far-right statuses.
+   No automatic20mm endpoint or equipment limit; app records observations and controls
+   no hardware motion. Maximum measured stress uses the highest valid instantaneous
+   force including terminal/fracture. Inconsistent declared Max F remains unchanged
+   with explanation; peak/strength and maximum position classifications remain unavailable
+   until corrected. Genuine original-scope strength and extended peak remain distinct.
+   Complete after both builds, schema52/migration/terminal/capacity/order/legacy tests,
+   guarded CRUD/restart/exact recovery, Full Verification and owner keyboard/endpoint/
+   maximum-warning/Help readability acceptance. Canonical accepted71.0.9 unchanged.
+   Current checklist: Docs/FLEXURAL_TERMINAL_MEASUREMENT_ACCEPTANCE.md.
+2k. **Shared nominal terminal position and strength explanation — software PASS; owner runtime pending (owner request2026-12-07; preview71.0.18/schema53):**
+   Preserve the former Settings End D as Reference D; introduce independent End D20mm
+   default for new immutable method snapshots, leaving existing actual StopD18/19mm
+   and historical series untouched. Remove repeated terminal displacement grid inputs;
+   force-only End F commit accepts an available nominal terminal position. Untouched
+   defaults do not establish attempts, completion or results. Explicit saved Settings
+   affect new series only; adopting shared terminal position into existing1.1 requires
+   an explicit copy/adoption action, never startup mutation. Actual terminal overrides
+   remain in specimen Details; no hardware motion/autostop/safety limit is inferred.
+   Preserve3.5% original-scope strength criterion; explain a blank Strength alongside
+   valid extended peak and independent measured maximum instead of fabricating strength.
+   Nine inputs/sample,45editable,82default columns/all193 with18summary/fiveStatus.
+   Complete after schema53 migration/recovery, force-only/no-op/manual-override/strength
+   tests, both builds, guarded CRUD/restart/exact recovery/Full Verification and owner
+   keyboard/settings/adoption/tooltip acceptance. Canonical71.0.9 remains unchanged.
+   Current checklist: Docs/FLEXURAL_SHARED_TERMINAL_ACCEPTANCE.md.
+2l. **Confirmed-maximum Strength policy — software PASS; owner runtime pending (explicit owner decision2026-12-07; preview71.0.19/schema53):**
+   Supersede2k's3.5%-restricted current1.1 Strength policy. Valid genuine Peak with
+   consistent Max F and known accepted Max D supplies Strength regardless of3.5% strain;
+   unchecked Peak leaves Strength unavailable while maximum measured stress remains.
+   Keep Stress@3.5 independent and Extended Peak as informational >3.5% subset. Explain
+   differing valid aggregate populations rather than force equal means. Legacy1.0
+   remains a historical diagnostic. No raw schema change, input/layout change, ISO
+   certification or unlimited20mm standard claim. Nine inputs/45editable/default82.
+   Complete after peak-toggle/mixed-population/independent E-CV-reference/legacy tests,
+   both builds, guarded CRUD/restart/exact recovery/Full Verification and owner wording/
+   tooltip/runtime acceptance. Canonical accepted71.0.9/normal Release unchanged.
+   Current checklist: Docs/FLEXURAL_CONFIRMED_MAXIMUM_ACCEPTANCE.md.
+2m. **Flexural post-peak completion — implemented/software verified; ZIP delivered and byte-verified, owner runtime pending (owner2026-12-07; preview71.0.20/schema54):**
+   Deliver in the following bounded sequence. Dedicated future major numbering stays
+   reserved under the existing v71 Help-closure governance; no accepted release is renumbered.
+   - **2m.1 Configuration, outcomes and mathematics — implemented/software PASS.** New immutable
+     methods use provisional configured20mm extended target, provisional EndpointToleranceMm0.10
+     and ExtendedAnalysisVersion1; old snapshots remain unchanged. Retain End D Settings,
+     automatic status, optional Details TerminationReason (None, SupportLossRisk,
+     EquipmentLimitReached, FixtureDeformation, OperatorAborted) and append-only outcomes.
+     General Final means the last loading point StopD/F and can precede later fracture.
+     Compute independent post-peak/retention/reduction/post-reference metrics and target
+     survival without fabricated zero. Known fracture at/before target+tolerance fails;
+     later fracture succeeds only with valid prior Final at target; unknown fracture
+     position and premature equipment/support/operator termination are indeterminate.
+     Complete after independent formula/configuration/chronology/legacy tests and
+     explicit numerator/denominator/indeterminate contracts.
+   - **2m.2 Entry, analysis and export — implemented/software PASS; owner review pending.** No mandatory new raw
+     inputs. Add Force at limit, Retention at limit and Survival rate read-only default
+     summaries, target-specific labels only when configured; advanced retention/reduction,
+     post-peak displacement, post-reference increase and indeterminate counts, reusing
+     existing Final stress/strain fields without duplicates. Approved opt-in non-development
+     raw exports use explicit point roles, geometry and quality without PII or JavaScript
+     calculation engines. Complete after shared calculation/UI/export/Help consistency.
+   - **2m.3 Verification and owner preview ZIP — software PASS; ZIP delivered and byte-verified, owner pending.** Debug/Release,
+     schema54 migration/recovery, configuration/post-peak/survival/export tests, guarded
+     CRUD/restart/exact recovery, Full Verification and retained evidence; deliver ZIP
+     without SHA sidecars. Complete software gates before owner click-by-click review;
+     owner physical/input/visual/Help acceptance remains required for closure. Canonical
+     accepted71.0.9, normal Release, owner database and publication remain unchanged.
+     Recorded software gates: Debug/Release zero warnings/errors; math/export/persistence/
+     methodology harness PASS; Help PASS; guarded CRUD PASS with exact business-state
+     recovery; Full Verification504/504. Actual Details ComboBox+Save, Peak toggle,
+     nominal force acceptance/clear, independent CV and migration/recovery are automated.
+     Owner single-click/keyboard/visual/physical interpretation/Help readability remains.
+2n. **Five measurements per material UX — implemented/software PASS; owner runtime pending (owner correction2026-12-07; preview71.0.21/schema54):**
+   Exactly five measurements per material in the owner workflow; no manual test-series
+   create/copy/select actions. Preserve supported stored history, never combine distinct tests.
+   - **2n.1 Research, current selection and compatibility — scope fixed; behavior unchanged.** Trace current
+     selection/history/compatibility callers. Retain existing latest non-development record
+     fallback and active-after-save pin consistently for entry and Results; no new selector
+     semantics, older-record resurrection, data migration or schema change. Preserve old raw records/method snapshots and
+     supported recovery; no owner historical overwrite or pooling. Complete after deterministic
+     canonical-selection/history/restart tests and explicit compatibility ownership.
+   - **2n.2 UI, tester and Help — implemented/software PASS; owner review pending.** Remove New Test Series, Use Extended
+     Entry, Use Shared End Position, Use Extended Analysis and series selector from supported
+     owner UI. Rename Series / Specimen Details to Measurement Details, retaining its stable
+     Details AutomationId. No owner create/copy/select prerequisite. Settings remain prospective
+     immutable snapshot defaults. Update tester IDs/authorization and Help supported registry.
+     Complete after current five-sample entry/results/Details contracts agree.
+   - **2n.3 Gates and owner runtime — software PASS; owner runtime pending.** Both builds, selection/history/
+     data-compatibility/shared-editor tests, guarded CRUD/restart/exact recovery, Help/security/
+     documentation and Full Verification. Deliver bounded preview and exact owner checklist;
+     owner one-click/keyboard/five-measurement/Help acceptance pending. Canonical71.0.9,
+     normal Release, owner database and publication remain unchanged.
+   - **2n.4 Bounded retirement cleanup — required immediately after replacement runtime
+     acceptance.** Research and retire removed toolbar handlers/state/adapters/tester/docs;
+     keep only explicitly owned historical discovery/recovery compatibility. Do not move to
+     unrelated work while accepted replacement leaves retirement unowned. Complete after
+     caller audit, both builds, relevant gates/Full Verification and runtime acceptance.
+2o. **Table-only Flexural workflow — authorized; planned/in implementation (owner correction2026-12-07; preview71.0.22/schema54):**
+   Supersede earlier owner toolbar/options/subpage UX. Preserve data, calculations,
+   Settings Manager and one material row/five samples; no schema/selection change.
+   - **2o.1 Bare table — implemented/software PASS; owner runtime pending.** Show only the shared Flexural grid with same-row
+     results, five input groups and automatic statuses. Remove toolbar, Details, Results,
+     inner tabs, navigation, visibility switches, buttons and large explanatory text.
+     Empty success status stays hidden; errors may show existing save-status control.
+     Complete after current surface is a single table with unchanged commit behavior.
+   - **2o.2 Tester and Help — implemented/software PASS.** Supported runtime IDs are only
+     FlexuralMeasurementsGrid, error-only FlexuralSaveStatus, top-level tab and shared
+     Settings/numerical input contracts. Remove retired Details/Results/export/options
+     discovery without widening scenario authorization. Update concise current Help.
+   - **2o.3 Gates and preview — software gates PASS; final CRUD recovery PASS; package delivered; owner pending.** Both builds, shared editor/table/
+     calculations/backcompat tests, guarded CRUD/restart/exact recovery, Help/docs/security
+     and Full Verification; owner one-click/keyboard/same-row results/readability pending.
+     Canonical71.0.9/normal Release/owner database/publication unchanged.
+     Debug/Release zero warnings/errors; harness, Help and documentation PASS; Full
+     Verification504/504. Actual bare visual-tree assertion PASS; runner confirms retired
+     IDs absent. Exact guarded CRUD recovery is finishing and must be confirmed before
+     package handoff. Owner single-click/keyboard/visual/Help acceptance remains separate.
+   - **2o.4 Bounded retirement cleanup — COMPLETE; owner accepted click/Tab and explicitly requested cleanup2026-12-07.** Audit retired actions/subpages/handlers/state/adapters/tester/Help and
+     remove unused code or retain only documented supported compatibility/recovery callers.
+     Do not advance unrelated work with this cleanup unowned; require applicable builds,
+     static/security/Full Verification and runtime acceptance for cleanup closure.
+     Automatic approval review rejected source-handler/file deletion before owner runtime
+     acceptance under the repository accepted-path rule. No source deletion was applied at that earlier rejection
+     and no workaround attempted; subsequent owner acceptance enabled authorized cleanup. UI registrations/runtime calls are removed; source
+     retirement was temporarily owned here until owner acceptance, now satisfied. This absorbs the earlier2n.4
+     cleanup scope; source cleanup is now complete after all software gates and accepted24 prerequisite. Parent major remains open; tooltip visual review is separate.
+2p. **Flexural Tab/input latency parity — implemented/software gates PASS; final CRUD recovery and owner runtime pending (owner report2026-12-07; preview71.0.23/schema54):**
+   Trace accepted Tensile shared-editor post-commit/focus behavior against Flexural,
+   including deferred save/recalculation/row refresh and editor activation. Apply the
+   smallest correction restoring immediate next-cell typing after Tab/Shift+Tab/arrows;
+   no new UI, data/schema/calculation change or unsupported performance claim.
+   Keep table-only surface. Extend existing guarded live keyboard/typing acceptance,
+   Help and evidence; require Debug/Release, applicable shared-editor/CRUD/exact recovery
+   and Full Verification plus owner immediate-typing acceptance. Canonical71.0.9 remains.
+   Existing2o.4 source cleanup remains open after owner replacement runtime acceptance;
+   automatic-review deletion block is not bypassed or advanced by this correction.
+   Current checklist: Docs/FLEXURAL_TAB_INPUT_ACCEPTANCE.md. Measurements/computation
+   correctness and explicit invalid-input save behavior must remain unchanged.
+   Debug/Release zero warnings/errors and harness PASS; routed Tab/Right/Left plus
+   rejected input/five text compositions under24 queued Render callbacks before Idle PASS.
+   Actual Flexural SQLite commit Tab S1 F2→Ref F focused next editor before dispatcher;
+   compositions27 then3 retained273, exact JSON restore PASS. Full Verification504/504.
+   Corrected implicit TextBox-style delayed SelectAll: canonical FAST ownership tags
+   bypass that duplicate selection in MainWindow GotKeyboardFocus, including Tensile;
+   other fields/shared Tensile defaults unchanged. First actual profile431c6b66 retained
+   for failure evidence; assertion not relaxed. No arbitrary latency guarantee follows.
+   Full CRUD restart/exact final recovery remains pending lead confirmation/hash.
+2q. **Combined mouse-click and Tab input parity — owner runtime ACCEPTED2026-12-07 (preview71.0.24/schema54):**
+   Owner confirms Tab works after23 but mouse click leaves only blue selection without
+   immediate typing. Trace the shared click/editor path and apply the smallest correction
+   preserving both modes in the same session, against accepted Tensile behavior. Require
+   actual physical click→typing and Tab/Shift+Tab/arrows→typing combined coverage; do not
+   trade one input path for another. Existing bare table85/45, data/calculations/schema
+   and supported controls unchanged. Both builds, applicable shared/live/CRUD/restart/
+   exact recovery/Full Verification apply. Owner confirmed click and Tab correct; runtime acceptance recorded.
+   Current Help already promises one-click typing; no new control/text contract needed.
+   Current checklist: Docs/FLEXURAL_CLICK_TAB_ACCEPTANCE.md. No PASS or latency guarantee
+   before evidence. Owner acceptance now unblocks explicitly requested2o.4 cleanup.
+2r. **Accepted Flexural source retirement and header-only tooltips — implemented/all software gates PASS; tooltip visual review pending (owner2026-12-07; preview71.0.25/schema54):**
+   Complete2o.4 now that owner accepted click/Tab and explicitly requested removal of
+   old Flexural auxiliary code. Trace all removed UI handlers/state/adapters/callers/
+   tester/Help; delete unsupported auxiliary implementation, retaining documented real
+   history/recovery/numeric-verification callers only. Tooltips belong on column headers
+   only, never body cells. Preserve bare85-column/45editable table, data, calculations,
+   Settings, click/Tab behavior and schema54. Complete after caller audit/ownership report,
+   Debug/Release, static/security/Help/docs, guarded CRUD/exact recovery and Full Verification.
+   Source caller/static audit PASS: seven files deleted; obsolete handlers/adapters/preferences/body-tooltip callbacks removed. Real legacy SQLite/XLSX/calculation/Settings/public-export callers preserved. Debug/Release0warnings/errors, harness/shared input/Help/docs PASS; actual two-header/three-body-row tooltip probe and physical click+Tab PASS; Full Verification504/504. Final CRUD20261207062911-4d0666ad PASS/error null/exact business-state hash recovery, actual native click/Tab/scroll PASS.2o.4 complete; package evidence recording follows. Tooltip visual review pending; parent major remains open. No redundant owner permission needed.
+   Canonical71.0.9/normal Release unchanged; no release promotion/publication implied.
+   Checklist: Docs/FLEXURAL_RETIREMENT_ACCEPTANCE.md.
+2b. **FAST input parity — retained table-only scope; jump actions formally removed by owner25 request:**
+   Frozen identifying columns, genuine specimen group headers and rectangular Excel paste
+   remain only within already planned bounded table capabilities. Jump-to-specimen/incomplete
+   buttons/actions are superseded and removed; future work must not reintroduce them from
+   this old plan. Accepted2q and verified2r own click/Tab. Remaining table capabilities
+   require their own safe shared-editor tests and owner acceptance.
+3. **Results and statistics — local workflow implemented in2d; owner review pending:** metric-specific statistics, quality, comparison,
+   results and reports. Complete after deterministic/disposable checks and owner review.
+4. **Development validation — planned:** excluded development points, regression,
+   preliminary dataset and repeatability support. Complete after software checks;
+   physical repeatability remains Validation pending until real tests exist.
+5. **Website and documentation — planned:** selected approved-series public export,
+   Material Details, app/site radar axis with owner-selected 5,000 MPa = 100 fixed reference (2026-12-06),
+   charts, Methodology Portal and whitepaper. Complete after gates and owner visual review.
+   **Flexural Website Integration — implemented for local preview71.0.28; owner visual acceptance pending.**
+   Owner attachment95d7d62f section29 supplies five stages, activated by the owner2026-12-07:
+   - **Stage1 Data and primary charts:** export-schema review, approved data handling,
+     five primary flexural charts, shared controls, standard/metric tooltips and error bars.
+   - **Stage2 Extended analysis:** advanced selector, reference-versus-extended-peak
+     comparison, final-force/load-retention metrics and survival/fracture visualizations.
+   - **Stage3 Flexural Behavior Explorer:** one shared interactive chart, searchable
+     product selection, Force–Deflection and Nominal Stress–Strain modes, specimen
+     selection, point tooltips, comparison table and material-detail drill-down.
+   - **Stage4 Existing website integration:** Engineering Comparison scatter plots,
+     Radar metrics, Performance vs Price and individual material details.
+   - **Stage5 Documentation and validation:** Methodology Portal, whitepaper, export
+     validation, responsive layout, performance testing and Verification Center.
+   Each stage closes only after its bounded tests and owner visual acceptance; website
+   publication remains separately guarded. Newest owner-confirmed Strength policy2l
+   (genuine consistent maximum regardless3.5%) supersedes attachment original-scope
+   Strength clauses; Stress@3.5 stays independent and Extended Peak remains a subset.
+   Future website scope retains a maximum of five selected products in one shared
+   reusable Explorer, metric-specific error bars with sample SD and valid n, and no
+   change to Overall weights. Engineering calculations stay in the verified application
+   export; no JavaScript engineering engine or synthetic continuous curves. These are
+   website constraints; the earlier UI deferral was superseded by owner authorization2026-12-07.
+6. **Final integration — planned:** regression/performance/integrity/export/Help,
+   Full Data Verification, README/release evidence and owner acceptance.
+   No Production promotion, FTPS or owner-data mutation is implied by implementation.
+
+Legacy rev/deg stiffness remains unchanged. Missing measurements remain NULL and
+preliminary development readings never become production material records.
+
+## v71 — Torsion Measurement Foundation and Analysis
+
+- v71.0.9: complete — owner Test runtime accepted 2026-12-06 and exact accepted application/live website delivered — replace already-CSP-blocked legacy isolated Test pages using only new local artifact hashes; preserve strict Production predecessor checks and original-state rollback. Remove unintended SVG native tooltip overlay from Flexible while preserving custom/accessibility/keyboard behavior. Completion: exact remote-read fixture regression, failure/drift contracts, Debug/Release, Full Verification and owner Test/hover acceptance.
+
+- v71.0.7: implemented and verified — native automatic exact CSP hash updates during guarded Production publication, isolated preview policy for Test, verified security backup/staging/activation/rollback and HTTPS checks; no arbitrary configuration uploads. Includes bounded retirement of unused legacy Publish/PublishFile/PublishResult/GuardRootPageCsp after completed caller/reflection/XAML/test audit; accepted native PublishPlan remains the supported path. Debug/Release,11 fault-injected groups, Help/docs and final Full Verification489/489 PASS with state recovery; owner Test publication/Help review pending. Evidence: Docs/V71_AUTOMATIC_CSP_PUBLICATION_ACCEPTANCE.md.
+- v71.0.8: complete delivery task using accepted v71.0.9 bytes (no renumber/rebuild), explicitly authorized 2026-12-06; normal Release54-file parity and native Production page/CSP/HTTPS verification PASS; retain historical manifest/restore compatibility and governed publication/rollback evidence. Legacy retirement is owned by v71.0.7. No live publication or remote Test mutation is inferred from implementation authority.
+
+- v71.0.5: implemented — footer adds Torsion and uses valid active direct counts; reused portal refreshes all owned Flexible fragments and final export coverage rejects stale content. Debug/Release, actual-current-Flexible regression and disposable Full Verification 489/489 PASS. Owner accepted application/current275-material native preview after reload and authorized delivery. Evidence: Docs/V71_DATA_COVERAGE_ACCEPTANCE.md.
+- v71.0.6: complete — exact accepted v71.0.5 app promoted with 54-file parity and predecessor backup; actual newly generated DATA/Flexible published with frozen source fingerprint, remote backups,2 exact script hashes and canonical HTTPS/browser verification. Live275 materials,212 Izod,208 Charpy,14 Flexible. No silent FTPS on edits. Evidence: Docs/V71_DATA_COVERAGE_ACCEPTANCE.md.
+
+- v71.0.4: owner accepted per-test bar-chart filtering; Debug/Release and 489/489 Full
+  Verification PASS. Normal Release promoted with 54-file parity and live publication
+  verified through canonical HTTPS and actual browser filters/groups/tooltips. Complete DATA
+  and PDF unchanged. Evidence: Docs/V71_MEASURED_CHART_ROWS_ACCEPTANCE.md.
+- v71.0.0: input, five-plus-five SQLite persistence and statistics delivered; owner
+  single-click typing, Tab/Shift+Tab/arrows and restart persistence accepted.
+- v71.0.1: website bars/click details, app/website fixed 2 N·m radar, Material Detail and
+  matching HTML/PDF methodology accepted by owner; Release and publication authorized.
+- v71.0.2: bounded full-navigation/mobile tooltip stacking correction delivered and
+  visually/hit-test verified in actual prepared and live layouts. No input/math changes.
+- v71.0.3: CSP incident corrected with hash-only server-policy update and native
+  fail-closed prepublication guard. Debug/Release, 489/489 Verification, before/after
+  state parity and live CSP-enabled browser tests PASS. Exact 54 files in normal Release.
+- App/site work is delivered; formal owner readability acceptance of the new Help
+  failure-boundary paragraph remains a closure item. Do not advance the major milestone
+  or infer Windows installer/update-feed authority from this local Release/site workflow.
+- Incident evidence and required future publication contract:
+  Docs/V71_CSP_PUBLICATION_INCIDENT.md. No policy weakening, raw SQLite or synthetic data upload.
 
 ## Milestone overview
 
@@ -62,6 +434,7 @@ This file is the canonical strategic roadmap. Completed build details belong in
 | v68 | Izod and Charpy Measurement Foundation | ★★★★★ | Complete — v68.0.3 application runtime accepted |
 | v69 | Legacy Impact Unit Correction | ★★★★★ | Complete — v69.0.0 owner runtime accepted |
 | v70 | Method-aware Impact Scoring | ★★★★★ | Complete — v70.0.1 application runtime accepted; numeric references deferred |
+| v71 | Torsion Measurement Foundation | ★★★★★ | v71.0.3 app/site delivered and verified — formal Help closure pending |
 
 ## Reconciliation of the older plans
 
@@ -3616,8 +3989,64 @@ Owner reports the first-character delay in Materials too and explicitly stops fu
 Debug/Release zero warnings/errors; Help and diff gates PASS. No further focus optimization or bridge retirement in this batch.
 The existing bridge remains a supported column/selection adapter; v67.0.11 is deferred by this owner decision.
 
-## Complete — Base materials website reference (owner accepted and published 2026-12-09)
 
-Bounded website addition; accepted application identity and existing major closure remain unchanged.
-- **Implementation — software verified:** add a native Base materials hash page from the saved catalog, with full polymer names below abbreviations and source-linked general material/drying/storage guidance and mean/min/max/count of existing public verified material summaries, matching Average by material membership. Preserve absent versus measured-zero values and independent test/orientation populations.
-- **Acceptance and delivery — complete:** 28 catalog materials have full names/background, saved public guidance and independent summary statistics. Debug/Release, aggregation/escaping/reused-template/navigation, Help/docs and Full Verification 509/509 PASS. Owner accepted the page and CSP-safe SVG Range correction. Native FTPS published the latest saved data and related public reports; exact HTTPS/CSP/PDF parity and live browser rendering PASS. Homepage overview updated in the active SQLite template. Existing guarded publication and backup policy retained; no installer release or measurement edits. See BASE_MATERIALS_WEBSITE_ACCEPTANCE.md.
+
+
+
+
+
+
+Flexural preview71.0.24 evidence update2026-12-07: Debug/Release0warnings/0errors; combined input harness, actual3nativeclick+Tab+typing+scroll+SQLite/exact raw recovery and guarded CRUD/restart/business-state recovery PASS; Full Verification504/504. Parent2q owner physical acceptance and blocked2o.4 source retirement remain open.
+
+### Flexural header tooltip correction — 71.0.26 (in progress)
+Owner reports no header popup in25. Preserve table/input and header-only scope; repair real WPF hover lifecycle. Completion: Debug/Release, popup lifecycle plus existing guarded input/verification checks, owner visual acceptance.25 resolver-only evidence did not establish popup usability.
+
+71.0.26 software evidence: Debug/Release0warnings/0errors; actual visible popup native hover7/7 PASS (body/header/reentry/scroll/leave); guarded native click+Tab PASS; Full Verification504/504. Help coverage and documentation audit PASS. Owner visual confirmation remains pending; no Production or FTPS action.
+
+### Flexural normal Release delivery —71.0.27 (2026-12-07)
+Owner accepted26 tooltips and requests normal Release.26 input/tooltip/source-retirement runtime acceptance complete.27 changes only preview release identity; preserves accepted behavior/schema54. Build Debug/Release and verify exact final candidate in disposable profile before normal-directory delivery. No website/FTPS/update publication or parent-major closure. State: in progress.
+
+71.0.27 normal Release delivery COMPLETE: owner accepted26 tooltip visual behavior, final27 identity-only Debug/Release0warnings/errors; guarded CRUD20261207070429-5ea56427 PASS/errornull/exact business-state recovery, nativeclickTabPASS, Full504/504.54files promoted with exact candidate parity to App/FilamentDbApp/bin/Release/net9.0-windows, prior71.0.9 retained .private/flexural-release/prior-release-20261207070815. Evidence .private/flexural-release/evidence/promotion.json and accepted-crud. Native26popup7/7 and owneracceptance retained; repeated27 standalonehover aborted foreground ownership beforeinput, unchanged acceptedbehavior applies (acceptance-assessment.txt). No owner database mutation, public publication or parentmajorclosure. Workspace contains legitimate unrelated uncommitted work; no broad commit/push bundled it into this localdelivery.
+
+### Flexural Website Integration — owner activated2026-12-07;71.0.28 preview
+Supersedes earlier deferral only for the five agreed website stages. Scope1: five primary charts/export metadata; scope2: extended selector and paired endpoint/rate analysis; scope3: one Behavior Explorer,max5products,discretepoints; scope4: existing scatter/radar/price/details integration; scope5: methodology/whitepaper and privacy/numerical/browser/viewport verification. All five now in progress, completion requires deterministic gates and owner previewvisual acceptance. Local preview may explicitly show draft measurements with permanent nonpublic banner; public selected/approved/nondevelopment filters remain unchanged. No owner approval flags changed, no database schema change, no live/TestFTPS publication, no normalReleasepromotion before ownerreview. Root owns renderer/preview/datawiring; agents own isolated presentation/integration/tests. Normal accepted71.0.27 remains canonical.
+
+71.0.28 preview software implementation complete for all five stages. Desktop/mobile visual acceptance and publication remain OPEN. Actual MAT0168 preview generated from readonlyvalidated automaticbackup071428 (275materials/5specimens); no ownerdatabasecopy or flagsmutation. Native/public Preview remains approved-only; isolatedreviewtoolmarks all draftdata and renderer rejectsProduction. PureC#/Node/DOM/250product contracts PASS; existing torsion/Flexible regressions PASS. Full505/505 and guarded CRUD/exact business recovery PASS. Final retainedprofile/package evidence recorded in Docs/FLEXURAL_WEBSITE_ACCEPTANCE.md. Browser fileprotocol was blocked; no alternate surface/workaround, no visualPASS. Offline tool Tools/FlexuralWebsitePreview is the supported bounded reviewer caller; removed when a native draft-previewworkflow replaces it. No live/Testpublication, no normalReleaseupdate or commit/push before ownervisualreview.
+
+Final71.0.28 candidate/profile20261207074513-9805cfe9 software gates PASS:505/505, guardedCRUD/exactrecovery/nativeinput, export/privacy/geometry/lifecycle, actualMAT0168 data and bounded250-product tests. Packagedpreview waits owner desktop/mobile/PDF visual review; no livepublication or canonicalapp promotion. Normal71.0.27 unchanged.
+
+###71.0.29 Flexural preview simplification — owner2026-12-07; in progress
+Owner requests straight guide segments between each specimen's recordedpoints, no visible MaterialID or n= labels, and no method/fixture selector. Internal stable IDs and independent statistics remain authoritative. Remove selector controls/handlers/state rather than hiding them; choose compatible endpoint comparisons automatically. Gaps/unknownforce, physicalcalculations and publicapprovalpolicy remain intact. Completion: focusedbrowserlogic/identity/missingpoint tests, Debug/Release, Help/docs, FullVerification and renewedlocalpreview; visual review pending. Normal71.0.27/live unchanged.
+
+71.0.29 latestownersteer: remove radar checkbox and always show FlexuralModulus axis, fixed5000MPa=100. Existing Overall unchanged. Initial29 FullVerification505/505 passed but optionalnativeCRUD abortedonforeground/hit-targetownership guard duringactiveownerreview; no foreignmouseinput,failedprofilepreserved. Thisincrement changes noWPFinput. Finalsoftwareacceptance uses guardedSmoke/FullVerification and focusedwebsitecontracts; no testguard weakened.
+
+29 softwarecomplete/ownerpreviewpending: Debug/Release0warnings/errors, pureJS/C#website contractsPASS, finalSmoke20261207080506-d2ca6dc4 Full505/505/exactrecoveryPASS. Allrequestedpresentation changescombinedincludingalways-onmodulusaxis. PrioroptionalnativeCRUDforegroundguardabortretained; no foreigninput or relaxedpolicy. NormalRelease27/liveunchanged.
+
+71.0.30 preview layout correction — owner2026-12-07: EngineeringComparison placed immediately after Overall combined strength rating via existingcombinedCount section. Scopeisorderingonly; no input/data/calculation/approvalchanges. Debug/Release andexistingfocusedwebsitecontracts required; visualpreviewreviewpending, no live/normalReleaseupdate.
+
+30 preview generated; Debug/Release0warnings/errors, purewebsite/export/privacy andgeneratedJS contractsPASS, previous29Full505/505 retained as unchanged engineering evidence. Outputartifacts cleaned; candidate30/previewretained. Ordering-only change: no new tester scenario or Help destination needed. Owner visualconfirmation pending.
+
+Owner2026-12-07 accepts displayedFlexuralwebsitepreview71.0.30. Presentation refinement30 and displayedpreviewvisualhandoff accepted. Separatemobile/PDF/performance acceptance not independently established. Livepublication/normalReleasepromotion/dataapprovalremain separate; no remoteaction implied. Normalacceptedapp71.0.27/liveunchanged.
+
+###71.0.31 Native Flexural Preview/Publish and normal Release — owner2026-12-07; in progress
+Owner requests operational measurement→Preview→Publish workflow plusnormalRelease. Keeponefive-sampletable; no newFlexuralcontrols. NativePreview captures latestsavednondevnumericresults+points; existingProduction/publicTestgeneration confirmation approvesanimmutableoutputsnapshotonly. Persistedapproval/globalpublicdetailflagsuntouched, editsrequirefreshgenerationreview. Afterawaitreportprep, sourcefingerprintdriftstopsoutput; draftHTMLcannotenterProduction/Testplans. RetireseparateJSONdraftpatch now samecanonicalpipelineowns preview. Scopecompletion: pure snapshot/privacy/drift/partial tests, nativeinmemoryPreview/publicbridge, publicartifactguard, Debug/Release, Help/docs/FullVerification andexacttestedReleasepromotion. NoownerDBmutation or externalpublication byCodex; sourcecanonicalappremains27untilpassedpromotion.
+
+31 normalRelease delivery COMPLETE: Debug/Release0warnings/errors; final508/508; nativePreview/public snapshotbuilder+publicartifactguards+sourceimmutability/driftPASS; Smoke20261207082800-021379fb exactbusinessrecoveryPASS;54testedfilespromotedbyte-for-byte. Source approvalflags/userdetailsettings/ownerDBunchanged. Useraccepted30presentationandauthorizedoperationalRelease31. Prior27 preserved .private/flexural-publication/prior-release-20261207083151. No live/Testupload/installer/updatepublication orparentmajorclosure. Usercanmeasure→GeneratePreview→PublishWebsiteProduction withfreshsnapshotreviewandstandardFTPSconfirmations. LocalCLIreviewadapterusescanonicalcapturepipeline; priorJSONpatchretired.
+
+###71.0.32 Preview presentation parity — owner2026-12-07; in progress
+Remove visible LOCAL PREVIEW banner and related publication-status decoration fromwebsitePreview so consumerpresentationmatchespublicoutput. Keep hiddenlocalPreview/provenance, Productionrenderer rejection, publicartifactpolicy and generation-specific userapproval fullyintact. No approval/infrastructure policyweakened. Update existingpipelineassertions forcleanpresentationwithunchangedhiddenmetadata, Help/docs; Debug/Release and508Full/nativepipeline gates before normalReleasepromotion. No ownerDB or liveupload.
+
+32 softwaregatesPASS: Debug/Release0warnings/errors; focusedJS/C#privacy andNoBanner/publicguard testsPASS; Smoke20261207091813-f9cb079c Full508/508/exactbusinessrecoveryPASS. Previewfileupdated32. NormalReleasepromotionBLOCKEDbyautomaticapprovalreview: missingownervisual/runtimeacceptanceofcleanpresentationbeforeoverwritingnormalRelease. Rejectedcommandwasnotexecuted; normal31preserved. Awaitownerreviewofconcretepreviewandexplicitpromotionapproval; no bypass/retryattempted. Candidate/evidence retained .private/flexural-preview-clean.
+
+32 acceptedanddelivered2026-12-07: ownervisualapprovalreceived; priorauto-reviewblockresolved.54exacttestedfilespromotedtonormalRelease32, predecessor31backedup.508/508+Smoke/exactrecoveryPASS; UIwarningsremoved, hiddenpreview/publicguardsunchanged. No ownerDB/live/Testupload. RestartappandGeneratePreviewagain. Evidence .private/flexural-preview-clean/evidence/promotion.json.
+
+###71.0.33 Seven-test Materials completion — owner2026-12-07; complete
+Fullytested requiresTensile,Stiffness,Heat,Izod,Charpy,Torsion,Flexuralonly; LegacyImpact andFlexibleexcludedfromTestedStatus. Preservetheirdata,flags,filters,scoring andhistoricalreports. Centralrequiredcoveragecount7 staysdistinctfromallavailableevidencemodulecount; rowstatus,summarytext,expectedchecks andHelp align. Completed: exhaustive required/optional coverage, disposable runtime smoke PASS, Full Verification508/508, exact business recovery, Debug/Release zero warnings/errors, Help/docs PASS, exact54-file normalRelease promotion. Evidence .private/seven-test-coverage/evidence. No ownerDBdirectmutation/livepublish.
+
+### 71.0.34 Flexible completion and website coverage — owner 2026-12-07; complete
+Flexible membership selects a two-test completion rule: valid saved Shore A/D and compression force results. Other materials retain seven required tests. Use shared validity projections, consistent Materials/summary/website counts, independent historical evidence. Completion: deterministic incomplete/invalid/zero/inactive/complete fixtures, export contract, Help/docs gates, Debug/Release, disposable Full Verification and exact normal Release delivery. No live publication or owner database mutation.
+
+
+## Shrinkage source acceptance receipt — 2026-12-11
+
+Owner accepted FAST input, General/Mechanical/Charts/Compare results and0–2mm radar, and explicitly authorized commit/push. Application source acceptance is complete; website generation is implemented and automatically verified, while live website visual/publication and earlier parent-major Help/distribution closure remain separately governed. No canonical accepted release is renumbered or normal Release promoted in this Git workflow. See Docs/SHRINKAGE_ACCEPTANCE.md.

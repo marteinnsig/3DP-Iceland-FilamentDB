@@ -26,6 +26,7 @@ public sealed class ReportingDataPipelineService
             {
                 FlexibleResults = material.FlexibleResults.ToArray(),
                 PendulumResults = material.PendulumResults.ToArray(),
+                ShrinkageResults = ShrinkageReportEvidenceService.Build(material.Summary.Shrinkage),
                 IzodMeanKjM2 = Number(material.Summary.Izod?.MeanKjM2),
                 CharpyMeanKjM2 = Number(material.Summary.Charpy?.MeanKjM2),
                 IzodScore = Number(material.Summary.Izod?.Score),
@@ -91,6 +92,7 @@ public sealed record ReportingMaterialInput(
 {
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
 }
 
 public sealed record ReportingDataPipelinePayload(
@@ -119,6 +121,7 @@ public sealed record ReportingMaterialSummaryRow(
     public int ResultModuleCount { get; init; }
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
 }
 
 public sealed class ReportingDataPipelineVerificationResult

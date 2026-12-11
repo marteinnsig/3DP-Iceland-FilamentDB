@@ -81,6 +81,7 @@ public sealed class FlexibleWebsiteService
         var rows = new FlexibleWebsiteService().BuildRows([input, input,
             input with { MaterialId = "WRONG-MATERIAL" }, input with { Evidence = null }]);
         var json = JsonSerializer.Serialize(rows, JsonOptions);
+        var page = new FlexibleWebsiteService().BuildPage([input]);
         using var document = JsonDocument.Parse(json);
         var properties = document.RootElement[0].EnumerateObject().Select(property => property.Name).ToHashSet();
         return rows.Count == 3 && rows[0].Mean == retained.Mean && rows[0].SpecimenCount == 9 &&
@@ -91,7 +92,10 @@ public sealed class FlexibleWebsiteService
             rows.All(row => row.Unit != "N" && row.GroupId.Length == 64) && properties.Count == 22 &&
             !properties.Overlaps(["minimum", "maximum", "methodId", "methodGroup", "privateNotes"]) &&
             !json.Contains("PRIVATE-WEBSITE", StringComparison.Ordinal) &&
-            !json.Contains("</script>", StringComparison.OrdinalIgnoreCase);
+            !json.Contains("</script>", StringComparison.OrdinalIgnoreCase) &&
+            !page.Contains("svgElement('title'", StringComparison.Ordinal) &&
+            page.Contains("bar.dataset.tip=tooltip(row)", StringComparison.Ordinal) &&
+            page.Contains("'aria-label':row.label", StringComparison.Ordinal);
     }
 }
 

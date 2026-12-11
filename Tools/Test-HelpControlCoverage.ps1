@@ -98,6 +98,9 @@ function Get-TopSurface([string]$SurfacePath) {
 }
 
 function Get-OwnerIncrement([string]$SurfacePath, [string]$Identity) {
+    if ($SurfacePath -eq "Material Detail > Analytics" -and $Identity -eq "Torsion") { return "v71.0.1" }
+    if ($SurfacePath -eq "Shrinkage Measurements" -or $Identity -eq "NavigateShrinkageMeasurementsTab" -or $Identity -eq "Shrinkage") { return "shrinkage-foundation" }
+    if ($SurfacePath -eq "Torsion Measurements" -or $Identity -eq "NavigateTorsionMeasurementsTab") { return "v71.0.0" }
     if ($SurfacePath -eq "Material Detail > Analytics" -and $Identity -eq "Legacy Impact (% rig max)") {
         return "v70.0.1"
     }
@@ -160,6 +163,8 @@ function Get-OwnerIncrement([string]$SurfacePath, [string]$Identity) {
 }
 
 function Get-HelpDestination([string]$SurfacePath, [string]$Identity = "") {
+    if ($Identity -eq "Shrinkage") { return "measurements.shrinkage" }
+    if ($SurfacePath -eq "Material Detail > Analytics" -and $Identity -eq "Torsion") { return "measurements.torsion" }
     if ($Identity -match "^LegacyImpactRecalculation") {
         return "menu.tools-validation"
     }
@@ -177,6 +182,9 @@ function Get-HelpDestination([string]$SurfacePath, [string]$Identity = "") {
         "Experimental Testing" = "experimental.controls-fields"
         "Flexible Material Testing" = "flexible-testing.overview"
         "Material Detail" = "material-detail.controls-fields"
+        "Torsion Measurements" = "measurements.torsion"
+        "Shrinkage Measurements" = "measurements.shrinkage"
+        "Flexural Measurements" = "measurements.flexural"
         "Tensile Measurements" = "measurements.controls-fields"
         "Impact Measurements" = "measurements.controls-fields"
         "Stiffness Measurements" = "measurements.controls-fields"

@@ -1,3 +1,283 @@
+## Torsion nominal shear stress — v71.0.35
+
+Existing settings.controls-fields/settings.overview own Specimen diameter in General Settings Section Torsion (mm,default6), validated finite positive and applied only on Save Settings to all current derived results. This global assumption is distinct from historical per-specimen snapshots. Existing shared Settings Value editor/AutomationIds remain. measurements.torsion owns five new read-only fields: Flat/Upright nominal MPa mean+sampleSD and assumed diameter,38 total columns/15computed/10raw torque editors. It also owns Material Detail and the additional website MPa chart/click geometry; raw N·m/CV/radar unchanged. Existing FAST focus/navigation/save path reused and owner keyboard/Help/visual acceptance is pending. Technical Whitepaper section5A and the refreshed methodology-torsion article describe matching formula, units, worked example, saved/export ownership and elastic-model limits. Existing guardedCRUD and Verification contracts extended; no new control or remote authorization.
+## v71.0.28 — Flexural website presentation ownership
+
+The existing website.preview Help destination owns five primary comparisons, the extended
+metric selector, shared Behavior Explorer (maximum five products, All Samples one product),
+optional modulus radar/price/scatter integration, approval boundaries and local-review
+Production rejection. Methodology Portal/whitepaper retain central formulas and limits.
+No new WPF entry control, AutomationId, save timing or persistence owner is introduced.
+Browser control labels and responsive/accessibility readability require owner preview
+acceptance. Existing native input contracts remain unchanged. The earlier tooltip pending
+paragraphs are historical: owner accepted26 and normal27 was delivered.
+
+## v71.0.25 — accepted-input retirement/header-only tooltips
+
+FINAL25: source cleanup complete/caller-static audit PASS, seven files deleted; obsolete
+handlers/adapters/preferences APIs/body-tooltip callbacks removed, supported historical
+SQLite/XLSX/calculation/Settings/public-export callers retained. Generic layout history
+preserved; unknown old FlexuralView JSON ignored without measurement mutation. Header
+tooltips define columns only; no per-material popups. Inline CV/Valid samples/survival
+remain. Debug/Release0/0, harness/shared input/Help/docs PASS, header2cols/3rows and actual
+native click/Tab/scroll PASS; Full504/504 and final CRUD/exact recovery PASS.2o.4 complete;
+prior blocked/in-progress paragraphs below are historical. Parent major remains open,
+tooltip visual review pending; no new permission/publication implied.
+
+Owner accepted24 click+Tab2026-12-07 and explicitly requested source cleanup;2o.4 is
+now unblocked/in progress under2r. Prior pending-runtime/block paragraphs below are
+historical, not current blockers. Caller audit/removal/retained-compatibility ownership
+and builds/security/Help/CRUD/Full Verification gates remain required before closure.
+`measurements.flexural` now states hover column headers only; body cells show no
+tooltips. Same85/45bare table/grid/error-status IDs, data/math/schema54 and shared
+Settings. Registry owner25; no extra UI or permission request. Source fully removed
+is not claimed before lead audit/gates. Canonical71.0.9/normal Release unchanged.
+
+## v71.0.24 — combined mouse/keyboard parity correction
+
+`measurements.flexural` retains the same bare grid/error-status85-column/45editable
+contract. Owner reports23 Tab works but physical mouse click leaves blue selection.
+Existing current Help already requires one-click typing and immediate Tab/Shift+Tab/
+arrow editor activation; no additional text/control change warranted. Registry owner24.
+Acceptance must combine actual physical click→typing and keyboard→typing in the same
+session against Tensile, preserving validation/precision/persistence. Software/owner
+gates pending; no PASS/latency result inferred. No data/math/schema change and no
+extra UI.2o.4 source deletion remains blocked pending runtime acceptance, no retry.
+
+## v71.0.23 — current Flexural immediate next-editor contract
+
+`measurements.flexural` retains only the bare shared grid and error-only status. Tab/
+Shift+Tab/arrows must commit explicitly and activate the next editable cell for immediate
+typing without an extra click/blue-selection pause; invalid-input correction remains
+explicit. Shared accepted Tensile post-edit/save/recalculation/refresh/focus trace owns
+the correction; no new UI or data/math/schema contract. Existing grid/status IDs and
+column ownership retained, owner23. Deterministic live immediate-typing and persistence
+checks PASS for routed Tab/arrows/compositions and actual SQLite Tab next-editor focus
+before dispatcher;27 then3 retains273 and exact JSON restore PASS. Both builds0/0,
+harness/Full504/504 PASS; full CRUD final recovery awaits lead confirmation. Canonical
+FAST ownership exempts duplicate implicit-style SelectAll; other fields/Tensile defaults
+unchanged. Failed actual profile431c6b66 retained; no arbitrary latency guarantee. Owner
+keyboard/latency/readability acceptance pending;2o.4 cleanup remains post-runtime/open.
+
+## v71.0.22 — current table-only Flexural surface
+
+`measurements.flexural` owns only `FlexuralMeasurementsGrid` and error-only
+`FlexuralSaveStatus` (hidden when empty/successful), plus existing top-level navigation
+and shared Settings/numerical input contracts. No supported toolbar, buttons, options,
+Details window, Results, export, inner tabs, navigation or visibility controls remain.
+Same one material row/five sample groups and same-row calculations; no data/calculation/
+selection/schema change. Existing Settings owns D1/D2/Reference D/End D prospective
+defaults. Current Help article is concise direct entry/automatic status/manual genuine
+Peak/independent valid-n/commit guidance; older subpage instructions below are historical.
+Registry removes retired runtime IDs rather than advertising hidden handlers. Tester
+must discover/operate the table only within existing disposable authorization. Retained
+retired code is bounded2o.4 ownership until replacement owner runtime acceptance and
+caller/compatibility cleanup. Both-build/Help/security/Full Verification and owner
+keyboard/readability acceptance pending; canonical71.0.9/normal Release unchanged.
+
+## v71.0.21 — current direct five-measurement workflow
+
+`measurements.flexural` owns one existing material row with exactly Sample1–5, direct
+entry and Measurement Details (retained `FlexuralSeriesDetails` ID), inner Measurements
+tab. Supported registry removes New Test Series/Use Extended Entry/Use Shared End
+Position/Use Extended Analysis/history dropdown and their retired dialog IDs. No owner
+create/copy/select prerequisite remains. Existing latest non-development fallback and
+active-after-save pin stay unchanged across Entry/Results; no merging/resurrection,
+schema/data migration or calculation change. Settings remain prospective immutable
+snapshot defaults. Old records remain preserved but those historical controls are not
+supported UI. Retained hidden compatibility is owned only until2n.4 post-runtime caller
+audit retires unused handlers/state/adapters or documents supported recovery callers.
+No new input fields/IDs or column-count change; registry85/owner21/schema54. Tester
+must stop discovering/clicking retired IDs and verify direct five-sample entry/Details/
+Results/restart without widening disposable authorization. Owner keyboard/readability
+acceptance and bounded retirement cleanup remain pending; canonical71.0.9 unchanged.
+
+## v71.0.20 — post-peak completion (current preview)
+
+`measurements.flexural` owns read-only Force at limit, Retention at limit, Survival rate
+summaries, advanced retention/reduction/post-peak displacement/post-reference increase/
+indeterminate counts and optional specimen Details Termination reason. Existing Final
+stress/strain are reused without duplicates; no mandatory raw input is added. New
+immutable methods use provisional20mm target, EndpointToleranceMm0.10 and analysis
+version1; historical snapshots remain. Final means last loading point StopD/F, allowed
+before later fracture. Known fracture at/before target+tolerance fails; later fracture
+needs valid prior Final at target for success; unknown Break D or premature support/
+equipment/operator termination is indeterminate. Numerator/denominator/indeterminate
+are explicit; missing is never zero. Opt-in approved non-development raw export owns
+point roles/geometry/quality without private notes/operators/PII or JS calculation engine.
+Schema54/preview20; default85 columns (nine inputs/45editable), pending final UI count.
+Existing Help destination owns controls; runtime/physical/visual/readability acceptance
+pending. Website's five future stages are recorded/deferred, no new website UI now.
+Use Extended Analysis (`FlexuralUseExtendedAnalysis`) explicitly creates a current1.1
+copy adopting new20mm/0.10mm/version1/shared End D analysis; source/history, actual18/19mm
+and unknown equipment remain. FixtureVersion and ExtendedAnalysisVersion1 belong to
+the immutable method snapshot. Termination controls use existing generated sample IDs
+`FlexuralDetailSample1TerminationReason` through Sample5, owned by this Help topic.
+
+## v71.0.19 — current confirmed-maximum Strength policy
+
+Owner decision2l supersedes earlier3.5%-restricted Strength paragraphs below.
+`measurements.flexural` now describes current1.1 Strength from a genuine confirmed
+maximum with consistent Max F and accepted Max D, regardless of3.5%. Unchecked Peak
+leaves Strength unavailable without gating observed maximum/E/CV/reference. Stress@3.5
+is independent; Extended Peak is informational qualified-peaks subset above3.5%.
+Aggregate means can differ by valid cohort; metric hover owns independent counts.
+Historical1.0 diagnostic remains separate. No layout/control/schema change:82default,
+45editable/nineinputs/all193/schema53. Registry owner71.0.19; no ISO certification,
+unlimited20mm standard or hardware-control claim. Help/methodology wording and
+peak-toggle/mixed-cohort/runtime acceptance remain pending. Existing controls own it.
+
+## v71.0.18 — shared nominal terminal position (current contract)
+
+`measurements.flexural` and `settings.overview` own schema53 reference/terminal separation:
+former End D is retained as Reference D; new terminal End D20mm is prospective only.
+Nine inputs/sample,45editable,default82/all193; repeated terminal D absent, actual
+override stays in specimen Details. Explicit Save Settings affects new immutable
+series only; Use Shared End Position (`FlexuralUseSharedEndPosition`) explicitly creates
+a new1.1 copy, preserving source/history/manual18/19 and clearing approval. Only NULL
+terminal positions initialize to20mm, unperformed until a valid force commit.
+No startup mutation and no overwrite of actual18/19mm. Valid terminal force accepts
+available nominal position; untouched20mm never creates attempts/completion/results.
+Eighteen summary fields place End deflection/stress/strain after Break strain before CV.
+Blank Strength at a confirmed8mm/4.6875% peak is correct original-scope exclusion;
+tooltip points to valid extended peak (example13.5MPa) separately from observed maximum
+(example13.56MPa including unconfirmed S5 Max23N). No fake strength or automatic Peak.
+No hardware motion/autostop/safety-limit inference. Registry82/owner71.0.18; owner
+force-only entry/manual override/adoption/tooltip/Help acceptance remains pending.
+
+## v71.0.17 — independent terminal observation (current contract)
+
+`measurements.flexural` owns End D mm/End F N as independent StopD/StopF fields,
+distinct from legacy1.0 EndD/EndF and Settings reference End D. Ten inputs/sample,
+50 editable, default87 columns, eighteen summary metrics and five far-right statuses.
+Positive terminal D plus nonnegative valid terminal F gives Completed; fracture
+evidence remains higher priority; reference-only completion stays Tested. Terminal
+deflection/stress/strain use central nominal beam theory with large-deflection limits.
+No20mm autofill, inferred safety limit or hardware movement. Maximum measured stress
+uses the highest valid recorded instantaneous force, including terminal/fracture.
+Declared Max F20/21/19.5 below fracture25/24/22 remains raw/unchanged with warning;
+the highest recorded forces still supply measured maximum stress. Peak/strength and
+maximum deflection/strain classification stay unavailable until consistent; no inferred
+peak or position follows from a higher Stop F. Raw Max F is never auto-overwritten.
+Genuine original-scope Strength, separate extended peak and manual Peak remain;
+Peak never gates E/CV/maximum measured stress. Schema52/preview71.0.17; earlier
+eight-input contracts below are superseded. Stable grid property keys own new fields;
+owner terminal/keyboard/status/maximum-warning/Help acceptance remains pending.
+
+## v71.0.16 — current automatic status contract
+
+`measurements.flexural` owns40 editable fields (eight per sample), no manual Outcome,
+and five far-right read-only S# Status columns after summary/advanced results.
+Default74/all170/no-summary59 remain unchanged. New v1.1 Break D/F always accept
+fracture-first entry. Positive valid Break D or nonnegative valid Break F yields
+Fractured; otherwise all three valid forces yield Tested, partial In progress, none
+Not tested. Clearing fracture evidence restores the applicable automatic status.
+Writes occur only on measurement commits; reads do not mutate outcomes. Schema51
+supports this contract. Valid F1/F2 gives immediate modulus; two valid pairs enable
+CV independently of manual outcome. Explicit genuine Peak never gates E/CV/MaxStress
+and fracture never auto-confirms Peak. Legacy v1.0/exclusions/copy route remain.
+Earlier manual Outcome and conditional gray Break instructions are superseded for
+new v1.1. Owner runtime keyboard and transition acceptance remain pending.
+
+## v71.0.15 — current strength scope contract
+
+`measurements.flexural` default Strength uses shared `OriginalScopeStrength`, qualified
+v1.1 only. Legacy calculations are preserved; Historical v1.0 strength (unqualified
+scope) is a separate full Results/Details field and never supplies conventional Strength.
+v1.1 retains within-reference qualification and separate extended peak beyond reference.
+No layout change: fifteen summary fields, default74/45editable, all170/no-summary59.
+
+## v71.0.14 — current Flexural entry/statistics contract
+
+`measurements.flexural` owns Use Extended Entry (`FlexuralUseExtendedEntry`), explicit
+new v1.1 copy from selected v1.0 with original/source evidence retained and approval
+cleared. Unambiguous End readings map only to reference or break according to outcome;
+NotTested remains unchanged; no peak/Max D is fabricated and startup does not convert.
+Retained legacy locks and conditional Break editing have contextual hover explanations.
+Saved method positions label force columns; actual overrides stay in specimen Details.
+Fifteen compact summary fields give default74/45editable; all170/no-summary59. Means
+have no inline n suffix; Valid samples owns modulus count and metric hover owns each
+independent count. Singleton SD/CV says Needs 2 samples; zero-mean CV stays undefined.
+Summary order is Modulus, Strength, EndpointStress, MaximumStress, ExtendedPeakStress,
+MaximumDeflection, MaximumStrain, BreakStress, BreakStrain, ModulusCv, ModulusCount,
+FractureCount, FractureRate, ConfirmedPeakRate, Quality. SD is advanced/Results only.
+Strength is original-scope; extended peak stays separate; maximum measured stress may
+include StoppedBeforePeak without genuine-peak evidence. Max deflection never substitutes End D.
+NotTested additional specimens do not raise n. Full analysis remains read-only Results.
+Registry/control ownership updated; owner visual, hover, keyboard and copy acceptance
+remain pending. Existing eight-module Materials contract is unchanged.
+
+## v71.0.13 — current material coverage contract
+
+Materials read-only In Torsion/In Flexural, Module filter choices, Material Detail flags
+and descriptive CSV/report coverage are owned by `materials.controls-fields`.
+The FAST registry has 58 columns. Fully tested requires eight modules: Tensile, Legacy
+Impact, Stiffness, Heat, Izod, Charpy, Torsion, Flexural. Flexible remains orthogonal.
+Numeric zero counts; Torsion needs one valid reading in either orientation; Flexural
+needs one valid numeric non-development-series result, regardless of selected history
+or provisional publication approval. NotTested and notes alone are not presence.
+Neither five-sample completion nor public approval follows from module presence.
+Overall rating weights remain unchanged. Existing CRUD/Verification owns deterministic
+status/count/report consistency; owner visual/readability acceptance remains pending.
+
+## v71.0.9 - Legacy Test publication and Flexible tooltip correction candidate
+
+Owner Test of v71.0.7 failed because the existing isolated Test page was already blocked
+by parent CSP and had no scoped policy. Exact remote state was read without mutation and
+replayed offline. Only that legacy Test may be replaced using new local hashes; blocked
+old code is never authorized. Production/managed predecessor checks remain strict and
+failure restores original state. Flexible bar SVG titles removed to prevent the delayed
+native popup over the custom tooltip; accessibility/click/keyboard details preserved.
+Twelve CSP transaction groups, actual-state replay and Flexible tooltip regression PASS.
+See Docs/V71_TEST_PUBLISH_TOOLTIP_FIX_ACCEPTANCE.md for final gates and owner handoff.
+Normal Release/live remain v71.0.5; promotion waits for remediated runtime acceptance.
+
+## v71.0.7 - Automatic managed website CSP publication candidate
+
+Supported native PublishPlan automatically updates exact inline script/style hashes.
+Production backs up/guards root policy; Test derives an app-owned isolated Preview policy.
+Security activates before content; public HTTPS body/policy verification precedes success.
+Owned page/policy recovery preserves concurrent administrator changes and reports incomplete
+recovery. Arbitrary server config uploads are rejected. Result logs and Help explain the
+new contract. No editable field/schema/seed or new remote-authorized tester scenario.
+See Docs/V71_AUTOMATIC_CSP_PUBLICATION_ACCEPTANCE.md for validation and owner handoff.
+Normal Release/live remain v71.0.5 pending runtime acceptance and v71.0.8 delivery/cleanup.
+
+v71.0.5 owner review accepted 2026-12-05; normal Release/current main-Flexible website delivery complete. Footer Torsion and valid direct Izod/Charpy counts, export freshness and publication timing remain owned by start-here. Existing coverage inventory unchanged.
+
+## v71.0.5 - Measurement coverage and footer correction candidate
+
+Current owner-data read-only reconciliation: 275 active materials versus 267 in the
+published snapshot; Izod 212 versus192 and Charpy208 versus191. MAT0281 has valid
+Flexible results; current Flexible coverage is14 materials versus13 published.
+Native footer now adds Torsion and uses active valid direct Izod/Charpy projections.
+Reused portal exports refresh Flexible HTML plus separate script/style; a final export
+coverage gate rejects stale main DATA or Flexible fragments. Owner review and full
+current-source regeneration precede the planned v71.0.6 promotion/publication.
+No owner DB mutation, schema/seed or live publication in this candidate increment.
+See Docs/V71_DATA_COVERAGE_ACCEPTANCE.md for checks and click-by-click owner handoff.
+
+## v71.0.4 - Per-test bar-chart coverage
+
+Website Preview Help describes missing-result filtering, measured zero and group membership. Existing controls/destinations and AutomationIds are unchanged. Owner accepted prepared website; deterministic coverage is in the existing horizontal-chart gate.
+
+## Torsion Analysis — v71.0.1 candidate
+
+measurements.torsion owns Material Detail TorsionDetailSummaryText, raw/statistical
+evidence, ninth app/website radar axis and provisional fixed2Nm reference. Website
+chart click details respect existing public raw-detail opt-in and omit private notes.
+methodology-torsion and native PDF section5A explain the same comparative method.
+Existing CRUD/Verification/browser contracts extended; owner visual/Help acceptance pending.
+
+## Torsion Measurements — v71.0.0 candidate
+
+Owner: measurements.torsion. Navigate > Measurements & Testing > Torsion Measurements;
+TorsionMeasurementsTab, TorsionViewHost, TorsionMeasurementsGrid. 33 stable columns: 9 identity,
+10 peak-torque editors, 2 spacers, notes/date, and 10 calculated fields. Shared Fast editor;
+valid commit auto-saves SQLite. Help covers units, validation, sample SD/CV missing-value rules,
+count-based confidence, independent orientations, protected material identity and recovery.
+Existing CRUD + deterministic Verification extended; owner keyboard/Help acceptance pending.
+
 # Help Coverage Matrix
 
 Version: v64.0.5 flexible direct-edit and displacement-default coverage
@@ -84,7 +364,7 @@ Nested tabs (16):
 
 | Surface | Stable Help ID | Owner / source of truth | Required reference coverage | Automation / current gap |
 |---|---|---|---|---|
-| Materials | `materials.overview` | SQLite Materials + owner-drawn grid; runtime Flexible graph projection | Identity, all field groups, six OR/AND facets, persisted scope, per-filter/global Clear, lifecycle, validation, read-only In Flexible membership, publication choices and auto-save | v64.0.7 places derived In Flexible after In Heat and excludes it from Tested Status; visual placement remains owner acceptance |
+| Materials | `materials.overview`, `materials.controls-fields` | SQLite Materials + owner-drawn grid; shared valid-result module projections | Identity, all field groups, six OR/AND facets including Torsion/Flexural Module choices, persisted scope, per-filter/global Clear, lifecycle, validation, read-only module membership, publication choices and auto-save | v71.0.13 requires all eight tested modules including Torsion/Flexural; In Flexible remains orthogonal. Module presence is independent of five-specimen completion and publication approval; visual placement remains owner acceptance |
 | Manufacturers | `manufacturers.overview` | SQLite Manufacturers + Material relationship | Fields, search, archived scope, Add, Duplicate, exact-name binding, Archive/Restore, Delete, rename propagation and auto-save | Tab, grid, filters and most actions lack IDs |
 | Purchase Orders | `purchase-orders.overview` | SQLite PO/lines + purchasing services | Header/line fields, lifecycle, ECB, landed costs, receiving, Material/Inventory creation, attachments and deletion | Tab/ECB only; both grids and almost every action lack IDs |
 | Inventory | `inventory.overview` | SQLite Inventory + `InventoryEngineService` | Spool fields, filters, summaries, Add, Duplicate, Delete, Refresh, validation, auto-save and Usage handoff | Entire tab currently lacks IDs |
@@ -357,4 +637,57 @@ buttons and editable fields are documented. Completion requires zero supported
 controls or editable fields with missing Help coverage, deterministic drift
 detection for future additions and owner runtime/readability acceptance.
 
+
+### Flexural foundation/input preview (v71.0.10)
+
+measurements.flexural owns FAST input, history, explicit details save/cancel, confirmed End-to-Max, geometry, exclusion and equipment fields. Runtime registry and inventory updated; owner keyboard/Help acceptance pending. Material Details, fixed 5,000 MPa radar, public export and methodology/whitepaper remain recorded later scope.
+
+Flexural footer followup: existing NativeCountStatusText/start-here and measurements.flexural destinations now describe distinct active measured materials, independent of filters/history. No new input controls; visual footer acceptance remains manual.
+
+Extended Flexural1.1 Help updates same measurements.flexural destination, new field/limit/statistics controls and migration/nominal-value boundaries. Conditional shared editor defaults unchanged elsewhere. Registry118columns and runtime IDs updated; visual/keyboard acceptance remains owner.
+
+### Flexural entry/results workflow optimization — v71.0.12 current candidate
+
+`measurements.flexural` now documents default 66-column / 45-potentially-editable
+Measurement Entry, frozen first-three identifiers, force-linked nominal versus
+overridden position acceptance, explicit Peak, conditional fracture fields,
+independent persisted visibility switches, Reset View and specimen/summary jumps.
+The old manual Positions confirmed interaction is superseded; historical storage
+and provenance remain supported. Exact raw editor values and unchanged-editor
+no-op behavior are covered alongside rounded display formatting.
+Fixed D1/D2/End D (reference Ref D) are absent from all entry visibility sets;
+actual overrides remain in specimen details and Max D/Break D remain in entry.
+All visible options give 170 columns; no-summary/no-advanced entry gives 59.
+The redundant Force-first control/ID is retired. `settings.overview` covers
+Settings Manager > General Settings > Section Flexural D1/D2/End D rows in mm
+and explicit Save Settings: defaults initialize only new series snapshots,
+preserving existing raw readings, overrides, provenance and approval. Existing
+FAST Settings IDs own these rows; no extra UI surface requires registration.
+
+The same destination owns the read-only Flexural Results workflow, scoped
+filters/sorting, individual specimens, complete statistics, method/equipment and
+warnings, comparison chart, and guarded local CSV/HTML exports. Registry entries
+track actual tab, navigation, switch, Results and export AutomationIds. Existing
+report authorization and disposable-profile boundaries remain authoritative;
+these controls do not grant website publication or measurement mutation.
+Complete statistics explain independent n, unavailable SD/CV at n=1 and separate
+strength criteria requiring confirmed peak/fracture evidence within its scope.
+Automated contracts must cover deterministic state/provenance/navigation/export
+behavior in the same increment. Owner single-click typing, Tab/Shift+Tab/arrows,
+frozen scrolling, Help readability/navigation and visual report/chart acceptance
+remain pending; automated PASS alone does not establish usability acceptance.
+
+### v71.0.31 Flexural generation/publication continuity
+Existing Website Preview, Generate Production, FTPS Test and FTPS Production Help pages describe latest saved readings, frozen generation-scoped approval, numeric-point scope, no generic-detail mutation and drift rejection. No new UI control/AutomationId or Help destination. Full Verification includes a read-only synthetic native Preview/public-snapshot render; no Production generation/FTPS action is automated. Owner handoff separates local generation from live publication.
+
+## v71.0.33 — seven required tests (2026-12-07)
+Supersedes the earlier eight-module completion rule: Materials Fully tested requires Tensile, Stiffness, Heat, Izod, Charpy, Torsion and Flexural. One to six required tests are Partially tested; zero is Not tested. Legacy Impact and Flexible do not contribute. Historical evidence, independent module flags, filters and score policy remain supported. Existing Full Verification covers every required-test subset and all optional flag combinations; no editor or automation authorization boundary changes.
+
+## v71.0.34 — Flexible completion (2026-12-07)
+In Flexible = Yes selects the Flexible completion rule: valid saved Shore A or D plus compression force results give Fully tested; either alone is Partially tested; neither is Not tested. Other materials retain the seven-test rule. Existing validity projections own eligibility; inactive sessions, invalid readings and unreached compression targets do not qualify. Materials and website/report completion share the rule. Reused generated portals refresh manufacturer completion counts. No editor or publication authorization change; existing Full Verification and disposable smoke own deterministic acceptance.
+
 Base materials website reference (2026-12-09): existing website.preview destination covers the generated Base materials tab, read-only selector, catalog ownership, source distinction and measurement-range interpretation. No WPF registration change; owner presentation/navigation accepted. Native live delivery and CSP-safe Range rendering verified; existing deterministic JS contracts cover geometry, missing/zero and equal values.
+
+| Shrinkage Measurements / FAST / details / radar / membership / footer | measurements.shrinkage | manual-only: owner keyboard and readability acceptance pending |
+
+| Material Detail > General / Mechanical / Charts / Compare latest measurements | measurements.shrinkage | Output follow-up: deterministic tests; owner visual review pending |

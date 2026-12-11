@@ -135,7 +135,7 @@ public partial class MainWindow
         if (groups.Any(group => group.Name == "Other") ||
             groups.Single(group => group.Name == "Test Information").Fields.Count != 4 ||
             _detailService.BuildAllFields(table.Rows[0]).Count != 5 ||
-            BuildComparisonMetricRows(Array.Empty<ComparisonSnapshot?>()).Count != 8) return false;
+            BuildComparisonMetricRows(Array.Empty<ComparisonSnapshot?>()).Count != 47) return false;
         var row = new NativeMaterialRow();
         if (BuildNativeMaterialTestedStatus(row) != "Not tested") return false;
         row.InTensile = row.InImpact = row.InStiffness = row.InHeat = "Yes";
@@ -143,17 +143,23 @@ public partial class MainWindow
         row.InIzod = "Yes";
         if (BuildNativeMaterialTestedStatus(row) != "Partially tested") return false;
         row.InCharpy = "Yes";
+        if (BuildNativeMaterialTestedStatus(row) != "Partially tested") return false;
+        row.InTorsion = "Yes";
+        if (BuildNativeMaterialTestedStatus(row) != "Partially tested") return false;
+        row.InFlexural = "Yes";
+        if (BuildNativeMaterialTestedStatus(row) != "Partially tested") return false;
+        row.InShrinkage = "Yes";
         if (BuildNativeMaterialTestedStatus(row) != "Fully tested") return false;
         row.InIzod = "No";
         return BuildNativeMaterialTestedStatus(row) == "Partially tested" &&
             BuildFastMaterialsColumns().Count(column => column.PropertyName is "InIzod" or "InCharpy" && column.IsReadOnly) == 2 &&
             FormatSummaryMetric(new TestSummaryMetric { TestType = "Izod", MetricName = "CV", MetricValue = "0.5", Unit = "%", SourceSheet = "Verification", SourceColumn = "CV" }) ==
                 0.5.ToString("0.##", CultureInfo.CurrentCulture) + " %" &&
-            IntegratedRadarAxes.Length == 8 &&
-            IntegratedRadarValues(new RankingRow { Izod = 25, Charpy = 75 }).SequenceEqual(new double?[] { null, null, 25, 75, null, null, null, null });
+            IntegratedRadarAxes.Length == 10 &&
+            IntegratedRadarValues(new RankingRow { Izod = 25, Charpy = 75 }).SequenceEqual(new double?[] { null, null, 25, 75, null, null, null, null, null, null });
     }
 
-    private static readonly string[] IntegratedRadarAxes = ["Tensile", "Legacy Impact (%)", "Izod", "Charpy", "Stiffness", "Thermal", "Layer", "Consistency"];
+    private static readonly string[] IntegratedRadarAxes = ["Tensile", "Legacy Impact (%)", "Izod", "Charpy", "Stiffness", "Thermal", "Layer", "Consistency", "Torsion", "Shrinkage"];
 
     private static bool VerifyLegacyImpactRadarPresentation()
     {
@@ -169,7 +175,7 @@ public partial class MainWindow
             groups[0].Overall is null && FormatLegacyImpactPercent(0) == "0%" && FormatLegacyImpactPercent(null) == "—";
     }
     private static double?[] IntegratedRadarValues(RankingRow row) =>
-        [row.Tensile, row.LegacyImpactRadarPercent, row.Izod, row.Charpy, row.Stiffness, row.Thermal, row.LayerAdhesion, row.Consistency];
+        [row.Tensile, row.LegacyImpactRadarPercent, row.Izod, row.Charpy, row.Stiffness, row.Thermal, row.LayerAdhesion, row.Consistency, row.Torsion, row.Shrinkage];
 
     private string BuildIntegratedRadarHtml(string title, RankingRow selected, RankingRow? materialAverage, RankingRow? manufacturerAverage)
     {
@@ -179,9 +185,9 @@ public partial class MainWindow
             return (210 + Math.Cos(angle) * radius * score / 100).ToString("0.#", CultureInfo.InvariantCulture) + "," +
                 (200 + Math.Sin(angle) * radius * score / 100).ToString("0.#", CultureInfo.InvariantCulture);
         }
-        var sb = new System.Text.StringBuilder($"<div class=\"radar-card\"><div class=\"chart-title\">{Html(title)}</div><svg class=\"radar-svg\" viewBox=\"0 0 420 400\" role=\"img\" aria-label=\"Eight-axis engineering radar\">");
+        var sb = new System.Text.StringBuilder($"<div class=\"radar-card\"><div class=\"chart-title\">{Html(title)}</div><svg class=\"radar-svg\" viewBox=\"0 0 420 400\" role=\"img\" aria-label=\"Ten-axis engineering radar\">");
         foreach (var level in new[] { 20, 40, 60, 80, 100 })
-            sb.Append("<polygon class=\"radar-grid\" points=\"").Append(string.Join(" ", Enumerable.Range(0, 8).Select(i => Point(i, level)))).Append("\"/>");
+            sb.Append("<polygon class=\"radar-grid\" points=\"").Append(string.Join(" ", Enumerable.Range(0, IntegratedRadarAxes.Length).Select(i => Point(i, level)))).Append("\"/>");
         for (var i = 0; i < IntegratedRadarAxes.Length; i++)
         {
             var end = Point(i, 100).Split(','); var label = Point(i, 100, 180).Split(',');

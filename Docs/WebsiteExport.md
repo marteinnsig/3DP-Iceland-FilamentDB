@@ -14,6 +14,9 @@ Izod/Charpy chart bars use the same hover and click-to-pin interaction as Legacy
 
 Filters apply before tooltip membership is resolved. Group views identify constituent material results separately, without claiming pooled specimen statistics. Tab then Enter/Space pins a bar's details; Escape closes them. Pinned long details can scroll. HTML/PDF report evidence remains supported independently.
 
+## v71.0.34 — Flexible completion (2026-12-07)
+In Flexible = Yes selects the Flexible completion rule: valid saved Shore A or D plus compression force results give Fully tested; either alone is Partially tested; neither is Not tested. Other materials retain the seven-test rule. Existing validity projections own eligibility; inactive sessions, invalid readings and unreached compression targets do not qualify. Materials and website/report completion share the rule. Reused generated portals refresh manufacturer completion counts. No editor or publication authorization change; existing Full Verification and disposable smoke own deterministic acceptance.
+
 ## Base materials reference — 2026-12-09 (accepted and published)
 
 The generated native portal includes #base-materials. Its catalog is read from saved BaseMaterialCatalog rows on every generation, including reused portal templates. Public fields are category, nozzle/bed/speed/cooling min/recommended/max, cooling guidance, drying temperature/time and enclosure. Local printer/slicer profile references, owner notes and inventory are excluded. Source-linked background and shared storage advice are maintained separately; saved drying recommendations are never replaced by manufacturer examples.

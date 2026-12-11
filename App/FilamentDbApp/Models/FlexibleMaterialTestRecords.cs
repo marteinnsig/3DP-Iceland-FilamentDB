@@ -232,4 +232,8 @@ public sealed record FlexibleMaterialEvidenceSnapshot(
     int SpecimenCount, int LegacyRelaxationPointCount)
 {
     public bool HasResults => Groups.Any(group => group.SpecimenCount > 0);
+    public bool HasCompressionResults => Groups.Any(group => group.MetricKind == FlexibleMetricKind.CompressionForce &&
+        group.SpecimenCount > 0 && group.Mean is double mean && double.IsFinite(mean));
+    public bool HasShoreResults => Groups.Any(group => group.MetricKind is FlexibleMetricKind.ShoreA or FlexibleMetricKind.ShoreD &&
+        group.SpecimenCount > 0 && group.Mean is double mean && double.IsFinite(mean));
 }

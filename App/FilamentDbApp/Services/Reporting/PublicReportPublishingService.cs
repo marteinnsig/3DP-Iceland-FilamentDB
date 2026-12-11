@@ -19,7 +19,7 @@ public sealed class PublicReportPublishingService
 
     public static IReadOnlyList<string> PublicFieldAllowlist { get; } = new[]
     {
-        "MaterialID", "MaterialName", "FlexibleResults", "PendulumResults", "Manufacturer", "ProductLine", "BaseMaterial",
+        "MaterialID", "MaterialName", "FlexibleResults", "PendulumResults", "ShrinkageResults", "Manufacturer", "ProductLine", "BaseMaterial",
         "MaterialCategory", "VariantFinish", "Reinforcement", "Color", "TestCoverage",
         "OverallScore", "TensileScore", "ImpactScore", "LegacyImpactRadarPercent", "IzodScore", "CharpyScore", "StiffnessScore", "ConsistencyScore",
         "LayerAdhesionScore", "ThermalScore", "ThermalResultTemperatureC", "ThermalMethodVersion",
@@ -85,7 +85,7 @@ public sealed class PublicReportPublishingService
         var expectedPath = $"reports/materials/{SafeMaterialIdSegment(model.MaterialId)}";
         var materialIdPathPassed = string.Equals(publication.RelativeDirectory, expectedPath, StringComparison.Ordinal) &&
                                    publication.Html.Contains(WebUtility.HtmlEncode(model.MaterialId), StringComparison.Ordinal);
-        var publicFieldAllowlistPassed = PublicFieldAllowlist.Count == 53 &&
+        var publicFieldAllowlistPassed = PublicFieldAllowlist.Count == 54 &&
                                          publication.MetadataJson.Contains("publicFieldAllowlist", StringComparison.Ordinal) &&
                                          PublicFieldAllowlist.All(field => publication.MetadataJson.Contains($"\"{field}\"", StringComparison.Ordinal));
         var publicPayload = string.Join("\n", publication.Html, publication.Manifest, publication.MetadataJson, publication.PreviewIndexHtml);
@@ -232,7 +232,7 @@ public sealed class PublicReportPublishingService
                "<h2>Methodology and limitations</h2><div class=\"note\">Results are comparative 3DPIceland measurements from home-built test equipment. Thermal is a nearby BlueDOT probe-indicated fixture temperature, not ASTM D648, ISO 75 or specimen temperature. Missing evidence remains n/a. Scores and test results are not recalculated by this publishing layer and do not replace certified manufacturer datasheets or accredited laboratory testing.</div>" +
                "<ul><li><a href=\"https://iskort.is/3dp/index.html#methodology\">Testing methodology</a></li><li><a href=\"https://iskort.is/3dp/3DPIceland_Labs_Mechanical_Testing_Methodology_v1.0.pdf\">Engineering methodology whitepaper</a></li></ul>" +
                $"<div class=\"footer\">Stable public path: reports/materials/{H(SafeMaterialIdSegment(model.MaterialId))}/ &middot; Canonical HTML: index.html &middot; PDF printed from this HTML.</div>" +
-               (FlexibleReportEvidenceService.RenderHtml(model.FlexibleResults) + PendulumImpactReportService.RenderHtml(model.PendulumResults)) + "</main></body></html>";
+               (FlexibleReportEvidenceService.RenderHtml(model.FlexibleResults) + PendulumImpactReportService.RenderHtml(model.PendulumResults) + ShrinkageReportEvidenceService.RenderHtml(model.ShrinkageResults)) + "</main></body></html>";
     }
 
     private static string BuildManifest(PublicMaterialEngineeringReportModel model, DateTime generatedAt, string versionLabel, string relativeDirectory)

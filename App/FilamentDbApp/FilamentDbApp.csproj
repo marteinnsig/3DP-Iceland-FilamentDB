@@ -8,10 +8,10 @@
     <ApplicationIcon>Assets\3dp-iceland-labs-icon.ico</ApplicationIcon>
     <AssemblyName>3DPIcelandFilamentDB</AssemblyName>
     <RootNamespace>FilamentDbApp</RootNamespace>
-    <Version>70.0.5</Version>
-    <AssemblyVersion>70.0.5.0</AssemblyVersion>
-    <FileVersion>70.0.5.0</FileVersion>
-    <InformationalVersion>70.0.5-PENDULUM-WEBSITE-DETAILS</InformationalVersion>
+    <Version>71.0.35</Version>
+    <AssemblyVersion>71.0.35.0</AssemblyVersion>
+    <FileVersion>71.0.35.0</FileVersion>
+    <InformationalVersion>71.0.35-SHRINKAGE-PREVIEW</InformationalVersion>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Copyright>Copyright © 2026 Marteinn Sigurðsson / 3DPIceland Labs</Copyright>
   </PropertyGroup>
@@ -20,6 +20,8 @@
     <EmbeddedResource Include="Assets\Website\FlexibleTestingPortal.html" />
     <EmbeddedResource Include="Assets\Website\HorizontalBarCharts.js" />
     <EmbeddedResource Include="Assets\Website\BaseMaterialsWebsite.js" />
+    <EmbeddedResource Include="Assets\Website\FlexuralWebsite.js" />
+    <EmbeddedResource Include="Assets\Website\FlexuralWebsite.css" />
     <Content Include="..\..\LICENSE" Link="LICENSE">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

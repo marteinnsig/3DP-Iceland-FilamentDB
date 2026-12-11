@@ -245,7 +245,7 @@ ON CONFLICT(SpecimenId) DO UPDATE SET RunId=excluded.RunId,RecordJson=excluded.R
                 restored.Specimens.Single(x => x.SpecimenId == specimen.SpecimenId).EnergyJ != specimen.EnergyJ ||
                 restored.Specimens.Single(x => x.SpecimenId == specimen.SpecimenId).StrengthKjM2Raw != "125,75" || restored.Specimens.Count != 10) return false;
             var older = new ExcelRecoverySnapshot { SourceSchemaVersion = 44, ExportedAtUtc = current.ExportedAtUtc,
-                Tables = current.Tables.Where(table => table.TableName is not ("PendulumImpactRuns" or "PendulumImpactSpecimens")).ToList() };
+                Tables = current.Tables.Where(table => table.TableName is not ("NativeShrinkageMeasurements" or "PendulumImpactRuns" or "PendulumImpactSpecimens" or "NativeTorsionMeasurements" or "FlexuralTestMethods" or "FlexuralEquipment" or "FlexuralTestSeries" or "FlexuralTestSpecimens" or "FlexuralMeasurementPoints")).ToList() };
             database.RestoreExcelRecoverySnapshot(older);
             var legacyRestored = database.LoadPendulumImpactGraph();
             return legacyRestored.Runs.Count == 0 && legacyRestored.Specimens.Count == 0 &&

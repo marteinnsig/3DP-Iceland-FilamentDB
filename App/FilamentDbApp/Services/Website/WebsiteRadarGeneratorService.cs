@@ -14,7 +14,9 @@ public sealed class WebsiteRadarGeneratorService
         "thermalResultTemperatureC",
         "thermalScore",
         "thermalMethodVersion",
-        "thermalLimitation"
+        "thermalLimitation",
+        "shrinkageScore", "shrinkageMeanPercent",
+        "torsionScore", "torsionMeanNm", "torsionReferenceMaximumNm", "torsionReferencePolicyVersion"
     };
 
     public WebsiteRadarVerificationResult VerifyRadarPayload(WebsiteChartPayload chartPayload)
@@ -32,7 +34,7 @@ public sealed class WebsiteRadarGeneratorService
         result.NormalizationInputsAvailable = HasAnyMetric(chartPayload.Tensile, "upright", "flat") ||
                                               HasAnyMetric(chartPayload.Impact, "upright", "flat") ||
                                               HasAnyMetric(chartPayload.Stiffness, "value") ||
-                                              HasAnyMetric(chartPayload.Thermal, "value") || HasAnyMetric(chartPayload.Izod, "value") || HasAnyMetric(chartPayload.Charpy, "value");
+                                              HasAnyMetric(chartPayload.Thermal, "value") || HasAnyMetric(chartPayload.Izod, "value") || HasAnyMetric(chartPayload.Charpy, "value") || HasAnyMetric(chartPayload.Torsion, "upright", "flat") || HasAnyMetric(chartPayload.Shrinkage, "value");
         result.ThermalContractFieldsPresent = chartPayload.Tensile.All(row =>
             row.ContainsKey("thermalResultTemperatureC") && row.ContainsKey("thermalScore") &&
             row.ContainsKey("thermalMethodVersion") && row.ContainsKey("thermalLimitation"));
@@ -40,6 +42,7 @@ public sealed class WebsiteRadarGeneratorService
                                       result.TensileRows == result.StiffnessRows &&
                                       result.TensileRows == result.ThermalRows &&
                                       chartPayload.Izod.Count == result.TensileRows && chartPayload.Charpy.Count == result.TensileRows &&
+                                      chartPayload.Torsion.Count == result.TensileRows && chartPayload.Shrinkage.Count == result.TensileRows &&
                                       result.SelectedRadarRows == result.TensileRows &&
                                       result.MaterialIds == result.TensileRows &&
                                       result.NormalizationInputsAvailable &&

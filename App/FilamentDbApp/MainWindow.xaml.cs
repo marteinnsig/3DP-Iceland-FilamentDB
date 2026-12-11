@@ -60,6 +60,9 @@ public partial class MainWindow : Window
         ("NavigatePrintersTab", "PrintersTab"),
         ("NavigateTensileMeasurementsTab", "TensileMeasurementsTab"),
         ("NavigateImpactMeasurementsTab", "ImpactMeasurementsTab"),
+        ("NavigateTorsionMeasurementsTab", "TorsionMeasurementsTab"),
+        ("NavigateShrinkageMeasurementsTab", "ShrinkageMeasurementsTab"),
+        ("NavigateFlexuralMeasurementsTab", "FlexuralMeasurementsTab"),
         ("NavigateIzodMeasurementsTab", "IzodMeasurementsTab"),
         ("NavigateCharpyMeasurementsTab", "CharpyMeasurementsTab"),
         ("NavigateStiffnessMeasurementsTab", "StiffnessMeasurementsTab"),
@@ -229,6 +232,9 @@ public partial class MainWindow : Window
         RunStartupPhase("Impact workspace initialization", InitializeNativeImpactMeasurements);
         RunStartupPhase("Fast Impact candidate view", ActivateDefaultFastImpactView);
         RunStartupPhase("Izod and Charpy measurements", InitializePendulumImpact);
+        RunStartupPhase("Torsion measurements", InitializeTorsionMeasurements);
+        RunStartupPhase("Shrinkage measurements", InitializeShrinkageMeasurements);
+        RunStartupPhase("Flexural measurements", InitializeFlexuralMeasurements);
         RunStartupPhase("Stiffness workspace initialization", InitializeNativeStiffnessMeasurements);
         RunStartupPhase("Fast Stiffness candidate view", ActivateDefaultFastStiffnessView);
         RunStartupPhase("Heat Deflection workspace initialization", InitializeNativeThermalDeflectionMeasurements);
@@ -446,6 +452,9 @@ public partial class MainWindow : Window
         });
         CreateAuthorizedAutomationUsageEvent(row.MaterialID);
         CreateAuthorizedAutomationPendulumRuns(row.MaterialID);
+        CreateAuthorizedAutomationTorsion(row.MaterialID);
+        CreateAuthorizedAutomationShrinkage(row.MaterialID);
+        CreateAuthorizedAutomationFlexural(row.MaterialID);
     }
 
     private void AutomationCrudEdit_Click(object sender, RoutedEventArgs e)
@@ -531,6 +540,9 @@ public partial class MainWindow : Window
         RequireAutomationCrudSave("EDITED");
         CorrectAuthorizedAutomationUsageEvent(row.MaterialID);
         EditAuthorizedAutomationPendulumRuns(row.MaterialID);
+        EditAuthorizedAutomationTorsion(row.MaterialID);
+        EditAuthorizedAutomationShrinkage(row.MaterialID);
+        EditAuthorizedAutomationFlexural(row.MaterialID);
     }
 
     private void AutomationCrudDelete_Click(object sender, RoutedEventArgs e)
@@ -620,6 +632,9 @@ public partial class MainWindow : Window
         RenameBaseMaterialForAuthorizedAutomation(canonicalBaseMaterial, automationBaseMaterialName);
         DeleteAuthorizedAutomationUsageEvents(row.MaterialID);
         DeleteAuthorizedAutomationPendulumRuns(row.MaterialID);
+        DeleteAuthorizedAutomationTorsion(row.MaterialID);
+        DeleteAuthorizedAutomationShrinkage(row.MaterialID);
+        DeleteAuthorizedAutomationFlexural(row.MaterialID);
         _database.DeletePrintJobQuoteForAuthorizedAutomation(
             "AUT-Q-" + row.MaterialID);
         _nativeMaterialRows.Remove(row);
@@ -1828,14 +1843,16 @@ public partial class MainWindow : Window
     {
         if (FindName("NativeCountStatusText") is TextBlock countText)
         {
-            var measuredRunIds = _pendulumSpecimens
-                .Where(row => !string.IsNullOrWhiteSpace(row.StrengthKjM2Raw) || !string.IsNullOrWhiteSpace(row.EnergyJ))
-                .Select(row => row.RunId).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            int PendulumMaterials(string method) => _pendulumRuns
-                .Where(row => row.Method == method && measuredRunIds.Contains(row.RunId))
-                .Select(row => row.MaterialID).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            var activeIds = _nativeMaterialRows.Where(row => !row.IsArchived && !string.IsNullOrWhiteSpace(row.MaterialID))
+                .Select(row => row.MaterialID.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Match the website's direct numeric-result contract without reloading SQLite or touching the editor.
+            var pendulum = PendulumImpactProjectionService.Build(_pendulumRuns, _pendulumSpecimens, activeIds);
+            var torsionCount = _torsionMeasurements
+                .Where(item => activeIds.Contains(item.Key.Trim()))
+                .Count(item => TorsionProjectionService.Build(item.Value).HasResults);
             countText.Text = $"Materials: {_nativeMaterialRows.Count} | Tensile: {_nativeTensileRows.Count(NativeTensileRowHasMeasurementData)} | Impact: {_nativeImpactRows.Count(NativeImpactRowHasMeasurementData)} | Stiffness: {_nativeStiffnessRows.Count(NativeStiffnessRowHasMeasurementData)}" +
-                $" | Izod: {PendulumMaterials("Izod")} | Charpy: {PendulumMaterials("Charpy")}" +
+                $" | Shrinkage: {_nativeMaterialRows.Count(row => !row.IsArchived && BuildShrinkageProjection(row.MaterialID).HasResults)} | Izod: {pendulum.Values.Count(result => result.Izod?.HasResults == true)} | Charpy: {pendulum.Values.Count(result => result.Charpy?.HasResults == true)} | Torsion: {torsionCount}" +
+                $" | Flexural: {FlexuralStatisticsService.CountMeasuredMaterials(_flexuralSeries.Values, activeIds, FlexuralSummary)}" +
                 $" | Heat: {_nativeThermalDeflectionRows.Count(row => row.HasMeasurementData())} | Flexible sessions: {_flexibleTestSessions.Count}";
         }
     }
@@ -2838,10 +2855,12 @@ public partial class MainWindow : Window
 
         var tensile = _database.GetTensileTestResult(materialId);
         var summaryMetrics = GetCanonicalTestSummaryMetrics(materialId)
-            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Stiffness" or "Rating")
+            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness" or "Rating")
             .ToList();
 
         RenderPendulumDetails(materialId);
+        RenderTorsionDetails(materialId);
+        RenderShrinkageDetails(materialId);
         RenderEngineeringDashboard(row, tensile, summaryMetrics);
         RenderChartScores(materialId, tensile, summaryMetrics);
         TensileSummaryList.ItemsSource = BuildTensileSummaryFields(tensile);
@@ -3148,6 +3167,8 @@ public partial class MainWindow : Window
         }
 
         AppendPendulumMetrics(materialId, metrics);
+        AppendTorsionMetrics(materialId, metrics);
+        AppendShrinkageMetrics(materialId, metrics);
         return metrics;
     }
 
@@ -3208,7 +3229,7 @@ public partial class MainWindow : Window
         {
             var metricName = metric.MetricName ?? string.Empty;
             var isPercent = unit.Contains('%') || metricName.Contains("CV", StringComparison.OrdinalIgnoreCase);
-            var value = isPercent && metric.TestType is not ("Izod" or "Charpy") && Math.Abs(number) <= 1.0
+            var value = isPercent && metric.TestType is not ("Izod" or "Charpy" or "Torsion" or "Shrinkage") && Math.Abs(number) <= 1.0
                 ? (number * 100.0).ToString("0.0", CultureInfo.CurrentCulture)
                 : number.ToString("0.##", CultureInfo.CurrentCulture);
 
@@ -3300,9 +3321,13 @@ public partial class MainWindow : Window
         GroupedDetailsPanel.Children.Clear();
         var materialId = GetCell(row, "Material ID", "MaterialID").Trim();
         RenderPendulumDetails(materialId);
+        RenderTorsionDetails(materialId);
+        RenderShrinkageDetails(materialId);
         var groups = _detailService.BuildGroupedFields(row).ToList();
         groups.Add(BuildFlexibleMaterialDetailGroup(materialId));
         groups.Add(BuildPendulumMaterialDetailGroup(materialId));
+        groups.Add(BuildTorsionMaterialDetailGroup(materialId));
+        groups.Insert(0, BuildShrinkageMaterialDetailGroup(materialId));
         var measurementDateFields = BuildMeasurementDateDetailFields(materialId);
         var testInformationIndex = groups.FindIndex(group => string.Equals(group.Name, "Test Information", StringComparison.Ordinal));
         if (testInformationIndex >= 0)
@@ -3329,6 +3354,8 @@ public partial class MainWindow : Window
                 BorderThickness = new Thickness(1)
             };
 
+            if (group.Name == "Shrinkage — 80 mm model")
+                AutomationProperties.SetAutomationId(groupBorder, "MaterialDetailsShrinkageGeneral");
             if (group.Name == "Flexible Material Testing")
                 AutomationProperties.SetAutomationId(groupBorder, "MaterialDetailsFlexibleEvidence");
 
@@ -3568,6 +3595,8 @@ public partial class MainWindow : Window
     private void ResetEngineeringDashboard()
     {
         RenderPendulumDetails("");
+        RenderTorsionDetails("");
+        RenderShrinkageDetails("");
         DashboardStatusText.Text = "Select a material to view mechanical properties.";
         DashboardMaterialText.Text = "—";
         DashboardMaterialSubtitleText.Text = "—";
@@ -3676,6 +3705,8 @@ public partial class MainWindow : Window
         public double? Impact { get; init; }
         public double? Izod { get; init; }
         public double? Charpy { get; init; }
+        public double? Torsion { get; init; }
+        public double? Shrinkage { get; init; }
         public double? Stiffness { get; init; }
         public double? Consistency { get; init; }
         public double? LayerAdhesion { get; init; }
@@ -3685,13 +3716,15 @@ public partial class MainWindow : Window
         public string ImpactDisplay { get; init; } = "—";
         public string IzodDisplay { get; init; } = "—";
         public string CharpyDisplay { get; init; } = "—";
+        public string ShrinkageDisplay { get; init; } = "—";
+        public string TorsionDisplay { get; init; } = "—";
         public string StiffnessDisplay { get; init; } = "—";
         public string ConsistencyDisplay { get; init; } = "—";
         public string LayerAdhesionDisplay { get; init; } = "—";
         public string ThermalDisplay { get; init; } = "—";
         public string OverallDisplay { get; init; } = "—";
         public string CoverageDisplay { get; init; } = string.Empty;
-        public bool HasRadarScores => new[] { Tensile, Impact, Izod, Charpy, Stiffness, Consistency, LayerAdhesion, Thermal }
+        public bool HasRadarScores => new[] { Tensile, Impact, Izod, Charpy, Stiffness, Consistency, LayerAdhesion, Thermal, Torsion, Shrinkage }
             .Any(value => value.HasValue);
         public Brush RadarBrush { get; set; } = Brushes.Transparent;
         public Brush RadarRowBackground { get; set; } = Brushes.Transparent;
@@ -3739,6 +3772,8 @@ public partial class MainWindow : Window
                 Impact = score.Profile.LegacyImpactRadarPercent,
                 Izod = score.Profile.IzodScore,
                 Charpy = score.Profile.CharpyScore,
+                Torsion = score.Profile.TorsionScore,
+                Shrinkage = score.Profile.ShrinkageScore,
                 Stiffness = score.Profile.StiffnessScore,
                 Consistency = score.Profile.ConsistencyScore,
                 LayerAdhesion = score.Profile.LayerAdhesionScore,
@@ -3748,6 +3783,8 @@ public partial class MainWindow : Window
                 ImpactDisplay = FormatLegacyImpactPercent(score.Profile.LegacyImpactRadarPercent),
                 IzodDisplay = FormatScore(score.Profile.IzodScore),
                 CharpyDisplay = FormatScore(score.Profile.CharpyScore),
+                TorsionDisplay = FormatScore(score.Profile.TorsionScore),
+                ShrinkageDisplay = FormatScore(score.Profile.ShrinkageScore),
                 StiffnessDisplay = FormatScore(score.Profile.StiffnessScore),
                 ConsistencyDisplay = FormatScore(score.Profile.ConsistencyScore),
                 LayerAdhesionDisplay = FormatScore(score.Profile.LayerAdhesionScore),
@@ -3803,7 +3840,7 @@ public partial class MainWindow : Window
         const double size = 430;
         const double center = size / 2.0;
         const double radius = 150.0;
-        var axes = new[] { "Tensile", "Legacy Impact (%)", "Izod", "Charpy", "Stiffness", "Thermal", "Layer Adhesion", "Consistency" };
+        var axes = new[] { "Tensile", "Legacy Impact (%)", "Izod", "Charpy", "Stiffness", "Thermal", "Layer Adhesion", "Consistency", "Torsion", "Shrinkage" };
         var selectedRows = AnalyticsResultsList?.SelectedItems
             .OfType<AnalyticsDisplayRow>()
             .Where(row => row.HasRadarScores)
@@ -3918,7 +3955,7 @@ public partial class MainWindow : Window
 
     private void DrawRadarProfile(AnalyticsDisplayRow row, double center, double radius, Color color)
     {
-        var values = new[] { row.Tensile, row.Impact, row.Izod, row.Charpy, row.Stiffness, row.Thermal, row.LayerAdhesion, row.Consistency };
+        var values = new[] { row.Tensile, row.Impact, row.Izod, row.Charpy, row.Stiffness, row.Thermal, row.LayerAdhesion, row.Consistency, row.Torsion, row.Shrinkage };
         var points = RadarPoints(values, center, radius).ToList();
         var stroke = new SolidColorBrush(color);
         var fill = new SolidColorBrush(Color.FromArgb(48, color.R, color.G, color.B));
@@ -4007,13 +4044,13 @@ public partial class MainWindow : Window
             : string.Empty;
         var tensile = _database.GetTensileTestResult(materialId);
         var metrics = GetCanonicalTestSummaryMetrics(materialId)
-            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Stiffness" or "Rating")
+            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness" or "Rating")
             .ToList();
 
         return new AnalyticsMaterialScore
         {
             HasMeasurementEvidence = tensile?.HasAnyValue == true || metrics.Any(metric =>
-                (metric.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Stiffness") &&
+                (metric.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness") &&
                 !string.IsNullOrWhiteSpace(metric.MetricValue)),
             Label = _detailService.BuildTitle(row),
             Manufacturer = DataTableHelpers.FirstValue(row, "Manufacturer", "Brand") ?? "",
@@ -4047,6 +4084,8 @@ public partial class MainWindow : Window
                     Impact = profile.LegacyImpactRadarPercent,
                     Izod = profile.IzodScore,
                     Charpy = profile.CharpyScore,
+                    Torsion = profile.TorsionScore,
+                    Shrinkage = profile.ShrinkageScore,
                     Stiffness = profile.StiffnessScore,
                     Consistency = profile.ConsistencyScore,
                     LayerAdhesion = profile.LayerAdhesionScore,
@@ -4056,6 +4095,8 @@ public partial class MainWindow : Window
                     ImpactDisplay = FormatLegacyImpactPercent(profile.LegacyImpactRadarPercent),
                     IzodDisplay = FormatScore(profile.IzodScore),
                     CharpyDisplay = FormatScore(profile.CharpyScore),
+                    TorsionDisplay = FormatScore(profile.TorsionScore),
+                    ShrinkageDisplay = FormatScore(profile.ShrinkageScore),
                     StiffnessDisplay = FormatScore(profile.StiffnessScore),
                     ConsistencyDisplay = FormatScore(profile.ConsistencyScore),
                     LayerAdhesionDisplay = FormatScore(profile.LayerAdhesionScore),
@@ -4094,6 +4135,8 @@ public partial class MainWindow : Window
             LegacyImpactRadarPercent = AverageNullable(list.Select(p => p.LegacyImpactRadarPercent)),
             IzodScore = AverageNullable(list.Select(p => p.IzodScore)),
             CharpyScore = AverageNullable(list.Select(p => p.CharpyScore)),
+            TorsionScore = AverageNullable(list.Select(p => p.TorsionScore)),
+            ShrinkageScore = AverageNullable(list.Select(p => p.ShrinkageScore)),
             StiffnessScore = AverageNullable(list.Select(p => p.StiffnessScore)),
             ConsistencyScore = AverageNullable(list.Select(p => p.ConsistencyScore)),
             LayerAdhesionScore = AverageNullable(list.Select(p => p.LayerAdhesionScore)),
@@ -4137,6 +4180,10 @@ public partial class MainWindow : Window
         public string ImpactUprightDisplay { get; init; } = "—";
         public PendulumMethodResults? Izod { get; init; }
         public PendulumMethodResults? Charpy { get; init; }
+        public ShrinkageResults? Shrinkage { get; init; }
+        public TorsionMaterialResults? Torsion { get; init; }
+        public FlexuralSeriesSummary? Flexural { get; init; }
+        public string FlexuralSource { get; init; } = "";
         public double? Stiffness { get; init; }
         public string StiffnessDisplay { get; init; } = "—";
         public double? ThermalResultTemperatureC { get; init; }
@@ -4259,7 +4306,7 @@ public partial class MainWindow : Window
 
         var tensile = _database.GetTensileTestResult(materialId);
         var metrics = GetCanonicalTestSummaryMetrics(materialId)
-            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Stiffness" or "Rating")
+            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness" or "Rating")
             .ToList();
         var thermalResults = _database.GetThermalDeflectionResults();
         double? thermalMeasurement = thermalResults.TryGetValue(materialId, out var thermalResult)
@@ -4274,6 +4321,7 @@ public partial class MainWindow : Window
         var impactUpright = FindMetric(metrics, "Impact", "Upright", "kJ");
         var stiffness = FindMetric(metrics, "Stiffness", "Modulus");
 
+        var flexural = BuildFlexuralComparisonEvidence(materialId);
         return new ComparisonSnapshot
         {
             MaterialId = materialId,
@@ -4288,6 +4336,10 @@ public partial class MainWindow : Window
             ImpactUprightDisplay = FormatSummaryMetric(impactUpright),
             Izod = GetPendulumProjection(materialId)?.Izod,
             Charpy = GetPendulumProjection(materialId)?.Charpy,
+            Shrinkage = BuildShrinkageProjection(materialId),
+            Torsion = GetTorsionProjection(materialId),
+            Flexural = flexural.Summary,
+            FlexuralSource = flexural.Source,
             Stiffness = ParseSampleCount(stiffness?.MetricValue),
             StiffnessDisplay = FormatSummaryMetric(stiffness),
             ThermalResultTemperatureC = thermalMeasurement,
@@ -4300,7 +4352,7 @@ public partial class MainWindow : Window
 
     private static IReadOnlyList<ComparisonDisplayRow> BuildComparisonMetricRows(IReadOnlyList<ComparisonSnapshot?> snapshots)
     {
-        return new[]
+        var rows = new List<ComparisonDisplayRow>
         {
             BuildComparisonRow("Tensile Flat", snapshots, s => s?.TensileFlatDisplay, s => s?.TensileFlat),
             BuildComparisonRow("Tensile Upright", snapshots, s => s?.TensileUprightDisplay, s => s?.TensileUpright),
@@ -4308,9 +4360,16 @@ public partial class MainWindow : Window
             BuildComparisonRow("Impact Upright", snapshots, s => s?.ImpactUprightDisplay, s => s?.ImpactUpright),
             BuildComparisonRow("Izod mean (kJ/m²)", snapshots, s => PendulumNumber(s?.Izod?.MeanKjM2), s => s?.Izod?.MeanKjM2),
             BuildComparisonRow("Charpy mean (kJ/m²)", snapshots, s => PendulumNumber(s?.Charpy?.MeanKjM2), s => s?.Charpy?.MeanKjM2),
+            BuildComparisonRow("Shrinkage (%) — lower is better", snapshots, s => PendulumNumber(s?.Shrinkage?.MeanShrinkagePercent), s => -s?.Shrinkage?.MeanShrinkagePercent, appendDelta: false),
+            BuildComparisonRow("Shrinkage sample SD (%)", snapshots, s => PendulumNumber(s?.Shrinkage?.StandardDeviationSample), s => s?.Shrinkage?.StandardDeviationSample, rank: false),
+            BuildComparisonRow("Shrinkage CV (%)", snapshots, s => PendulumNumber(s?.Shrinkage?.CvPercent), s => s?.Shrinkage?.CvPercent, rank: false),
+            BuildComparisonRow("Shrinkage samples / 5", snapshots, s => s?.Shrinkage?.SampleCount.ToString(), s => s?.Shrinkage?.SampleCount, rank: false),
+            BuildComparisonRow("Shrinkage confidence / 10", snapshots, s => s?.Shrinkage?.Confidence?.ToString(), s => s?.Shrinkage?.Confidence, rank: false),
             BuildComparisonRow("Stiffness", snapshots, s => s?.StiffnessDisplay, s => s?.Stiffness),
             BuildComparisonRow("Deflection temperature", snapshots, s => s?.ThermalResultDisplay, s => s?.ThermalResultTemperatureC)
         };
+        AppendLatestMeasurementComparisonRows(rows, snapshots);
+        return rows;
     }
 
     private static IReadOnlyList<ComparisonDisplayRow> BuildComparisonScoreRows(IReadOnlyList<ComparisonSnapshot?> snapshots)
@@ -4325,6 +4384,8 @@ public partial class MainWindow : Window
             BuildComparisonRow("Consistency Score", snapshots, s => FormatScore(s?.Profile.ConsistencyScore), s => s?.Profile.ConsistencyScore),
             BuildComparisonRow("Layer Adhesion Score", snapshots, s => FormatScore(s?.Profile.LayerAdhesionScore), s => s?.Profile.LayerAdhesionScore),
             BuildComparisonRow("Thermal Score", snapshots, s => FormatScore(s?.Profile.ThermalScore), s => s?.Profile.ThermalScore),
+            BuildComparisonRow("Torsion Score", snapshots, s => FormatScore(s?.Profile.TorsionScore), s => s?.Profile.TorsionScore),
+            BuildComparisonRow("Shrinkage Score", snapshots, s => FormatScore(s?.Profile.ShrinkageScore), s => s?.Profile.ShrinkageScore),
             BuildComparisonRow("Overall Profile", snapshots, s => FormatScore(s?.Profile.OverallScore), s => s?.Profile.OverallScore)
         };
     }
@@ -4333,20 +4394,20 @@ public partial class MainWindow : Window
         string metric,
         IReadOnlyList<ComparisonSnapshot?> snapshots,
         Func<ComparisonSnapshot?, string?> displaySelector,
-        Func<ComparisonSnapshot?, double?> numericSelector)
+        Func<ComparisonSnapshot?, double?> numericSelector, bool rank = true, bool appendDelta = true)
     {
         var displays = snapshots.Select(snapshot => displaySelector(snapshot) ?? "—").ToArray();
         var values = snapshots.Select(snapshot => numericSelector(snapshot)).ToArray();
-        var bestIndexes = FindBestIndexes(values);
+        var bestIndexes = rank ? FindBestIndexes(values) : Array.Empty<int>();
         var best = BuildBestText(snapshots, values, bestIndexes);
 
         return new ComparisonDisplayRow
         {
             Metric = metric,
-            A = BuildComparisonCell(displays.ElementAtOrDefault(0) ?? "—", values.ElementAtOrDefault(0), values, bestIndexes, 0),
-            B = BuildComparisonCell(displays.ElementAtOrDefault(1) ?? "—", values.ElementAtOrDefault(1), values, bestIndexes, 1),
-            C = BuildComparisonCell(displays.ElementAtOrDefault(2) ?? "—", values.ElementAtOrDefault(2), values, bestIndexes, 2),
-            D = BuildComparisonCell(displays.ElementAtOrDefault(3) ?? "—", values.ElementAtOrDefault(3), values, bestIndexes, 3),
+            A = BuildComparisonCell(displays.ElementAtOrDefault(0) ?? "—", values.ElementAtOrDefault(0), values, bestIndexes, 0, appendDelta),
+            B = BuildComparisonCell(displays.ElementAtOrDefault(1) ?? "—", values.ElementAtOrDefault(1), values, bestIndexes, 1, appendDelta),
+            C = BuildComparisonCell(displays.ElementAtOrDefault(2) ?? "—", values.ElementAtOrDefault(2), values, bestIndexes, 2, appendDelta),
+            D = BuildComparisonCell(displays.ElementAtOrDefault(3) ?? "—", values.ElementAtOrDefault(3), values, bestIndexes, 3, appendDelta),
             Best = best
         };
     }
@@ -4356,7 +4417,7 @@ public partial class MainWindow : Window
         double? value,
         IReadOnlyList<double?> values,
         IReadOnlyList<int> bestIndexes,
-        int index)
+        int index, bool appendDelta = true)
     {
         if (!value.HasValue || string.IsNullOrWhiteSpace(display) || display == "—")
         {
@@ -4366,7 +4427,7 @@ public partial class MainWindow : Window
         var isWinner = bestIndexes.Contains(index);
         return new ComparisonCell
         {
-            Display = isWinner ? display : AppendDelta(display, value.Value, values, bestIndexes),
+            Display = isWinner || !appendDelta ? display : AppendDelta(display, value.Value, values, bestIndexes),
             IsWinner = isWinner
         };
     }
@@ -4469,6 +4530,8 @@ public partial class MainWindow : Window
         public double? Impact { get; init; }
         public double? Izod { get; init; }
         public double? Charpy { get; init; }
+        public double? Torsion { get; init; }
+        public double? Shrinkage { get; init; }
         public double? Stiffness { get; init; }
         public double? Consistency { get; init; }
         public double? LayerAdhesion { get; init; }
@@ -4619,6 +4682,8 @@ public partial class MainWindow : Window
             LegacyImpactRadarPercent = row.LegacyImpactRadarPercent,
             Izod = row.IzodScore,
             Charpy = row.CharpyScore,
+            Torsion = GetTorsionProjection(row.MaterialId).Score,
+            Shrinkage = BuildShrinkageProjection(row.MaterialId).Score,
             Stiffness = row.StiffnessScore,
             Consistency = row.ConsistencyScore,
             LayerAdhesion = row.LayerAdhesionScore,
@@ -5442,7 +5507,7 @@ public partial class MainWindow : Window
         var tensile = verifiedSummary is null ? _database.GetTensileTestResult(materialId) : null;
         var metrics = verifiedSummary is null
             ? GetCanonicalTestSummaryMetrics(materialId)
-                .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Stiffness" or "Rating")
+                .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness" or "Rating")
                 .ToList()
             : new List<TestSummaryMetric>();
         thermalResults ??= _database.GetThermalDeflectionResults();
@@ -7555,6 +7620,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             WebsiteExportSummaryText.Text = "Website published successfully";
             WebsiteExportPreviewLog.Text =
                 "Guarded FTPS website publish completed successfully.\n\n" +
+                result.SecuritySummary + "\n" +
                 $"Delta baseline: {(result.DeltaBaselineUsed ? result.BaselineFolder : "none; full publish fallback")}\n" +
                 $"New remote backup: {(string.IsNullOrWhiteSpace(result.BackupFolder) ? "none; no changed artifacts" : result.BackupFolder)}\n" +
                 $"Allowlisted files evaluated: {result.PlannedFiles:N0}\n" +
@@ -7588,7 +7654,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
     private async void PublishWebsiteTestFtps_Click(object sender, RoutedEventArgs e)
     {
         var deployment = _database.LoadDeploymentSettings();
-        if (!await GenerateWebsiteExportAsync(isProduction: false)) return;
+        if (!await GenerateWebsiteExportAsync(isProduction: false, isPublicTest: true)) return;
 
         var folder = WebsiteExportFolderBox.Text?.Trim();
         if (string.IsNullOrWhiteSpace(folder)) folder = GetDefaultWebsiteExportFolder();
@@ -7610,7 +7676,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         }
 
         if (!await RunFtpsConnectionTestAsync(showSuccess: false)) return;
-        const string publicTestUrl = "https://iskort.is/3dp/index-test.html";
+        const string publicTestUrl = FtpsWebsitePublisherService.PublicWebsiteBaseUrl + "index-test.html";
         var confirm = MessageBox.Show(
             this,
             $"Publish the newly generated Preview to the isolated website test route?\n\n" +
@@ -7641,6 +7707,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             WebsiteExportSummaryText.Text = "Website test published successfully";
             WebsiteExportPreviewLog.Text =
                 "Guarded FTPS website test publish completed successfully.\n\n" +
+                result.SecuritySummary + "\n" +
                 $"Browser URL: {publicTestUrl}\n" +
                 $"Delta baseline: {(result.DeltaBaselineUsed ? result.BaselineFolder : "none; full publish fallback")}\n" +
                 $"New remote backup: {(string.IsNullOrWhiteSpace(result.BackupFolder) ? "none; no changed artifacts" : result.BackupFolder)}\n" +
@@ -7737,10 +7804,10 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         StatusText.Text = status;
     }
 
-    private async Task<bool> GenerateWebsiteExportAsync(bool isProduction)
+    private async Task<bool> GenerateWebsiteExportAsync(bool isProduction, bool isPublicTest = false)
     {
-        if (isProduction)
-            if (IsAutomationActionBlocked("Production website generation")) return false;
+        var publicFlexuralOutput = isProduction || isPublicTest;
+        if (publicFlexuralOutput && IsAutomationActionBlocked("Public website generation")) return false;
         try
         {
             if (GetNativeWebsiteExportCandidateRows().Count == 0)
@@ -7764,6 +7831,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             // STABILITY-004B: resolve the exact native row set once and use it for both
             // the generated DATA block and every exported count/quality statistic.
             var exportRows = GetNativeWebsitePipelineRows(visibleRows);
+            var flexuralSnapshot = FlexuralWebsitePublicationSnapshot.Capture(_database.LoadFlexuralSeries(), exportRows.Select(row => row.MaterialID));
             var generatedAt = DateTime.Now;
             var outputFileName = isProduction ? "index.html" : "index-test.html";
             var htmlPath = System.IO.Path.Combine(folder, outputFileName);
@@ -7784,23 +7852,23 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             var backupPath = string.Empty;
             var manufacturerRedirectBackupPath = string.Empty;
 
-            if (isProduction)
+            if (publicFlexuralOutput)
             {
                 var confirm = MessageBox.Show(
                     this,
-                    $"You are about to generate the production website and its legacy manufacturers redirect.\n\nTemplate:\n{templateSource}\n\nMain output:\n{htmlPath}\n\nRedirect output:\n{manufacturerRedirectPath}\n\nMissing or presentation-stale public reports will be rebuilt automatically. Existing production files will be backed up first.\n\nValidation:\n{validation.ToCompactText()}\n\nContinue?",
-                    "Confirm Production Website Export",
+                    $"You are about to generate the {(isProduction ? "Production website" : "public Test website")} and its legacy manufacturers redirect.\n\nTemplate:\n{templateSource}\n\nMain output:\n{htmlPath}\n\nRedirect output:\n{manufacturerRedirectPath}\n\n{BuildFlexuralPublicationReviewText(flexuralSnapshot)}\n\nMissing or presentation-stale public reports will be rebuilt automatically. Existing Production files will be backed up before replacement. FTPS upload remains a separate confirmation.\n\nValidation:\n{validation.ToCompactText()}\n\nContinue?",
+                    isProduction ? "Confirm Production Website Export" : "Confirm Public Test Website Export",
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning,
                     MessageBoxResult.No);
 
                 if (confirm != MessageBoxResult.Yes)
                 {
-                    WebsiteExportSummaryText.Text = "Production export cancelled";
-                    WebsiteExportPreviewLog.Text = "Production website export was cancelled. No files were changed.";
+                    WebsiteExportSummaryText.Text = "Website export cancelled";
+                    WebsiteExportPreviewLog.Text = "Website export was cancelled. No publication approvals were changed.";
                     return false;
                 }
-
+                flexuralSnapshot.ApproveForPublicOutput();
             }
 
             if (BuildPublicEngineeringReportPackageButton is not null) BuildPublicEngineeringReportPackageButton.IsEnabled = false;
@@ -7816,6 +7884,9 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                 throw new InvalidOperationException(validation.ToPlainText());
             }
 
+            flexuralSnapshot.RequireUnchanged(_database.LoadFlexuralSeries(),
+                GetNativeWebsitePipelineRows(GetCanonicalVisibleMaterialRows()).Select(row => row.MaterialID));
+
             if (isProduction)
             {
                 backupPath = BackupExistingProductionHtml(htmlPath, generatedAt);
@@ -7825,13 +7896,15 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
 
             var reportStage = _publicReportWebsiteIntegrationService.Stage(GetPublicReportPackageRoot(), folder, isProduction);
             var websiteBrandingStage = new WebsiteBrandingAssetService().Stage(folder);
-            SafeFileOperations.WriteAllTextAtomic(htmlPath, BuildWebsitePreviewHtml(visibleRows, allRows, generatedAt, templatePath, isProduction, requirePublicReportPackage: true), Encoding.UTF8);
+            SafeFileOperations.WriteAllTextAtomic(htmlPath, BuildWebsitePreviewHtml(visibleRows, allRows, generatedAt, templatePath, isProduction,
+                requirePublicReportPackage: true, flexuralSnapshot: flexuralSnapshot, publicFlexuralOutput: publicFlexuralOutput), Encoding.UTF8);
             Directory.CreateDirectory(manufacturersFolder);
             SafeFileOperations.WriteAllTextAtomic(manufacturerRedirectPath, BuildManufacturerRedirectHtml(isProduction), Encoding.UTF8);
             var documentationEngine = new DocumentationEngineService();
             var whitepaperPath = System.IO.Path.Combine(folder, DocumentationEngineService.WhitepaperFileName);
-            SafeFileOperations.WriteAllBytesAtomic(whitepaperPath, documentationEngine.RenderPdf(documentationEngine.BuildDocument(generatedAt)));
+            SafeFileOperations.WriteAllBytesAtomic(whitepaperPath, documentationEngine.RenderPdf(documentationEngine.BuildDocument(generatedAt, _torsionDiameterMm)));
             SafeFileOperations.WriteAllTextAtomic(manifestPath, BuildWebsiteExportManifest(exportRows, allRows.Count, htmlPath, manufacturerRedirectPath, generatedAt, templateSource, isProduction, backupPath, manufacturerRedirectBackupPath, reportStage), Encoding.UTF8);
+            IOFile.AppendAllText(manifestPath, $"\nFlexural materials: {flexuralSnapshot.Count}; recorded specimens: {flexuralSnapshot.SampleCount}\nFlexural approval scope: {(publicFlexuralOutput ? "generatedSnapshot" : "localPreview")}\nFlexural snapshot fingerprint: {flexuralSnapshot.Fingerprint}\nApproval flags and generic public-detail settings were not changed.\n", Encoding.UTF8);
 
             WebsiteProductionPublishPlan? publishPlan = null;
             var publishPlanPath = string.Empty;
@@ -8200,10 +8273,13 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         _workflowPreferencesService.Save();
     }
 
-    private string BuildWebsitePreviewHtml(IReadOnlyList<DataRow> visibleRows, IReadOnlyList<DataRow> allRows, DateTime generatedAt, string? templatePath, bool isProduction, bool requirePublicReportPackage = false)
+    private string BuildWebsitePreviewHtml(IReadOnlyList<DataRow> visibleRows, IReadOnlyList<DataRow> allRows, DateTime generatedAt, string? templatePath, bool isProduction, bool requirePublicReportPackage = false, bool localFlexuralReview = false,
+        FlexuralWebsitePublicationSnapshot? flexuralSnapshot = null, bool publicFlexuralOutput = false)
     {
+        if (isProduction && localFlexuralReview) throw new InvalidOperationException("Local Flexural review cannot generate a Production website.");
+        if (localFlexuralReview) flexuralSnapshot ??= FlexuralWebsitePublicationSnapshot.Capture(_database.LoadFlexuralSeries(), GetNativeWebsitePipelineRows(visibleRows).Select(row => row.MaterialID));
         var template = LoadWebsiteExportTemplate(templatePath);
-        var dataJson = BuildWebsiteTemplateDataJson(visibleRows);
+        var dataJson = BuildWebsiteTemplateDataJson(visibleRows, flexuralSnapshot, publicFlexuralOutput);
         var rendered = _websiteHtmlRendererService.RenderMainWebsite(template, dataJson, generatedAt, isProduction, BuildInfo.ShortLabel + " - " + BuildInfo.ReleaseTitle);
 
         // The Manufacturers portal consumes the same canonical active material rows
@@ -8220,7 +8296,9 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         }
         canonical = BaseMaterialsWebsiteService.Apply(canonical, _database.LoadBaseMaterialCatalog());
         var withReports = _publicReportWebsiteIntegrationService.ApplyPortalNavigation(canonical, isProduction, embeddedReports);
-        return new WebsiteBrandingAssetService().Apply(withReports);
+        var finalHtml = new WebsiteBrandingAssetService().Apply(withReports);
+        WebsiteDataCoverageService.RequireMatches(finalHtml, dataJson, BuildFlexibleWebsitePage(visibleRows));
+        return finalHtml;
     }
 
     private string GetPublicReportPackageRoot()
@@ -8355,11 +8433,11 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
     }
 
 
-    private string BuildWebsiteTemplateDataJson(IReadOnlyList<DataRow> rows)
+    private string BuildWebsiteTemplateDataJson(IReadOnlyList<DataRow> rows, FlexuralWebsitePublicationSnapshot? flexuralSnapshot = null, bool publicFlexuralOutput = false)
     {
         var candidateRows = GetNativeWebsitePipelineRows(rows);
         var summaries = BuildVerifiedMaterialSummaryMap(candidateRows);
-        var chartInputs = BuildPendulumWebsiteChartInputs(candidateRows, summaries);
+        var chartInputs = BuildPendulumWebsiteChartInputs(candidateRows, summaries, flexuralSnapshot, publicFlexuralOutput);
 
         return _websiteChartGeneratorService.BuildDataJson(chartInputs);
     }
@@ -8387,7 +8465,15 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
 
         // Export is generated from a clean SQLite template, but keeping this transform
         // idempotent protects verification probes and future renderer reuse.
-        if (html.Contains(markerStart, StringComparison.Ordinal)) return html;
+        if (html.Contains(markerStart, StringComparison.Ordinal))
+        {
+            var refreshed = WebsitePortalSectionRefreshService.RefreshFlexible(html,
+                BuildFlexibleWebsitePage(flexibleRows ?? Array.Empty<DataRow>()));
+            refreshed = WebsitePortalSectionRefreshService.RefreshTorsionMethodology(refreshed, BuildMethodologyPortalHtml());
+            return WebsitePortalSectionRefreshService.RefreshManufacturer(refreshed,
+                "<section id=\"portalPageManufacturers\" class=\"portal-page\" data-portal-page=\"manufacturers\" hidden>" +
+                BuildNativeManufacturerPortalHtml(manufacturerRows ?? Array.Empty<DataRow>()) + "</section>");
+        }
 
         const string experimentalStart = "<!-- 3DP-EXPERIMENTAL-WEBSITE-START -->";
         const string experimentalEnd = "<!-- 3DP-EXPERIMENTAL-WEBSITE-END -->";
@@ -9151,6 +9237,9 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
     {
         var summaries = new Dictionary<string, MaterialResults>(StringComparer.OrdinalIgnoreCase);
         var pendulum = BuildPendulumProjections(_nativeMaterialRows.Where(row => !row.IsArchived));
+        var shrinkageById = _database.LoadShrinkageMeasurements().ToDictionary(record => record.MaterialID, StringComparer.OrdinalIgnoreCase);
+        var torsionById = _database.LoadTorsionMeasurements().ToDictionary(record => record.MaterialID, StringComparer.OrdinalIgnoreCase);
+        var flexuralIds = FlexuralStatisticsService.MeasuredMaterialIds(_database.LoadFlexuralSeries(), materialRows.Select(row => row.MaterialID));
         var heat = _database.GetThermalDeflectionResults();
 
         var tensileByMaterialId = _nativeTensileRows
@@ -9195,8 +9284,10 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                 : _resultsService.CalculateStiffness(stiffnessRow.Revolutions, stiffnessRow.Degrees, stiffnessMmPerRevolution, stiffnessSpan, stiffnessLoad, stiffnessSecondMoment);
 
             pendulum.TryGetValue(materialId, out var direct);
+            var torsion = TorsionProjectionService.Build(torsionById.GetValueOrDefault(materialId), _torsionDiameterMm);
+            _flexibleMaterialEvidence.TryGetValue(materialId, out var flexible);
             summaries[materialId] = _resultsService.CalculateMaterialResults(materialId, tensileResults, impactResults, stiffnessResults)
-                with { Izod = direct?.Izod, Charpy = direct?.Charpy, HeatTemperatureC = heat.TryGetValue(materialId, out var temperature) ? temperature : null };
+                with { IsFlexibleMaterial = NormalizeNativeYesNo(material.InFlexible) == "Yes", HasFlexibleResults = flexible?.HasResults == true, HasShoreResults = flexible?.HasShoreResults == true, HasCompressionResults = flexible?.HasCompressionResults == true, Torsion = torsion, Shrinkage = ShrinkageStatistics.Build(shrinkageById.GetValueOrDefault(materialId)), HasFlexuralResults = flexuralIds.Contains(materialId), Izod = direct?.Izod, Charpy = direct?.Charpy, HeatTemperatureC = heat.TryGetValue(materialId, out var temperature) ? temperature : null };
         }
 
         return summaries;
@@ -9695,7 +9786,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                             ConsistencyScore = item.ConsistencyScore, LayerAdhesionScore = item.LayerAdhesionScore,
                             ThermalScore = item.ThermalScore, ThermalResultTemperatureC = item.ThermalResultTemperatureC,
                             ThermalMethodVersion = item.ThermalMethodVersion, ThermalLimitation = item.ThermalLimitation,
-                            FlexibleResults = item.FlexibleResults, PendulumResults = item.PendulumResults,
+                            FlexibleResults = item.FlexibleResults, PendulumResults = item.PendulumResults, ShrinkageResults = item.ShrinkageResults,
                             MsrpUsdPerKg = item.MsrpUsdPerKg
                         }).ToList()
                 })
@@ -9786,7 +9877,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                     return new PublicManufacturerCategoryPositionModel { BaseMaterial = baseMaterial, Position = index >= 0 ? $"{index + 1} of {benchmark.Count}" : "n/a", AverageOverallScore = index >= 0 ? own.Average.ToString("0.#", CultureInfo.CurrentCulture) + "/100" : "n/a", ScoredProducts = index >= 0 ? own.Count : 0 };
                 }).ToList();
                 var globalIndex = manufacturerBenchmark.FindIndex(x => string.Equals(x.Manufacturer, group.Key, StringComparison.CurrentCultureIgnoreCase));
-                return new PublicManufacturerReportModel { ManufacturerSlug = PublicComparisonReportPublishingService.SafeSlug(group.Key), Manufacturer = group.Key, ManufacturerWebsite = values.Select(x => x.Model.ManufacturerWebsite).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? string.Empty, ProductLines = values.Select(x => x.Model.ProductLine).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.CurrentCultureIgnoreCase).Count(), MaterialTypes = categories.Count, MaterialsWithResults = values.Count(x => x.Model.VerifiedEngineeringAxes > 0), CompleteProfiles = values.Count(x => PublicComparisonScore(x.Model.OverallScore).HasValue), MaterialsWithMsrp = values.Count(x => !string.IsNullOrWhiteSpace(x.Model.MsrpUsdPerKg)), MaterialsWithVideo = values.Count(x => !string.IsNullOrWhiteSpace(x.Model.VideoReviewUrl)), PublicBenchmarkManufacturers = manufacturerBenchmark.Count, GlobalManufacturerRank = globalIndex >= 0 ? $"{globalIndex + 1} of {manufacturerBenchmark.Count}" : "n/a", AverageOverallScore = scored.Count == 0 ? "n/a" : scored.Average(x => x.Score!.Value).ToString("0.#", CultureInfo.CurrentCulture) + "/100", PortfolioLeader = leader.Model?.MaterialName ?? string.Empty, StrongestAxis = leader.Model?.BestAxis ?? string.Empty, CategoryPositions = categories, Materials = values.OrderBy(x => x.Model.BaseMaterial).ThenBy(x => x.Model.MaterialName).Select(x => new PublicManufacturerMaterialModel { FlexibleResults = x.Model.FlexibleResults, PendulumResults = x.Model.PendulumResults, MaterialId = x.Model.MaterialId, MaterialName = x.Model.MaterialName, ProductLine = x.Model.ProductLine, BaseMaterial = x.Model.BaseMaterial, Reinforcement = x.Model.Reinforcement, TestCoverage = x.Model.TestCoverage, EngineeringAxes = x.Model.VerifiedEngineeringAxes, OverallScore = x.Model.OverallScore, TensileScore = x.Model.TensileScore, ImpactScore = x.Model.ImpactScore, IzodScore = x.Model.IzodScore, CharpyScore = x.Model.CharpyScore, StiffnessScore = x.Model.StiffnessScore, ConsistencyScore = x.Model.ConsistencyScore, LayerAdhesionScore = x.Model.LayerAdhesionScore, StrongestAxis = x.Model.BestAxis, MsrpUsdPerKg = x.Model.MsrpUsdPerKg, ProductUrl = GetCell(x.Row, "Manufacturer Website", "Product Page", "Product URL"), VideoReviewUrl = x.Model.VideoReviewUrl }).ToList() };
+                return new PublicManufacturerReportModel { ManufacturerSlug = PublicComparisonReportPublishingService.SafeSlug(group.Key), Manufacturer = group.Key, ManufacturerWebsite = values.Select(x => x.Model.ManufacturerWebsite).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? string.Empty, ProductLines = values.Select(x => x.Model.ProductLine).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.CurrentCultureIgnoreCase).Count(), MaterialTypes = categories.Count, MaterialsWithResults = values.Count(x => x.Model.VerifiedEngineeringAxes > 0), CompleteProfiles = values.Count(x => PublicComparisonScore(x.Model.OverallScore).HasValue), MaterialsWithMsrp = values.Count(x => !string.IsNullOrWhiteSpace(x.Model.MsrpUsdPerKg)), MaterialsWithVideo = values.Count(x => !string.IsNullOrWhiteSpace(x.Model.VideoReviewUrl)), PublicBenchmarkManufacturers = manufacturerBenchmark.Count, GlobalManufacturerRank = globalIndex >= 0 ? $"{globalIndex + 1} of {manufacturerBenchmark.Count}" : "n/a", AverageOverallScore = scored.Count == 0 ? "n/a" : scored.Average(x => x.Score!.Value).ToString("0.#", CultureInfo.CurrentCulture) + "/100", PortfolioLeader = leader.Model?.MaterialName ?? string.Empty, StrongestAxis = leader.Model?.BestAxis ?? string.Empty, CategoryPositions = categories, Materials = values.OrderBy(x => x.Model.BaseMaterial).ThenBy(x => x.Model.MaterialName).Select(x => new PublicManufacturerMaterialModel { FlexibleResults = x.Model.FlexibleResults, PendulumResults = x.Model.PendulumResults, ShrinkageResults = x.Model.ShrinkageResults, MaterialId = x.Model.MaterialId, MaterialName = x.Model.MaterialName, ProductLine = x.Model.ProductLine, BaseMaterial = x.Model.BaseMaterial, Reinforcement = x.Model.Reinforcement, TestCoverage = x.Model.TestCoverage, EngineeringAxes = x.Model.VerifiedEngineeringAxes, OverallScore = x.Model.OverallScore, TensileScore = x.Model.TensileScore, ImpactScore = x.Model.ImpactScore, IzodScore = x.Model.IzodScore, CharpyScore = x.Model.CharpyScore, StiffnessScore = x.Model.StiffnessScore, ConsistencyScore = x.Model.ConsistencyScore, LayerAdhesionScore = x.Model.LayerAdhesionScore, StrongestAxis = x.Model.BestAxis, MsrpUsdPerKg = x.Model.MsrpUsdPerKg, ProductUrl = GetCell(x.Row, "Manufacturer Website", "Product Page", "Product URL"), VideoReviewUrl = x.Model.VideoReviewUrl }).ToList() };
             }).OrderBy(x => x.Manufacturer).ToList();
             var at = DateTime.Now; var output = string.IsNullOrWhiteSpace(ReportOutputFolderBox.Text) ? GetDefaultReportOutputFolder() : ReportOutputFolderBox.Text.Trim(); var root = System.IO.Path.Combine(output, PublicReportPublishingService.PreviewRootFolderName); var built = new List<(PublicManufacturerReportModel Model, PublicManufacturerPublicationResult Result)>();
             foreach (var model in models) { var result = _publicManufacturerReportPublishingService.Build(model, at, BuildInfo.ShortLabel, BuildInfo.ReleaseTitle); var verification = _publicManufacturerReportPublishingService.Verify(model, result); if (!verification.Passed) throw new InvalidOperationException(verification.Detail); var folder = result.RelativeDirectory.Split('/', StringSplitOptions.RemoveEmptyEntries).Aggregate(root, System.IO.Path.Combine); var assets = System.IO.Path.Combine(folder, "assets"); Directory.CreateDirectory(assets); CopyReportPackageAssets(assets); var html = System.IO.Path.Combine(folder, "index.html"); SafeFileOperations.WriteAllTextAtomic(html, result.Html, Encoding.UTF8); SafeFileOperations.WriteAllTextAtomic(System.IO.Path.Combine(folder, "manifest.txt"), result.Manifest, Encoding.UTF8); SafeFileOperations.WriteAllTextAtomic(System.IO.Path.Combine(folder, "report-metadata.json"), result.MetadataJson, Encoding.UTF8); await WriteReportPdfFromCanonicalHtmlAsync(System.IO.Path.Combine(folder, "report.pdf"), html); built.Add((model, result)); }
@@ -9809,7 +9900,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             AutomationRuntimeProfile.DemandReportGenerationAuthorized();
             var summaries=GetCanonicalVerifiedSummaryMap(); var tensile=_nativeTensileRows.Where(x=>!string.IsNullOrWhiteSpace(x.MaterialID)).GroupBy(x=>x.MaterialID.Trim(),StringComparer.OrdinalIgnoreCase).ToDictionary(x=>x.Key,x=>x.First(),StringComparer.OrdinalIgnoreCase); var impact=_nativeImpactRows.Where(x=>!string.IsNullOrWhiteSpace(x.MaterialID)).GroupBy(x=>x.MaterialID.Trim(),StringComparer.OrdinalIgnoreCase).ToDictionary(x=>x.Key,x=>x.First(),StringComparer.OrdinalIgnoreCase); var stiffness=_nativeStiffnessRows.Where(x=>!string.IsNullOrWhiteSpace(x.MaterialID)).GroupBy(x=>x.MaterialID.Trim(),StringComparer.OrdinalIgnoreCase).ToDictionary(x=>x.Key,x=>x.First(),StringComparer.OrdinalIgnoreCase);
             PublicTestModuleQualityModel Q(string module,string orientation,MeasurementSetResult? x,string unit,string? validation)=>new(){Module=module,Orientation=orientation,Average=x?.Average is double a?a.ToString("0.###",CultureInfo.CurrentCulture)+" "+unit:"n/a",StandardDeviation=x?.StandardDeviation is double s?s.ToString("0.###",CultureInfo.CurrentCulture)+" "+unit:"n/a",CoefficientOfVariation=x?.CoefficientOfVariation is double c?c.ToString("0.###",CultureInfo.CurrentCulture)+"%":"n/a",Samples=x?.SampleCount??0,Confidence=x?.Confidence is int confidence?confidence+"/10":"n/a",Validation=validation??"No native record"};
-            var models=_nativeMaterialRows.Where(x=>!x.IsArchived&&x.PublishPublicReports&&!string.IsNullOrWhiteSpace(x.MaterialID)).Select(row=>{var id=row.MaterialID.Trim();summaries.TryGetValue(id,out var summary);tensile.TryGetValue(id,out var tr);impact.TryGetValue(id,out var ir);stiffness.TryGetValue(id,out var sr);var approved=row.PublishPublicTestDetails;var quality=new List<PublicTestModuleQualityModel>{Q("Tensile","Upright",summary?.Tensile?.Upright,"MPa",tr?.ValidationSummary),Q("Tensile","Flat",summary?.Tensile?.Flat,"MPa",tr?.ValidationSummary),Q("Impact","Upright",summary?.Impact?.Upright,"kJ/m²",ir?.ValidationSummary),Q("Impact","Flat",summary?.Impact?.Flat,"kJ/m²",ir?.ValidationSummary),new(){Module="Stiffness",Orientation="Three-point bend",Average=summary?.Stiffness?.ModulusMpa is double sm?sm.ToString("0.###",CultureInfo.CurrentCulture)+" MPa":"n/a",Samples=summary?.HasStiffnessResults==true?1:0,Confidence=summary?.Stiffness?.CompletenessRating.Label??"n/a",Validation=sr?.ValidationSummary??"No native record"}};var raw=approved?new[]{new PublicTestRawInputModel{Module="Tensile",InputSet="Upright force inputs (N)",RecordedValues=string.Join(", ",tr?.SampleValues(true)??Array.Empty<string>())},new PublicTestRawInputModel{Module="Tensile",InputSet="Flat force inputs (N)",RecordedValues=string.Join(", ",tr?.SampleValues(false)??Array.Empty<string>())},new PublicTestRawInputModel{Module="Impact",InputSet="Upright needle inputs (%)",RecordedValues=string.Join(", ",ir?.SampleValues(true)??Array.Empty<string>())},new PublicTestRawInputModel{Module="Impact",InputSet="Flat needle inputs (%)",RecordedValues=string.Join(", ",ir?.SampleValues(false)??Array.Empty<string>())},new PublicTestRawInputModel{Module="Stiffness",InputSet="Revolutions / degrees",RecordedValues=sr is null?"n/a":JoinNonEmpty(" / ",sr.Revolutions,sr.Degrees)}}:Array.Empty<PublicTestRawInputModel>();var notes=approved?new[]{("Tensile",tr?.TestNotes),("Impact",ir?.TestNotes),("Stiffness",sr?.TestNotes)}.Where(x=>!string.IsNullOrWhiteSpace(x.Item2)).Select(x=>new PublicTestNoteModel{Module=x.Item1,Note=x.Item2!}).ToList():new List<PublicTestNoteModel>();return new PublicTestSessionReportModel{FlexibleResults=GetFlexibleReportResults(id),PendulumResults=GetPendulumReportResults(id),MaterialId=id,MaterialName=string.IsNullOrWhiteSpace(row.WebsiteDisplayName)?id:row.WebsiteDisplayName,Manufacturer=row.Manufacturer,SummaryStatus=summary?.SummaryStatus??"No native results",ResultModules=summary?.ResultModuleCount??0,SpecimenResultRecords=quality.Sum(x=>x.Samples),PublicDetailsApproved=approved,VerifiedMeasurements=PublicVerifiedMeasurementsFromSummary(summary),MeasurementDates=BuildPublicMeasurementDateProvenance(id),QualityRows=quality,RawInputs=raw,ApprovedNotes=notes};}).OrderBy(x=>x.MaterialName).ToList();
+            var models=_nativeMaterialRows.Where(x=>!x.IsArchived&&x.PublishPublicReports&&!string.IsNullOrWhiteSpace(x.MaterialID)).Select(row=>{var id=row.MaterialID.Trim();summaries.TryGetValue(id,out var summary);tensile.TryGetValue(id,out var tr);impact.TryGetValue(id,out var ir);stiffness.TryGetValue(id,out var sr);var approved=row.PublishPublicTestDetails;var quality=new List<PublicTestModuleQualityModel>{Q("Tensile","Upright",summary?.Tensile?.Upright,"MPa",tr?.ValidationSummary),Q("Tensile","Flat",summary?.Tensile?.Flat,"MPa",tr?.ValidationSummary),Q("Impact","Upright",summary?.Impact?.Upright,"kJ/m²",ir?.ValidationSummary),Q("Impact","Flat",summary?.Impact?.Flat,"kJ/m²",ir?.ValidationSummary),new(){Module="Stiffness",Orientation="Three-point bend",Average=summary?.Stiffness?.ModulusMpa is double sm?sm.ToString("0.###",CultureInfo.CurrentCulture)+" MPa":"n/a",Samples=summary?.HasStiffnessResults==true?1:0,Confidence=summary?.Stiffness?.CompletenessRating.Label??"n/a",Validation=sr?.ValidationSummary??"No native record"}};var raw=approved?new[]{new PublicTestRawInputModel{Module="Tensile",InputSet="Upright force inputs (N)",RecordedValues=string.Join(", ",tr?.SampleValues(true)??Array.Empty<string>())},new PublicTestRawInputModel{Module="Tensile",InputSet="Flat force inputs (N)",RecordedValues=string.Join(", ",tr?.SampleValues(false)??Array.Empty<string>())},new PublicTestRawInputModel{Module="Impact",InputSet="Upright needle inputs (%)",RecordedValues=string.Join(", ",ir?.SampleValues(true)??Array.Empty<string>())},new PublicTestRawInputModel{Module="Impact",InputSet="Flat needle inputs (%)",RecordedValues=string.Join(", ",ir?.SampleValues(false)??Array.Empty<string>())},new PublicTestRawInputModel{Module="Stiffness",InputSet="Revolutions / degrees",RecordedValues=sr is null?"n/a":JoinNonEmpty(" / ",sr.Revolutions,sr.Degrees)}}:Array.Empty<PublicTestRawInputModel>();var notes=approved?new[]{("Tensile",tr?.TestNotes),("Impact",ir?.TestNotes),("Stiffness",sr?.TestNotes)}.Where(x=>!string.IsNullOrWhiteSpace(x.Item2)).Select(x=>new PublicTestNoteModel{Module=x.Item1,Note=x.Item2!}).ToList():new List<PublicTestNoteModel>();return new PublicTestSessionReportModel{FlexibleResults=GetFlexibleReportResults(id),PendulumResults=GetPendulumReportResults(id),ShrinkageResults=GetShrinkageReportResult(id),MaterialId=id,MaterialName=string.IsNullOrWhiteSpace(row.WebsiteDisplayName)?id:row.WebsiteDisplayName,Manufacturer=row.Manufacturer,SummaryStatus=summary?.SummaryStatus??"No native results",ResultModules=summary?.ResultModuleCount??0,SpecimenResultRecords=quality.Sum(x=>x.Samples),PublicDetailsApproved=approved,VerifiedMeasurements=PublicVerifiedMeasurementsFromSummary(summary),MeasurementDates=BuildPublicMeasurementDateProvenance(id),QualityRows=quality,RawInputs=raw,ApprovedNotes=notes};}).OrderBy(x=>x.MaterialName).ToList();
             if(models.Count==0){ReportPreviewLog.Text="Select one or more active MaterialIDs with Public reports.";return;}var at=DateTime.Now;var output=string.IsNullOrWhiteSpace(ReportOutputFolderBox.Text)?GetDefaultReportOutputFolder():ReportOutputFolderBox.Text.Trim();var root=System.IO.Path.Combine(output,PublicReportPublishingService.PreviewRootFolderName);foreach(var model in models){var result=_publicTestSessionReportPublishingService.Build(model,at,BuildInfo.ShortLabel,BuildInfo.ReleaseTitle);var verification=_publicTestSessionReportPublishingService.Verify(model,result);if(!verification.Passed)throw new InvalidOperationException(verification.Detail);var folder=result.RelativeDirectory.Split('/',StringSplitOptions.RemoveEmptyEntries).Aggregate(root,System.IO.Path.Combine);var assets=System.IO.Path.Combine(folder,"assets");Directory.CreateDirectory(assets);CopyReportPackageAssets(assets);var html=System.IO.Path.Combine(folder,"index.html");SafeFileOperations.WriteAllTextAtomic(html,result.Html,Encoding.UTF8);SafeFileOperations.WriteAllTextAtomic(System.IO.Path.Combine(folder,"manifest.txt"),result.Manifest,Encoding.UTF8);SafeFileOperations.WriteAllTextAtomic(System.IO.Path.Combine(folder,"report-metadata.json"),result.MetadataJson,Encoding.UTF8);await WriteReportPdfFromCanonicalHtmlAsync(System.IO.Path.Combine(folder,"report.pdf"),html);}Directory.CreateDirectory(root);var index=System.IO.Path.Combine(root,"test-sessions.html");SafeFileOperations.WriteAllTextAtomic(index,PublicTestSessionReportPublishingService.BuildPreviewIndex(models,at),Encoding.UTF8);ReportExportSummaryText.Text=$"Public test-session previews built: {models.Count}";ReportPreviewLog.Text=$"Built {models.Count} public Test Session reports; {models.Count(x=>x.PublicDetailsApproved)} include explicitly approved raw inputs/notes.\n\nIndex: {index}\n\nLocal preview only. Nothing was uploaded.";
         }
         catch(Exception ex){ReportExportSummaryText.Text="Public test-session preview failed";ReportPreviewLog.Text+="\n\n"+ex.Message;}finally{if(BuildPublicTestSessionReportPreviewButton is not null)BuildPublicTestSessionReportPreviewButton.IsEnabled=true;}
@@ -9915,7 +10006,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                     DecisionGuidance = BuildDecisionGuidanceItems(ranking, alternatives.Count),
                     Alternatives = alternatives,
                     ManufacturerWebsite = source.ManufacturerWebsite,
-                    FlexibleResults = source.FlexibleResults, PendulumResults = source.PendulumResults,
+                    FlexibleResults = source.FlexibleResults, PendulumResults = source.PendulumResults, ShrinkageResults = source.ShrinkageResults,
                     BaseMaterialGuidance = BuildPublicBaseMaterialPrintingGuidance(material, _nativeBaseMaterialRows)
                 };
             }).OrderBy(model => model.MaterialName).ToList();
@@ -10021,6 +10112,12 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                     ("Tensile", source.Count(item => item.Summary?.HasTensileResults == true)),
                     ("Impact", source.Count(item => item.Summary?.HasImpactResults == true)),
                     ("Stiffness", source.Count(item => item.Summary?.HasStiffnessResults == true)),
+                    ("Izod", source.Count(item => item.Summary?.HasIzodResults == true)),
+                    ("Charpy", source.Count(item => item.Summary?.HasCharpyResults == true)),
+                    ("Heat", source.Count(item => item.Summary?.HasHeatResults == true)),
+                    ("Torsion", source.Count(item => item.Summary?.HasTorsionResults == true)),
+                    ("Shrinkage", source.Count(item => item.Summary?.HasShrinkageResults == true)),
+                    ("Flexural", source.Count(item => item.Summary?.HasFlexuralResults == true)),
                     ("Consistency score available", source.Count(item => PublicComparisonScore(item.Material.ConsistencyScore).HasValue)),
                     ("Layer adhesion score available", source.Count(item => PublicComparisonScore(item.Material.LayerAdhesionScore).HasValue))
                 }.Select(item => new PublicSummaryCoverageModel { Module = item.Item1, Materials = item.Item2, Coverage = Coverage(item.Item2) }).ToList(),
@@ -10028,7 +10125,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                 ManufacturerDistribution = source.GroupBy(item => DisplayText(item.Material.Manufacturer), StringComparer.CurrentCultureIgnoreCase).Select(group => new PublicSummaryDistributionModel { Label = group.Key, Materials = group.Count() }).OrderByDescending(item => item.Materials).ThenBy(item => item.Label).ToList(),
                 Materials = source.Select(item => new PublicMaterialSummaryRowModel
                 {
-                    FlexibleResults = item.Material.FlexibleResults, PendulumResults = item.Material.PendulumResults,
+                    FlexibleResults = item.Material.FlexibleResults, PendulumResults = item.Material.PendulumResults, ShrinkageResults = item.Material.ShrinkageResults,
                     MaterialId = item.Material.MaterialId,
                     MaterialName = item.Material.MaterialName,
                     Manufacturer = item.Material.Manufacturer,
@@ -10369,7 +10466,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
 
         return new PublicMaterialEngineeringReportModel
         {
-            FlexibleResults = GetFlexibleReportResults(video.MaterialId), PendulumResults = GetPendulumReportResults(video.MaterialId),
+            FlexibleResults = GetFlexibleReportResults(video.MaterialId), PendulumResults = GetPendulumReportResults(video.MaterialId), ShrinkageResults = GetShrinkageReportResult(video.MaterialId),
             MaterialId = video.MaterialId,
             MaterialName = video.Label,
             Manufacturer = video.Manufacturer,
@@ -11155,7 +11252,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         sb.AppendLine($"Scope definition: {BuildMaterialReportScopeDescription()}");
         sb.AppendLine($"Manufacturers represented: {summaries.Select(row => row.Ranking.Manufacturer).Where(value => !string.IsNullOrWhiteSpace(value)).Distinct(StringComparer.CurrentCultureIgnoreCase).Count()}");
         sb.AppendLine($"Materials with verified test results: {tested}");
-        sb.AppendLine($"Fully tested materials (tensile + impact + Izod + Charpy + stiffness + heat): {completeProfiles}");
+        sb.AppendLine($"Fully tested materials (seven rigid tests, or Shore + compression for Flexible): {completeProfiles}");
         sb.AppendLine();
 
         foreach (var item in summaries.Take(10))
@@ -11801,6 +11898,8 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             LegacyImpactRadarPercent = AverageOrNull(rows.Select(row => row.LegacyImpactRadarPercent)),
             Izod = AverageOrNull(rows.Select(row => row.Izod)),
             Charpy = AverageOrNull(rows.Select(row => row.Charpy)),
+            Torsion = AverageOrNull(rows.Select(row => row.Torsion)),
+            Shrinkage = AverageOrNull(rows.Select(row => row.Shrinkage)),
             Stiffness = AverageOrNull(rows.Select(row => row.Stiffness)),
             Consistency = AverageOrNull(rows.Select(row => row.Consistency)),
             LayerAdhesion = AverageOrNull(rows.Select(row => row.LayerAdhesion)),
@@ -12091,7 +12190,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             $"<div class=\"note\"><strong>Report scope:</strong> {Html(scopeDescription)}</div>" +
             selectedIdentity +
             "<div class=\"cards\">" +
-            $"<div class=\"card\"><div class=\"card-label\">Fully tested (6 modules)</div><div class=\"card-value\">{completeProfiles}</div></div>" +
+            $"<div class=\"card\"><div class=\"card-label\">Fully tested</div><div class=\"card-value\">{completeProfiles}</div></div>" +
             $"<div class=\"card\"><div class=\"card-label\">Partially tested</div><div class=\"card-value\">{partialProfiles}</div></div>" +
             $"<div class=\"card\"><div class=\"card-label\">No test results</div><div class=\"card-value\">{noEvidence}</div></div>" +
             $"<div class=\"card\"><div class=\"card-label\">Manufacturers</div><div class=\"card-value\">{manufacturers}</div></div>" +
@@ -12585,7 +12684,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
 
         foreach (var record in records.Take(10))
         {
-            sb.AppendLine($"- {record.Label} ({record.MaterialId}) | {record.Summary?.SummaryStatus ?? "No native results"} | {record.ModuleCount}/6 modules | {record.SpecimenCount} specimen/result records");
+            sb.AppendLine($"- {record.Label} ({record.MaterialId}) | {record.Summary?.SummaryStatus ?? "No native results"} | {record.ModuleCount}/8 modules | {record.SpecimenCount} specimen/result records");
         }
 
         if (records.Count > 10)
@@ -12617,7 +12716,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         var ledgerRows = records.Select(record =>
         {
             var summary = record.Summary;
-            return $"<tr><td>{Html(record.MaterialId)}</td><td>{Html(record.Label)}</td><td>{Html(record.Manufacturer)}</td><td>{Html(DisplayText(record.BatchNumber))}</td><td>{Html(summary?.SummaryStatus ?? "No native results")}</td><td>{record.ModuleCount}/6</td><td>{record.SpecimenCount}</td><td>{Html(FormatSessionMetric(summary?.BestTensileMpa, " MPa"))}</td><td>{Html(FormatSessionMetric(summary?.BestImpactKjM2, " kJ/m²"))}</td><td>{Html(FormatSessionMetric(summary?.StiffnessMpa, " MPa"))}</td><td>{(record.HasNotes ? "Yes" : "No")}</td></tr>";
+            return $"<tr><td>{Html(record.MaterialId)}</td><td>{Html(record.Label)}</td><td>{Html(record.Manufacturer)}</td><td>{Html(DisplayText(record.BatchNumber))}</td><td>{Html(summary?.SummaryStatus ?? "No native results")}</td><td>{record.ModuleCount}/8</td><td>{record.SpecimenCount}</td><td>{Html(FormatSessionMetric(summary?.BestTensileMpa, " MPa"))}</td><td>{Html(FormatSessionMetric(summary?.BestImpactKjM2, " kJ/m²"))}</td><td>{Html(FormatSessionMetric(summary?.StiffnessMpa, " MPa"))}</td><td>{(record.HasNotes ? "Yes" : "No")}</td></tr>";
         });
 
         var selectedDetail = selectedScope && records.Count == 1
@@ -13756,12 +13855,12 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
     private void AddNativeMaterialsSheet(XLWorkbook workbook)
     {
         var ws = workbook.Worksheets.Add("00 Materials");
-        var headers = new[] { "MaterialID", "Manufacturer", "Product Line", "Marketing Name", "Base Material", "Category", "Variant/Finish", "Reinforcement", "Color", "Diameter mm", "Spool Weight g", "Manufacturer SKU", "Inventory ID", "Purchase ID", "Purchased From", "Supplier URL", "Purchase Date", "Order Number", "Batch Number", "Storage Location", "Inventory Status", "Quantity", "Remaining Weight g", "Purchase Price", "Purchase Currency", "Shipping", "VAT", "MSRP Amount", "MSRP Currency", "MSRP USD", "Landed Cost Amount", "Landed Cost Currency", "Landed Cost USD", "MSRP USD/kg", "Landed USD/kg", "Price Checked Date", "Manufacturer Website", "YouTube Review URL", "Thumbnail Filename", "Video", "Notes", "Tested Status", "In Tensile", "In Impact", "In Izod", "In Charpy", "In Stiffness", "In Heat", "In Flexible", "Sort Order", "Source Priority", "Website Display Name", "Material Key", "Publish Public Reports", "Publish Public Test Details", "Archived", "Validation" };
+        var headers = new[] { "MaterialID", "Manufacturer", "Product Line", "Marketing Name", "Base Material", "Category", "Variant/Finish", "Reinforcement", "Color", "Diameter mm", "Spool Weight g", "Manufacturer SKU", "Inventory ID", "Purchase ID", "Purchased From", "Supplier URL", "Purchase Date", "Order Number", "Batch Number", "Storage Location", "Inventory Status", "Quantity", "Remaining Weight g", "Purchase Price", "Purchase Currency", "Shipping", "VAT", "MSRP Amount", "MSRP Currency", "MSRP USD", "Landed Cost Amount", "Landed Cost Currency", "Landed Cost USD", "MSRP USD/kg", "Landed USD/kg", "Price Checked Date", "Manufacturer Website", "YouTube Review URL", "Thumbnail Filename", "Video", "Notes", "Tested Status", "In Tensile", "In Impact", "In Izod", "In Charpy", "In Torsion", "In Flexural", "In Shrinkage", "In Stiffness", "In Heat", "In Flexible", "Sort Order", "Source Priority", "Website Display Name", "Material Key", "Publish Public Reports", "Publish Public Test Details", "Archived", "Validation" };
         WriteHeader(ws, 1, headers);
         var r = 2;
         foreach (var m in _nativeMaterialRows)
         {
-            var values = new object?[] { m.MaterialID, m.Manufacturer, m.ProductLine, m.MarketingName, m.BaseMaterial, m.MaterialCategory, m.VariantFinish, m.Reinforcement, m.Color, m.DiameterMm, m.SpoolWeightG, m.ManufacturerSku, m.InventoryId, m.PurchaseId, m.PurchasedFrom, m.SupplierUrl, m.PurchaseDate, m.OrderNumber, m.BatchNumber, m.StorageLocation, m.InventoryStatus, m.Quantity, m.RemainingWeightG, m.PurchasePriceAmount, m.PurchaseCurrency, m.ShippingAmount, m.VatAmount, m.MsrpAmount, m.MsrpCurrency, m.MsrpUsd, m.LandedCostAmount, m.LandedCostCurrency, m.LandedCostUsd, m.MsrpUsdPerKg, m.LandedCostUsdPerKg, m.PriceCheckedDate, m.ManufacturerWebsite, m.YouTubeReviewUrl, m.ThumbnailFilename, m.Video, m.Notes, m.TestedStatus, m.InTensile, m.InImpact, m.InIzod, m.InCharpy, m.InStiffness, m.InHeat, m.InFlexible, m.SortOrder, m.SourcePriority, m.WebsiteDisplayName, m.MaterialKey, m.PublishPublicReports ? "Yes" : "No", m.PublishPublicTestDetails ? "Yes" : "No", m.IsArchived ? "Yes" : "No", m.ValidationSummary };
+            var values = new object?[] { m.MaterialID, m.Manufacturer, m.ProductLine, m.MarketingName, m.BaseMaterial, m.MaterialCategory, m.VariantFinish, m.Reinforcement, m.Color, m.DiameterMm, m.SpoolWeightG, m.ManufacturerSku, m.InventoryId, m.PurchaseId, m.PurchasedFrom, m.SupplierUrl, m.PurchaseDate, m.OrderNumber, m.BatchNumber, m.StorageLocation, m.InventoryStatus, m.Quantity, m.RemainingWeightG, m.PurchasePriceAmount, m.PurchaseCurrency, m.ShippingAmount, m.VatAmount, m.MsrpAmount, m.MsrpCurrency, m.MsrpUsd, m.LandedCostAmount, m.LandedCostCurrency, m.LandedCostUsd, m.MsrpUsdPerKg, m.LandedCostUsdPerKg, m.PriceCheckedDate, m.ManufacturerWebsite, m.YouTubeReviewUrl, m.ThumbnailFilename, m.Video, m.Notes, m.TestedStatus, m.InTensile, m.InImpact, m.InIzod, m.InCharpy, m.InTorsion, m.InFlexural, m.InShrinkage, m.InStiffness, m.InHeat, m.InFlexible, m.SortOrder, m.SourcePriority, m.WebsiteDisplayName, m.MaterialKey, m.PublishPublicReports ? "Yes" : "No", m.PublishPublicTestDetails ? "Yes" : "No", m.IsArchived ? "Yes" : "No", m.ValidationSummary };
             for (var c = 0; c < values.Length; c++) ws.Cell(r, c + 1).Value = values[c]?.ToString() ?? string.Empty;
             r++;
         }
@@ -15616,6 +15715,9 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             "Materials",
             "Material Detail",
             "Tensile Measurements",
+            "Flexural Measurements",
+            "Shrinkage Measurements",
+            "Torsion Measurements",
             "Impact Measurements",
             "Izod Measurements",
             "Charpy Measurements",
@@ -15645,7 +15747,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             StringComparer.Ordinal);
         checks.Add(new VerificationCheck("v59.0.1 canonical workspace tab order", workspaceTabOrderReady,
             workspaceTabOrderReady
-                ? "All 26 top-level tabs match the owner-approved canonical sequence"
+                ? "All 29 top-level tabs match the owner-approved canonical sequence"
                 : $"Expected: {string.Join(" > ", canonicalWorkspaceTabHeaders)}"));
         string[] canonicalNavigateGroupHeaders =
         [
@@ -15677,7 +15779,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                 .Distinct(StringComparer.Ordinal).Count() == NavigateMenuDestinations.Length;
         checks.Add(new VerificationCheck("v59.0.2 grouped Navigate menu destination contract", navigateMenuReady,
             navigateMenuReady
-                ? "Six ordered groups map 26 unique menu commands to 26 stable top-level tab AutomationIds"
+                ? "Six ordered groups map 29 unique menu commands to 29 stable top-level tab AutomationIds"
                 : "Navigate groups, menu AutomationIds or tab destination tags are incomplete"));
         var retiredNavigationSurfacesReady =
             typeof(MainWindow).GetMethod(
@@ -15931,7 +16033,10 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             savedHeatLayoutProbe.Single(item => item.Key == "binding:InFlexible").DisplayIndex == 3 &&
             savedHeatLayoutProbe.Single(item => item.Key == "binding:InIzod").DisplayIndex == 4 &&
             savedHeatLayoutProbe.Single(item => item.Key == "binding:InCharpy").DisplayIndex == 5 &&
-            savedHeatLayoutProbe.Single(item => item.Key == "binding:Notes").DisplayIndex == 6;
+            savedHeatLayoutProbe.Single(item => item.Key == "binding:InTorsion").DisplayIndex == 6 &&
+            savedHeatLayoutProbe.Single(item => item.Key == "binding:InFlexural").DisplayIndex == 7 &&
+            savedHeatLayoutProbe.Single(item => item.Key == "binding:InShrinkage").DisplayIndex == 8 &&
+            savedHeatLayoutProbe.Single(item => item.Key == "binding:Notes").DisplayIndex == 9;
         var heatCoverageReady =
             BuildInfo.CurrentDatabaseSchema >= 42 &&
             BuildFastMaterialsColumns().Any(column =>
@@ -15946,11 +16051,11 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             _nativeMaterialRows.All(row =>
                 string.Equals(row.TestedStatus, BuildNativeMaterialTestedStatus(row), StringComparison.Ordinal));
         checks.Add(new VerificationCheck(
-            "v62.0.3 Materials Heat coverage and six-module Tested Status contract",
+            "v62.0.3 Materials Heat coverage and eight-test Tested Status contract",
             heatCoverageReady,
             heatCoverageReady
-                ? "Schema v42, read-only In Heat, saved-layout placement and six-module Tested Status match canonical Heat Deflection results"
-                : "Schema, In Heat layout/migration, Heat-result projection or six-module Tested Status drifted"));
+                ? "Schema v42, read-only In Heat, saved-layout placement and eight-test Tested Status match canonical Heat Deflection results"
+                : "Schema, In Heat layout/migration, Heat-result projection or eight-test Tested Status drifted"));
         var flexibleCoverageIds = GetFlexibleMeasuredMaterialIds();
         var flexibleHeaders = BuildFastMaterialsColumns().Select(column => column.Header).ToList();
         var flexibleMaterialsCoverageReady =
@@ -15969,14 +16074,14 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             }) == "Not tested" &&
             BuildNativeMaterialTestedStatus(new NativeMaterialRow
             {
-                InTensile = "Yes", InImpact = "Yes", InStiffness = "Yes", InHeat = "Yes", InIzod = "Yes", InCharpy = "Yes", InFlexible = "No"
+                InTensile = "Yes", InImpact = "Yes", InStiffness = "Yes", InHeat = "Yes", InIzod = "Yes", InCharpy = "Yes", InTorsion = "Yes", InFlexural = "Yes", InShrinkage = "Yes", InFlexible = "No"
             }) == "Fully tested";
         checks.Add(new VerificationCheck(
             "v64.0.7 Materials Flexible membership and Tested Status isolation contract",
             flexibleMaterialsCoverageReady,
             flexibleMaterialsCoverageReady
-                ? "Read-only In Flexible follows factual MaterialID-linked readings after In Heat; Tested Status requires six mechanical/thermal methods, independently of Flexible"
-                : "Flexible measurement derivation, column placement/read-only state or six-module Tested Status isolation drifted"));
+                ? "Read-only In Flexible follows factual linked readings; valid saved Shore and compression complete Flexible materials, while other materials require eight tests"
+                : "Flexible measurement derivation, column placement/read-only state or material-specific Tested Status drifted"));
         var flexibleRebindSafetyReady =
             typeof(MainWindow).GetMethod("TryCloseFlexibleReadingEditsForRebind", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic) is not null &&
             typeof(MainWindow).GetMethod("BindFlexibleSpecimenRows", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic) is not null &&
@@ -16010,11 +16115,42 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         checks.Add(new VerificationCheck("Legacy Impact energy and area units", LegacyImpactCalculationVerification.RunVerification() && nonfiniteImpactProbe.ValidationSummary == "Invalid needle %", "Percent endpoints, independent midpoint, invalid calibration, nonfinite raw validation and service parity"));
         checks.Add(new VerificationCheck("v70.0.1 legacy radar reference", LegacyImpactRadarVerification.RunVerification() && VerifyLegacyImpactRadarPresentation(), "Rig-capacity percent, typed/metric parity, grouped and exported radar binding, modern scoring isolation"));
         checks.Add(new VerificationCheck("v70 method-aware score policy", ImpactScorePolicyVerification.RunVerification() && VerifyMissingScoreGuidance() && double.IsNaN(WeightedScore(new VideoPlannerRow(), (null, 0.5), (80, 0.5))) && WeightedScore(new VideoPlannerRow(), (0, 0.5), (80, 0.5)) == 40, "Fixed references, five equal families, coverage, zero and legacy isolation"));
-        checks.Add(new VerificationCheck("v68.0.2 Izod and Charpy projection", PendulumImpactProjectionVerification.RunVerification(), "Direct method statistics, six-module completeness, explicit cohort isolation and missing/zero semantics"));
+        checks.Add(new VerificationCheck("v68.0.2 Izod and Charpy projection", PendulumImpactProjectionVerification.RunVerification(), "Direct method statistics, eight-test completeness, explicit cohort isolation and missing/zero semantics"));
         checks.Add(new VerificationCheck("v68.0.1 Izod and Charpy calculations", PendulumImpactVerification.RunCalculationVerification(),
             "Direct instrument kJ/m², ten slots, sample SD/CV/confidence, blank/no-break and legacy energy isolation"));
         checks.Add(new VerificationCheck("v68.0.1 Izod and Charpy persistence", LocalDatabase.RunPendulumImpactPersistenceVerification(),
             "Disposable SQLite raw graph/image roundtrip, canonical foreign keys and legacy Impact preservation"));
+        checks.Add(new VerificationCheck("v71.0.1 Torsion website", TorsionWebsiteVerification.Verify(), "Two torque orientations, public allowlist, grouped constituent details, nine radar axes and versioned reference"));
+        checks.Add(new VerificationCheck("Managed IIS publication CSP", IisWebsiteCspPolicyService.Verify() && IisWebsiteCspPolicyService.VerifyHashUpdate() && WebsitePreviewCspPolicyService.Verify() && WebsiteCspDeploymentVerification.Verify(), "Exact hashes update automatically with backup, predecessor guards, Test isolation, HTTPS verification and paired recovery"));
+        checks.Add(new VerificationCheck("v71.0.1 Torsion methodology", TorsionMethodologyVerification.VerifyContract(), "Matching HTML and PDF torque method, raw-unit and score limitations"));
+        checks.Add(new VerificationCheck("v71.0.1 Torsion projection and radar", VerifyTorsionIntegration(), "Fixed 2 N·m reference, typed/metric parity, nine radar axes, grouped values and preserved Overall"));
+        checks.Add(new VerificationCheck("Flexural post-peak engineering", FlexuralPostPeakVerification.Verify(), "ABS development verification only; paired retention, chronology, survival denominators and preserved historical snapshots"));
+        checks.Add(new VerificationCheck("Flexural post-peak persistence", FlexuralPostPeakPersistenceVerification.Verify(), "New configuration and termination metadata roundtrip SQLite/XLSX without changing historical snapshots"));
+        checks.Add(new VerificationCheck("Flexural behavior export data", FlexuralPostPeakExportVerification.Verify(), "Approved opt-in discrete points, geometry, independent statistics, privacy and compatible configuration keys"));
+        checks.Add(new VerificationCheck("Flexural website presentation", FlexuralWebsitePresentationVerification.Verify(), "Independent metric n/SD, explicit local-review/public boundaries, fixed modulus radar and owned chart transforms"));
+        checks.Add(new VerificationCheck("Flexural website publication snapshot", FlexuralWebsitePublicationVerification.Verify(), "Latest saved measurements, generation-specific approval, raw numeric points, immutable source and drift guards"));
+        checks.Add(new VerificationCheck("Flexural native website generation", VerifyFlexuralWebsiteSnapshotPipeline(), "Native Preview/public snapshot pipeline, no stored approval or generic detail-setting mutation: " + _flexuralPublicationPipelineFailure));
+        checks.Add(new VerificationCheck("Flexural public artifact boundary", FlexuralWebsitePublicArtifactPolicy.Verify(), "Local draft DATA and banners cannot enter Production/Test publish plans or direct artifact verification"));
+        checks.Add(new VerificationCheck("Flexural post-peak methodology", FlexuralPostPeakMethodologyVerification.Verify(), "Matching source HTML and whitepaper/PDF describe provisional20mm, eligibility and discrete measurement limitations"));
+        checks.Add(new VerificationCheck("Flexural foundation calculations", FlexuralVerification.VerifyCalculations(), "Independent examples, confirmed maximum Strength beyond3.5%, NULL and metric-specific populations; provisional method"));
+        checks.Add(new VerificationCheck("Flexural extended public export", FlexuralExtendedIntegrationVerification.VerifyExport(), "Selected approved series only; independent reference/maximum/fracture and public numeric allowlist"));
+        checks.Add(new VerificationCheck("Flexural extended methodology", FlexuralExtendedIntegrationVerification.VerifyMethodology(), "Matching provisional HTML/PDF chapter and synthetic schematic; no compliance or physical validation claim"));
+        checks.Add(new VerificationCheck("Flexural normalized persistence", FlexuralVerification.VerifyPersistence(), "Isolated SQLite roundtrip, immutable metadata and guarded material relationships"));
+        checks.Add(new VerificationCheck("Materials completion coverage", MaterialTestCoverageVerification.Verify() && VerifyMaterialsTorsionFlexuralCoverage(), "Eight required rigid tests or valid saved Shore, compression and Shrinkage for Flexible; shared Materials/export status, historical evidence, measured zero and development exclusion preserved"));
+        checks.Add(new VerificationCheck("Flexural shared terminal acceptance", FlexuralSharedEndVerification.Verify(), "Saved20mm force-only acceptance, preserved manual endpoints, unknown positions and non-mutating calculations"));
+        checks.Add(new VerificationCheck("Flexural terminal measurement and observed maximum", FlexuralTerminalVerification.Verify(), "Independent 20mm stop, no invented peak/position, measured zero, normalized persistence and additive migration"));
+        checks.Add(new VerificationCheck("Flexural automatic observation status", FlexuralAutomaticOutcomeVerification.Verify(), "Readings infer progress and fracture; valid modulus pairs do not require a manual outcome or peak"));
+        checks.Add(new VerificationCheck("Flexural entry formatting and strength", FlexuralEntryPresentationVerification.Verify(), "Historical/current strength scope, nominal headers, valid sample count and missing SD/CV semantics"));
+        checks.Add(new VerificationCheck("Flexural shared positions and missing results", FlexuralSettingsVerification.Verify(), "Saved shared defaults initialize new snapshots only; independent n, singleton SD/CV and historical NotTested example"));
+        checks.Add(new VerificationCheck("Flexural FAST input preview", VerifyFlexuralInputContract(), "One material row and five specimen groups on accepted shared editor; owner accepted click/Tab; header-only tooltip contract"));
+        checks.Add(new VerificationCheck("Shrinkage calculations, input and persistence", VerifyShrinkageInputContract(), "Five lengths, fixed80mm, sample SD/CV/confidence, atomic persistence and focus-safe FAST"));
+        checks.Add(new VerificationCheck("Shrinkage public report evidence", ShrinkageReportEvidenceService.VerifyContract(), "Aggregate-only saved summaries across report types and privacy boundary"));
+        checks.Add(new VerificationCheck("Torsion and Flexural Compare results", VerifyLatestMeasurementComparisonRows(), "Orientation torque/shear statistics and unpooled per-series Flexural results, source, independent n, zero/missing and development exclusion"));
+        checks.Add(new VerificationCheck("Shrinkage Material Detail presentation", VerifyShrinkageDetailPresentation(), "Structured General results, dedicated Mechanical statistics and fixed-reference Charts card; missing/zero preserved"));
+        checks.Add(new VerificationCheck("Shrinkage consumer parity", ShrinkageIntegrationVerification.Verify(), "Typed and metric radar, zero/missing, renderer and privacy parity"));
+        checks.Add(new VerificationCheck("Shrinkage website presentation", ShrinkageWebsitePresentationService.VerifyContract(), "Measured-only bars, fixed radar and idempotent template refresh"));
+        checks.Add(new VerificationCheck("v71 Torsion calculations and input", VerifyTorsionInputContract(), "Five plus five torque slots, separate sample SD/CV and shared Fast editor"));
+        checks.Add(new VerificationCheck("v71 Torsion persistence", LocalDatabase.RunTorsionPersistenceVerification(), "Isolated SQLite roundtrip, rollback and material protection"));
         checks.Add(new VerificationCheck("v68.0.1 Izod and Charpy Fast input", VerifyPendulumInputContract(),
             "Two direct shared Fast hosts, detached rejection/source preservation and editable-cell navigation"));
         checks.Add(new VerificationCheck("v68.0.1 Izod and Charpy report projection", PendulumImpactReportService.VerifyContract(),
@@ -16133,11 +16269,11 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         checks.Add(new VerificationCheck("v66.0.8 Flexible research output coverage", flexibleResearchReady,
             flexibleResearchReady ? "Flexible-only planning, exact pairs, coverage gaps, calendar and playlist facts pass without Overall"
                 : "Flexible research output coverage failed"));
-        var horizontalWebsiteReady = HorizontalWebsiteChartService.VerifyContract();
+        var horizontalWebsiteReady = HorizontalWebsiteChartService.VerifyContract() && MeasuredChartRowsPresentationService.VerifyContract();
         checks.Add(new VerificationCheck("v67.0.1 Horizontal website presentation contract", horizontalWebsiteReady,
             horizontalWebsiteReady ? "Four vertical renderers replaced once; source data/helpers preserved; unsupported template fails closed"
                 : "Horizontal chart presentation contract failed"));
-        var flexibleWebsiteReady = FlexibleWebsiteService.VerifyContract();
+        var flexibleWebsiteReady = FlexibleWebsiteService.VerifyContract() && WebsitePortalSectionRefreshService.VerifyContract() && WebsiteDataCoverageService.VerifyContract();
         checks.Add(new VerificationCheck("v67.0.0 Flexible website public chart projection", flexibleWebsiteReady,
             flexibleWebsiteReady ? "Safe scope, native means, SD/CV fidelity, missing/zero, no N/min/max/private metadata and embedded page pass"
                 : "Flexible website projection or asset failed"));
@@ -18471,8 +18607,11 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             !NativeImpactRowHasMeasurementData(new NativeImpactMeasurementRow()) &&
             NativeImpactRowHasMeasurementData(new NativeImpactMeasurementRow { Upright1 = "25" }) &&
             !NativeStiffnessRowHasMeasurementData(new NativeStiffnessMeasurementRow()) &&
-            NativeStiffnessRowHasMeasurementData(new NativeStiffnessMeasurementRow { Revolutions = "0" }),
-            "Footer uses shared raw-measurement predicates: blank rows excluded, numeric zero included, either orientation sufficient"));
+            NativeStiffnessRowHasMeasurementData(new NativeStiffnessMeasurementRow { Revolutions = "0" }) &&
+            !TorsionProjectionService.Build(new TorsionMeasurementRecord()).HasResults &&
+            TorsionProjectionService.Build(new TorsionMeasurementRecord { FlatSamples = ["0", "", "", "", ""] }).HasResults &&
+            NativeCountStatusText.Text.Contains(" | Torsion: ", StringComparison.Ordinal),
+            "Footer excludes blank torque rows, includes measured zero/either orientation; active direct Izod/Charpy results match fresh website scope"));
         checks.Add(new VerificationCheck("Daily workflow live counts", true, "Material header, native grid and footer counts are derived from the current SQLite-backed collections and filtered view"));
         checks.Add(new VerificationCheck("Daily workflow entry contrast", true, "Tensile and impact entry cells use readable dark text across yellow and green value bands"));
         checks.Add(new VerificationCheck("Materials workflow column layout", true, "High-use website, video and test-status columns appear directly after Color; Diameter is hidden from the daily grid"));
@@ -18925,7 +19064,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                 new() { LocalPath = "index.html", RemotePath = "/index.html", Bytes = 20, Sha256 = productionPlanHashProbe }
             }
         };
-        var productionPublishReadinessReady = _websiteProductionPublishPlanService.Verify(productionPlanProbe) &&
+        var productionPublishReadinessReady = _websiteProductionPublishPlanService.Verify(productionPlanProbe) && WebsiteProductionPublishPlanService.VerifyManagedConfigurationIsolation() &&
                                               WebsiteProductionPublishPlanService.FileName == "website-publish-plan.json" &&
                                               typeof(WebsiteProductionPublishPlanService).GetMethod("Build") is not null &&
                                               typeof(WebsiteProductionPublishPlanService).GetMethod("Serialize") is not null &&
@@ -18942,10 +19081,11 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             GeneratedAtUtc = productionPlanProbe.GeneratedAtUtc,
             PublicMaterials = 1,
             CatalogEntries = 6,
-            TotalBytes = 30,
+            TotalBytes = 40,
             Files = new List<WebsiteProductionPublishFile>
             {
                 new() { LocalPath = "report.html", RemotePath = "/preview/reports/materials/MAT-PUBLIC-001/index.html", Bytes = 10, Sha256 = productionPlanHashProbe },
+                new() { LocalPath = "index-test.html", RemotePath = "/preview/index-test.html", Bytes = 10, Sha256 = productionPlanHashProbe },
                 new() { LocalPath = "website-test-entry.html", RemotePath = "/index-test.html", Bytes = 20, Sha256 = productionPlanHashProbe }
             }
         };
@@ -20704,9 +20844,9 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             .Select(AutomationProperties.GetAutomationId)
             .ToList();
         var v5024TopLevelMappingsReady =
-            v5024TopLevelTabs.Count == 26 &&
+            v5024TopLevelTabs.Count == 29 &&
             v5024TopLevelIds.All(id => !string.IsNullOrWhiteSpace(id)) &&
-            v5024TopLevelIds.Distinct(StringComparer.Ordinal).Count() == 26 &&
+            v5024TopLevelIds.Distinct(StringComparer.Ordinal).Count() == 29 &&
             v5024TopLevelTabs.All(tab =>
             {
                 var sectionId = HelpContentCatalog.SectionIdForTab(tab.Header?.ToString());
@@ -20756,8 +20896,8 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         checks.Add(new VerificationCheck("v50.2.4 contextual Help entry-point and coverage contract",
             v5024ContextualHelpReady,
             v5024ContextualHelpReady
-                ? "26 unique top-level and 16 unique nested tab AutomationIds resolve to stable central Help destinations; current-view F1/menu, Tools validation Help and Website menu retirement contracts are present."
-                : $"Contextual Help coverage failed: top-level {v5024TopLevelTabs.Count}/26, nested {v5024NestedTabs.Count}/16, top mappings {v5024TopLevelMappingsReady}, nested mappings {v5024NestedMappingsReady}, menu {v5024MenuHelpReady}."));
+                ? "29 unique top-level and 16 unique nested tab AutomationIds resolve to stable central Help destinations; current-view F1/menu, Tools validation Help and Website menu retirement contracts are present."
+                : $"Contextual Help coverage failed: top-level {v5024TopLevelTabs.Count}/29, nested {v5024NestedTabs.Count}/16, top mappings {v5024TopLevelMappingsReady}, nested mappings {v5024NestedMappingsReady}, menu {v5024MenuHelpReady}."));
         var v503RequiredHelpIds = new[]
         {
             "menu.file-recovery", "menu.storage", "menu.updates", "menu.release-publishing",
@@ -21306,7 +21446,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         {
             "Material ID", "Manufacturer", "Product Line", "Marketing Name", "Base Material", "Category",
             "Variant / Finish", "Reinforcement", "Color", "Tested Status", "In Tensile", "In Impact",
-            "In Stiffness", "In Heat", "In Flexible", "In Izod", "In Charpy", "Notes", "Website Display Name", "Manufacturer Website", "YouTube Review URL",
+            "In Stiffness", "In Heat", "In Flexible", "In Izod", "In Charpy", "In Torsion", "In Flexural", "In Shrinkage", "Notes", "Website Display Name", "Manufacturer Website", "YouTube Review URL",
             "Video", "Spool Weight g / spool", "Purchase Price", "Currency", "MSRP Amount", "MSRP Currency",
             "MSRP USD", "MSRP USD/kg", "Landed Cost", "Landed Currency", "Landed USD", "Landed USD/kg", "Inventory ID",
             "Inventory Status", "Inventory Qty", "Remaining Weight g / spool", "Storage Location", "Purchase ID",
@@ -21316,11 +21456,11 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             "Material Key", "Validation"
         };
         var fastMaterialsContractReady =
-            fastMaterialsContractColumns.Count == 56 &&
+            fastMaterialsContractColumns.Count == 59 &&
             fastMaterialsContractColumns.Select(column => column.Header).SequenceEqual(
                 approvedFastMaterialsColumnOrder,
                 StringComparer.Ordinal) &&
-            fastMaterialsContractColumns.Select(PrototypeColumnKey).Distinct(StringComparer.Ordinal).Count() == 56 &&
+            fastMaterialsContractColumns.Select(PrototypeColumnKey).Distinct(StringComparer.Ordinal).Count() == 59 &&
             fastMaterialsContractColumns.Count(column => column.EditorKind == MaterialsPrototypeEditorKind.CheckBox) == 3 &&
             fastMaterialsContractColumns.Count(column => column.EditorKind == MaterialsPrototypeEditorKind.ComboBox) == 6 &&
             WorkflowPreferencesService.VerifyFastMaterialsGridLayoutResetContract() &&
@@ -21953,7 +22093,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                 .Select(item => new ReportingMaterialInput(
                     item.MaterialId,
                     BuildWebsiteTemplateCommonFields(item.Material),
-                    summaries[item.MaterialId]) { FlexibleResults = GetFlexibleReportResults(item.MaterialId), PendulumResults = GetPendulumReportResults(item.MaterialId) })
+                    summaries[item.MaterialId]) { FlexibleResults = GetFlexibleReportResults(item.MaterialId), PendulumResults = GetPendulumReportResults(item.MaterialId), ShrinkageResults = GetShrinkageReportResult(item.MaterialId) })
                 .ToList();
 
             var payload = _reportingDataPipelineService.BuildPayload(reportInputs);
@@ -22629,7 +22769,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             };
             if (dialog.ShowDialog(this) != true) return;
             var engine = new DocumentationEngineService();
-            SafeFileOperations.WriteAllBytesAtomic(dialog.FileName, engine.RenderPdf(engine.BuildDocument(DateTime.Now)));
+            SafeFileOperations.WriteAllBytesAtomic(dialog.FileName, engine.RenderPdf(engine.BuildDocument(DateTime.Now, _torsionDiameterMm)));
             StatusText.Text = "Engineering whitepaper exported";
             MessageBox.Show(this, $"Whitepaper exported successfully.\n\n{dialog.FileName}", "Documentation Engine", MessageBoxButton.OK, MessageBoxImage.Information);
         }
@@ -27189,6 +27329,8 @@ private List<string> GetVisibleAiMaterialLabels()
         LoadBuiltInNativeSettingsDefaults();
         LoadCanonicalNativeSettings();
         EnsureFlexibleTestingDefaultSettings();
+        EnsureFlexuralDefaultSettings();
+        EnsureTorsionGeometrySettings();
         EnsurePricingSettings();
         LoadDeploymentSettingsIntoManager();
         var canonicalBaseMaterials = _database.LoadBaseMaterialCatalog();
@@ -27249,9 +27391,13 @@ private List<string> GetVisibleAiMaterialLabels()
         foreach (var row in canonical) _nativeSettingsRows.Add(new NativeSettingRow { Section=row.Section, Parameter=row.Parameter, Value=row.Value, Unit=row.Unit, UsedBy=row.UsedBy, Notes=row.Notes });
     }
 
-    private void SaveCanonicalNativeSettings() => _database.ReplaceNativeSettingsRows(
+    private void SaveCanonicalNativeSettings()
+    {
+        _database.ReplaceNativeSettingsRows(
         _nativeSettingsRows.Where(row => !string.Equals(row.Section, "Deployment", StringComparison.OrdinalIgnoreCase)).Select(row => new NativeSettingRecord
         { Section=row.Section, Parameter=row.Parameter, Value=row.Value, Unit=row.Unit, UsedBy=row.UsedBy, Notes=row.Notes }));
+        RefreshSavedTorsionGeometry();
+    }
 
     private void LoadDeploymentSettingsIntoManager()
     {
@@ -27378,7 +27524,7 @@ private List<string> GetVisibleAiMaterialLabels()
 
     private List<NativeSettingRow> GetDefaultNativeSettingsRows()
     {
-        return new List<NativeSettingRow>
+        return GetFlexuralDefaultSettingRows().Concat(new List<NativeSettingRow>
         {
             new NativeSettingRow { Section = "General", Parameter = "Gravity", Value = "9.81", Unit = "m/s²", UsedBy = "Impact, stiffness", Notes = "Standard gravity" },
             new NativeSettingRow { Section = PendulumSettingsSection, Parameter = "Specimen length", Value = "80", Unit = "mm", UsedBy = "Izod, Charpy", Notes = "Reference geometry for new readings only; instrument kJ/m² is never converted" },
@@ -27455,7 +27601,7 @@ private List<string> GetVisibleAiMaterialLabels()
             new NativeSettingRow { Section = "Pricing", Parameter = "Default target margin", Value = "60", Unit = "%", UsedBy = "Print Job Pricing", Notes = "Unambiguous percentage from 0 to below 100" },
             new NativeSettingRow { Section = "Pricing", Parameter = "Default quote currency", Value = "ISK", Unit = "currency", UsedBy = "Print Job Pricing", Notes = "Other governed currencies remain selectable" },
             new NativeSettingRow { Section = "Pricing", Parameter = "Default prepared by", Value = "3DP Iceland", Unit = "text", UsedBy = "Print Job Pricing", Notes = "Default quote attribution" }
-        };
+        }).ToList();
     }
 
     private List<NativeBaseMaterialRow> GetDefaultNativeBaseMaterialRows()
@@ -27494,6 +27640,17 @@ private List<string> GetVisibleAiMaterialLabels()
 
     private void SaveNativeSettings_Click(object sender, RoutedEventArgs e)
     {
+        if (!(_embeddedFastNativeSettingsView?.TryCommitActiveEditor() ?? true)) return;
+        if (!TryValidateTorsionGeometry(null, out var torsionError))
+        {
+            MessageBox.Show(this, torsionError, "Torsion Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (!TryValidateFlexuralSettings(out var flexuralSettingsError))
+        {
+            MessageBox.Show(this, flexuralSettingsError, "Flexural Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
         if (LegacyImpactCalculationService.TryCalculate(100, new LegacyImpactSettings(
                 GetNativeImpactAvailableEnergyJ(), GetNativeImpactNetAreaMm2(), GetNativeImpactNoSampleAngle())) is null)
         {
@@ -27534,6 +27691,8 @@ private List<string> GetVisibleAiMaterialLabels()
 
         LoadCanonicalNativeSettings();
         EnsureFlexibleTestingDefaultSettings();
+        EnsureFlexuralDefaultSettings();
+        EnsureTorsionGeometrySettings();
         LoadDeploymentSettingsIntoManager();
         EnsurePurchasingCurrencySettings();
         RefreshPurchaseCurrencyChoices();
@@ -27906,6 +28065,9 @@ private List<string> GetVisibleAiMaterialLabels()
         public string InImpact { get; set; } = "";
         public string InIzod { get; set; } = "No";
         public string InCharpy { get; set; } = "No";
+        public string InShrinkage { get; set; } = "No";
+        public string InTorsion { get; set; } = "No";
+        public string InFlexural { get; set; } = "No";
         public string InStiffness { get; set; } = "";
         public string InHeat { get; set; } = "";
         public string InFlexible { get; set; } = "";
@@ -28084,7 +28246,7 @@ private List<string> GetVisibleAiMaterialLabels()
     private void PopulateNativeMaterialFilters()
     {
         SetNativeMaterialFilterItems("NativeMaterialCategoryFilter", _nativeMaterialRows.Select(r => r.MaterialCategory));
-        SetNativeMaterialFilterItems("NativeMaterialTestedFilter", new[] { "Tested", "Not Tested", "Tensile", "Impact", "Izod", "Charpy", "Stiffness", "Heat" });
+        SetNativeMaterialFilterItems("NativeMaterialTestedFilter", new[] { "Tested", "Not Tested", "Tensile", "Impact", "Izod", "Charpy", "Stiffness", "Heat", "Torsion", "Flexural", "Shrinkage" });
         RefreshNativeMaterialLinkFilterStatus();
         PopulateNativeMaterialFacetFilters();
     }
@@ -28362,6 +28524,10 @@ private List<string> GetVisibleAiMaterialLabels()
             return;
         }
 
+        // Fast-grid editors already own initial selection and keyboard focus. A second
+        // queued SelectAll here would select text typed immediately after Tab.
+        if (textBox.Tag is MaterialsPrototypeCellEventArgs) return;
+
         // Keyboard navigation should make replacement entry fast. Multiline note editors
         // are intentionally excluded.
         if (!textBox.AcceptsReturn && Mouse.LeftButton != MouseButtonState.Pressed)
@@ -28531,6 +28697,9 @@ private List<string> GetVisibleAiMaterialLabels()
         _embeddedFastTensileView?.ReloadFromCanonical("the current Materials filter/search result");
         _embeddedFastImpactView?.ReloadFromCanonical("the current Materials filter/search result");
         RefreshFastPendulumViews();
+        RefreshTorsionMeasurements();
+        RefreshShrinkageMeasurements();
+        RefreshFlexuralMeasurements();
         _embeddedFastStiffnessView?.ReloadFromCanonical("the current Materials filter/search result");
         _embeddedFastThermalDeflectionView?.ReloadFromCanonical("the current Materials filter/search result");
     }
@@ -28575,6 +28744,9 @@ private List<string> GetVisibleAiMaterialLabels()
             "Impact" => string.Equals(row.InImpact, "Yes", StringComparison.OrdinalIgnoreCase),
             "Izod" => string.Equals(row.InIzod, "Yes", StringComparison.OrdinalIgnoreCase),
             "Charpy" => string.Equals(row.InCharpy, "Yes", StringComparison.OrdinalIgnoreCase),
+            "Shrinkage" => string.Equals(row.InShrinkage, "Yes", StringComparison.OrdinalIgnoreCase),
+            "Torsion" => string.Equals(row.InTorsion, "Yes", StringComparison.OrdinalIgnoreCase),
+            "Flexural" => string.Equals(row.InFlexural, "Yes", StringComparison.OrdinalIgnoreCase),
             "Stiffness" => string.Equals(row.InStiffness, "Yes", StringComparison.OrdinalIgnoreCase),
             "Heat" => string.Equals(row.InHeat, "Yes", StringComparison.OrdinalIgnoreCase),
             _ => true
@@ -28601,7 +28773,7 @@ private List<string> GetVisibleAiMaterialLabels()
         {
             "Material ID", "Manufacturer", "Product Line", "Marketing Name", "Base Material", "Category", "Variant / Finish", "Reinforcement", "Color",
             "Diameter mm", "Printing Profile ID", "Printing Profile Kind", "Nozzle Temperature Min °C", "Nozzle Temperature Recommended °C", "Nozzle Temperature Max °C", "Bed Temperature Min °C", "Bed Temperature Recommended °C", "Bed Temperature Max °C", "Print Speed Min mm/s", "Print Speed Recommended mm/s", "Print Speed Max mm/s", "Cooling Min %", "Cooling Recommended %", "Cooling Max %", "Cooling Requirement", "Drying Temperature °C", "Drying Time hours", "Enclosure Requirement", "Printer Profile Reference", "Slicer Profile Reference", "Slicer Identity", "Slicer Version", "Printing Settings Provenance", "Printing Settings Source URL", "Printing Settings Checked Date", "Printing Settings Validation Note", "Spool Weight g", "Manufacturer SKU", "Inventory ID", "Purchase ID", "Purchased From", "Supplier URL", "Purchase Date", "Order Number", "Batch Number", "Storage Location", "Inventory Status", "Quantity", "Remaining Weight g", "Purchase Price", "Purchase Currency", "Shipping", "VAT", "Manufacturer Website", "YouTube Review URL", "Thumbnail Filename",
-            "Video", "Notes", "Tested Status", "In Tensile", "In Impact", "In Izod", "In Charpy", "In Stiffness", "In Heat", "In Flexible", "Sort Order", "Source Priority", "Website Display Name", "Material Key", "Publish Public Reports", "Publish Public Test Details", "Archived"
+            "Video", "Notes", "Tested Status", "In Tensile", "In Impact", "In Izod", "In Charpy", "In Torsion", "In Flexural", "In Shrinkage", "In Stiffness", "In Heat", "In Flexible", "Sort Order", "Source Priority", "Website Display Name", "Material Key", "Publish Public Reports", "Publish Public Test Details", "Archived"
         })
         {
             table.Columns.Add(column);
@@ -28671,6 +28843,9 @@ private List<string> GetVisibleAiMaterialLabels()
         row["In Impact"] = material.InImpact;
         row["In Izod"] = material.InIzod;
         row["In Charpy"] = material.InCharpy;
+        row["In Torsion"] = material.InTorsion;
+        row["In Shrinkage"] = material.InShrinkage;
+        row["In Flexural"] = material.InFlexural;
         row["In Stiffness"] = material.InStiffness;
         row["In Heat"] = material.InHeat;
         row["In Flexible"] = material.InFlexible;
@@ -29055,6 +29230,9 @@ private List<string> GetVisibleAiMaterialLabels()
         if (_databaseRestoreShutdown) return;
         if (!FlushFastFlexibleChanges()) { e.Cancel = true; return; }
         if (!FlushPendulumImpactEditors()) { e.Cancel = true; return; }
+        if (!(_torsionView?.TryCommitActiveEditor() ?? true)) { e.Cancel = true; return; }
+        if (!(_shrinkageView?.TryCommitActiveEditor() ?? true)) { e.Cancel = true; return; }
+        if (!(_flexuralView?.TryCommitActiveEditor() ?? true)) { e.Cancel = true; return; }
 
         _embeddedMaterialsPrototypeView?.CommitActiveEditor();
         _embeddedFastTensileView?.CommitActiveEditor();
@@ -29268,15 +29446,13 @@ private List<string> GetVisibleAiMaterialLabels()
 
     private string BuildNativeMaterialTestedStatus(NativeMaterialRow row)
     {
-        var testedCount = new[] { row.InTensile, row.InImpact, row.InStiffness, row.InHeat, row.InIzod, row.InCharpy }
-            .Count(value => string.Equals((value ?? string.Empty).Trim(), "Yes", StringComparison.OrdinalIgnoreCase));
+        static bool Yes(string value) => string.Equals((value ?? string.Empty).Trim(), "Yes", StringComparison.OrdinalIgnoreCase);
+        var testedCount = MaterialResults.CountRequiredModules(Yes(row.InTensile), Yes(row.InStiffness), Yes(row.InHeat),
+            Yes(row.InIzod), Yes(row.InCharpy), Yes(row.InTorsion), Yes(row.InFlexural), Yes(row.InShrinkage));
 
-        return testedCount switch
-        {
-            0 => "Not tested",
-            6 => "Fully tested",
-            _ => "Partially tested"
-        };
+        _flexibleMaterialEvidence.TryGetValue(row.MaterialID?.Trim() ?? string.Empty, out var flexible);
+        return MaterialResults.BuildTestedStatus(testedCount, Yes(row.InFlexible),
+            flexible?.HasShoreResults == true, flexible?.HasCompressionResults == true, Yes(row.InShrinkage));
     }
 
     private static bool NativeTensileRowHasMeasurementData(NativeTensileMeasurementRow row)
@@ -29312,6 +29488,8 @@ private List<string> GetVisibleAiMaterialLabels()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var flexibleMaterialIds = GetFlexibleMeasuredMaterialIds();
+        var torsionMaterialIds = _torsionMeasurements.Values.Where(record => TorsionProjectionService.Build(record).HasResults).Select(record => record.MaterialID).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var flexuralMaterialIds = FlexuralStatisticsService.MeasuredMaterialIds(_flexuralSeries.Values, _nativeMaterialRows.Select(row => row.MaterialID), FlexuralSummary);
         var pendulumCoverage = BuildPendulumProjections(_nativeMaterialRows);
 
         var changed = false;
@@ -29329,6 +29507,14 @@ private List<string> GetVisibleAiMaterialLabels()
             if (material.InIzod != newInIzod || material.InCharpy != newInCharpy) changed = true;
             material.InIzod = newInIzod;
             material.InCharpy = newInCharpy;
+            var newInShrinkage = BuildShrinkageProjection(materialId).HasResults ? "Yes" : "No";
+            if (material.InShrinkage != newInShrinkage) changed = true;
+            material.InShrinkage = newInShrinkage;
+            var newInTorsion = torsionMaterialIds.Contains(materialId) ? "Yes" : "No";
+            var newInFlexural = flexuralMaterialIds.Contains(materialId) ? "Yes" : "No";
+            if (material.InTorsion != newInTorsion || material.InFlexural != newInFlexural) changed = true;
+            material.InTorsion = newInTorsion;
+            material.InFlexural = newInFlexural;
 
             if (!string.Equals(material.InTensile, newInTensile, StringComparison.OrdinalIgnoreCase))
             {
@@ -29460,6 +29646,9 @@ private List<string> GetVisibleAiMaterialLabels()
         row.InImpact = NormalizeNativeYesNo(row.InImpact);
         row.InIzod = NormalizeNativeYesNo(row.InIzod);
         row.InCharpy = NormalizeNativeYesNo(row.InCharpy);
+        row.InTorsion = NormalizeNativeYesNo(row.InTorsion);
+        row.InShrinkage = NormalizeNativeYesNo(row.InShrinkage);
+        row.InFlexural = NormalizeNativeYesNo(row.InFlexural);
         row.InStiffness = NormalizeNativeYesNo(row.InStiffness);
         row.InHeat = NormalizeNativeYesNo(row.InHeat);
         row.InFlexible = NormalizeNativeYesNo(row.InFlexible);
@@ -32628,8 +32817,9 @@ private List<string> GetVisibleAiMaterialLabels()
             var active = total - archived;
             var invalid = _nativeMaterialRows.Count(row => !row.IsRowValid);
             var publicReports = _nativeMaterialRows.Count(row => !row.IsArchived && row.PublishPublicReports);
+            var fullyTested = _nativeMaterialRows.Count(row => !row.IsArchived && row.TestedStatus == "Fully tested");
             var dirtyText = _nativeMaterialDirty ? " | Unsaved changes" : " | Saved";
-            textBlock.Text = $"Native materials: {total} total, {active} active/export-eligible, {publicReports} selected for public reports, {archived} archived/excluded, {invalid} invalid{dirtyText} | Publication selection: SQLite.";
+            textBlock.Text = $"Native materials: {total} total, {active} active/export-eligible, {publicReports} selected for public reports, {fullyTested} Fully tested, {archived} archived/excluded, {invalid} invalid{dirtyText} | Publication selection: SQLite.";
         }
 
         RefreshApplicationStatistics();
@@ -32920,6 +33110,24 @@ private List<string> GetVisibleAiMaterialLabels()
         // Check saved dependent evidence before removing any in-memory or legacy measurement rows.
         try
         {
+            if (_database.LoadFlexuralSeries().Any(row => string.Equals(row.MaterialID, selected.MaterialID, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show(this, "This material has saved Flexural test series. Use Archive to retain its measurement history.",
+                    "Material deletion blocked", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (_database.LoadShrinkageMeasurements().Any(row => string.Equals(row.MaterialID, selected.MaterialID, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show(this, "This material has saved Shrinkage measurements. Use Archive to retain its history.", "Material deletion blocked", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (_database.LoadTorsionMeasurements().Any(row =>
+                string.Equals(row.MaterialID, selected.MaterialID, StringComparison.OrdinalIgnoreCase)))
+            {
+                MessageBox.Show(this, "This material has saved Torsion measurements. Use Archive to retain its measurement history.",
+                    "Material deletion blocked", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             if (_database.LoadPendulumImpactGraph().Runs.Any(run =>
                 string.Equals(run.MaterialID, selected.MaterialID, StringComparison.OrdinalIgnoreCase)))
             {
@@ -32930,7 +33138,7 @@ private List<string> GetVisibleAiMaterialLabels()
         }
         catch (Exception ex)
         {
-            ShowNativeSaveBlockedStatus("Materials", "Could not check saved impact runs: " + ex.Message);
+            ShowNativeSaveBlockedStatus("Materials", "Could not check saved measurement history: " + ex.Message);
             return;
         }
         var prompt = BuildMaterialDeletePrompt(selected.MaterialID, selected.WebsiteDisplayName);

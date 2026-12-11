@@ -17,7 +17,8 @@ public sealed class ReportGeneratorService
                 BuildSections(row))
             {
                 FlexibleResults = row.FlexibleResults.ToArray(),
-                PendulumResults = row.PendulumResults.ToArray()
+                PendulumResults = row.PendulumResults.ToArray(),
+                ShrinkageResults = row.ShrinkageResults
             })
             .ToList();
 
@@ -139,6 +140,10 @@ public sealed class ReportGeneratorService
             sections.Add(new ReportingReportSection("Izod and Charpy Impact Strength", ReportingSectionType.PendulumMetrics,
                 new Dictionary<string, string?> { ["Results"] = PendulumImpactReportService.RenderText(row.PendulumResults) }));
 
+        if (row.ShrinkageResults is { } shrinkage)
+            sections.Add(new ReportingReportSection("Shrinkage — 80 mm model", ReportingSectionType.MechanicalMetric,
+                new Dictionary<string, string?> { ["Results"] = ShrinkageReportEvidenceService.RenderText(shrinkage) }));
+
         return sections;
     }
 
@@ -169,6 +174,7 @@ public sealed record ReportingMaterialReportModel(
 {
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public IReadOnlyList<PublicPendulumImpactGroup> PendulumResults { get; init; } = Array.Empty<PublicPendulumImpactGroup>();
+    public PublicShrinkageResult? ShrinkageResults { get; init; }
 }
 
 public sealed record ReportingReportSection(

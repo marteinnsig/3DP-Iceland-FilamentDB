@@ -27,6 +27,8 @@ public sealed class EngineeringScoringService
 
         var izodScore = ReadIndependentScore(metrics, "Izod");
         var charpyScore = ReadIndependentScore(metrics, "Charpy");
+        var torsion = ReadTorsionScore(metrics);
+        var shrinkage = ReadShrinkage(metrics);
         var consistencyScore = ConsistencyCalibrationService.CalculateScore(
             new double?[]
             {
@@ -57,6 +59,10 @@ public sealed class EngineeringScoringService
             ImpactFamilyScore = impactFamily,
             IzodScore = izodScore,
             CharpyScore = charpyScore,
+            TorsionScore = torsion.Score,
+            ShrinkageScore = shrinkage.Score,
+            ShrinkageMeanPercent = shrinkage.Mean,
+            TorsionMeanTorqueNm = torsion.Mean,
             StiffnessScore = stiffnessScore,
             ConsistencyScore = consistencyScore,
             LayerAdhesionScore = layerAdhesionScore,
@@ -110,6 +116,10 @@ public sealed class EngineeringScoringService
             ImpactFamilyScore = impactFamily,
             IzodScore = izodScore,
             CharpyScore = charpyScore,
+            TorsionScore = summary.Torsion?.Score,
+            ShrinkageScore = summary.Shrinkage?.Score,
+            ShrinkageMeanPercent = summary.Shrinkage?.MeanShrinkagePercent,
+            TorsionMeanTorqueNm = summary.Torsion?.MeanTorqueNm,
             StiffnessScore = stiffnessScore,
             ConsistencyScore = consistencyScore,
             LayerAdhesionScore = layerAdhesionScore,
@@ -123,8 +133,38 @@ public sealed class EngineeringScoringService
     public static double? CombineImpactScores(double? izod, double? charpy) =>
         izod is >= 0 and <= 100 && charpy is >= 0 and <= 100 ? (izod.Value + charpy.Value) / 2d : null;
 
+    private static (double? Mean, double? Score) ReadShrinkage(IEnumerable<TestSummaryMetric> metrics)
+    {
+        var rows = metrics.Where(row => row.TestType == "Shrinkage" && row.MetricName == "Mean shrinkage" && row.Unit == "%").ToArray();
+        if (rows.Length != 1) return (null, null);
+        var raw = rows[0].MetricValue;
+        if ((!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var mean) &&
+             !double.TryParse(raw, NumberStyles.Float, CultureInfo.CurrentCulture, out mean)) || !double.IsFinite(mean))
+            return (null, null);
+        return (mean, ShrinkageStatistics.ScoreFromPercent(mean));
+    }
+
     private static double? CompleteOverall(params double?[] families) =>
         families.All(value => value is >= 0 and <= 100) ? families.Average(value => value!.Value) : null;
+
+    private static (double? Mean, double? Score) ReadTorsionScore(IEnumerable<TestSummaryMetric> metrics)
+    {
+        var rows = metrics.Where(row => string.Equals(row.TestType, "Torsion", StringComparison.OrdinalIgnoreCase)).ToArray();
+        string? SingleValue(string name)
+        {
+            var matching = rows.Where(row => string.Equals(row.MetricName, name, StringComparison.Ordinal)).ToArray();
+            return matching.Length == 1 ? matching[0].MetricValue : null;
+        }
+        // A stale, duplicate or partially populated metric projection must never silently
+        // apply a new reference to old values. Typed and metric consumers share this policy.
+        if (SingleValue("Score policy") != TorsionProjectionService.ReferencePolicyVersion ||
+            !TorsionStatistics.TryParse(SingleValue("Score reference") ?? "", out var reference) ||
+            reference != TorsionProjectionService.ReferenceMaximumNm ||
+            !TorsionStatistics.TryParse(SingleValue("Samples") ?? "", out var samples) ||
+            samples is < 1 or > 10 || samples != Math.Truncate(samples) ||
+            !TorsionStatistics.TryParse(SingleValue("Mean N·m") ?? "", out var mean)) return (null, null);
+        return (mean, Math.Clamp(mean / reference * 100d, 0d, 100d));
+    }
 
     private static double? ReadIndependentScore(IEnumerable<TestSummaryMetric> metrics, string method)
     {

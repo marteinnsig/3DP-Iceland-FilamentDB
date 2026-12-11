@@ -12,7 +12,7 @@ namespace FilamentDbApp;
 public partial class MainWindow
 {
     // Version 3 also migrates existing v2 layouts whose new method columns were appended.
-    private const int FastMaterialsLayoutContractVersion = 3;
+    private const int FastMaterialsLayoutContractVersion = 4;
     private static readonly IComparer<string> CanonicalMaterialIdComparer =
         Comparer<string>.Create(CompareCanonicalMaterialIds);
 
@@ -196,6 +196,9 @@ public partial class MainWindow
             FastMaterialsColumn("In Flexible", 90, "InFlexible", true),
             FastMaterialsColumn("In Izod", 85, "InIzod", true),
             FastMaterialsColumn("In Charpy", 90, "InCharpy", true),
+            FastMaterialsColumn("In Torsion", 95, "InTorsion", true),
+            FastMaterialsColumn("In Flexural", 95, "InFlexural", true),
+            FastMaterialsColumn("In Shrinkage", 100, "InShrinkage", true),
             FastMaterialsColumn("Notes", 220, "Notes", false),
             FastMaterialsColumn("Website Display Name", 240, "WebsiteDisplayName", true),
             FastMaterialsColumn("Manufacturer Website", 260, "ManufacturerWebsite", false),
@@ -405,7 +408,8 @@ public partial class MainWindow
             string.Equals(item.Key, stiffnessKey, StringComparison.Ordinal));
         var heatColumn = columns.FirstOrDefault(column =>
             string.Equals(PrototypeColumnKey(column), heatKey, StringComparison.Ordinal));
-        if (stiffness is null || heatColumn is null) return savedLayout;
+        if (stiffness is null || heatColumn is null)
+            return InsertFastMaterialsTorsionFlexuralCoverage(columns, savedLayout);
 
         var heatWidth = savedLayout.FirstOrDefault(item =>
             string.Equals(item.Key, heatKey, StringComparison.Ordinal))?.Width ?? heatColumn.Width;
@@ -417,7 +421,7 @@ public partial class MainWindow
             .ToList();
         var stiffnessIndex = orderedWithoutCoverage.FindIndex(item =>
             string.Equals(item.Key, stiffnessKey, StringComparison.Ordinal));
-        if (stiffnessIndex < 0) return savedLayout;
+        if (stiffnessIndex < 0) return InsertFastMaterialsTorsionFlexuralCoverage(columns, savedLayout);
 
         orderedWithoutCoverage.Insert(stiffnessIndex + 1,
             new WorkflowColumnLayout(heatKey, heatWidth, stiffnessIndex + 1));
@@ -439,7 +443,30 @@ public partial class MainWindow
             var flexibleIndex = orderedWithoutCoverage.FindIndex(item => item.Key == flexibleKey);
             orderedWithoutCoverage.Insert(Math.Max(0, flexibleIndex + 1), new WorkflowColumnLayout(key, width, 0));
         }
-        return orderedWithoutCoverage
+        return InsertFastMaterialsTorsionFlexuralCoverage(columns,
+            orderedWithoutCoverage.Select((item, index) => item with { DisplayIndex = index }).ToList());
+    }
+
+    private static IReadOnlyList<WorkflowColumnLayout> InsertFastMaterialsTorsionFlexuralCoverage(
+        IReadOnlyList<MaterialsPrototypeColumn> columns,
+        IReadOnlyList<WorkflowColumnLayout> savedLayout)
+    {
+        var ordered = savedLayout.OrderBy(item => item.DisplayIndex).ToList();
+        var anchor = "binding:InCharpy";
+        foreach (var key in new[] { "binding:InTorsion", "binding:InFlexural", "binding:InShrinkage" })
+        {
+            var column = columns.FirstOrDefault(item => PrototypeColumnKey(item) == key);
+            if (column is null) continue;
+            var width = ordered.FirstOrDefault(item => item.Key == key)?.Width ?? column.Width;
+            ordered.RemoveAll(item => item.Key == key);
+            var anchorIndex = ordered.FindIndex(item => item.Key == anchor);
+            var notesIndex = ordered.FindIndex(item => item.Key == "binding:Notes");
+            var insertionIndex = anchorIndex >= 0 ? anchorIndex + 1 : notesIndex >= 0 ? notesIndex : ordered.Count;
+            ordered.Insert(insertionIndex,
+                new WorkflowColumnLayout(key, width, 0));
+            anchor = key;
+        }
+        return ordered
             .Select((item, index) => item with { DisplayIndex = index })
             .ToList();
     }
@@ -678,7 +705,8 @@ public partial class MainWindow
         MaterialsPrototypeEditorKind EditorKind,
         IReadOnlyList<string> Choices,
         FastGridCellKind CellKind = FastGridCellKind.Standard,
-        string? LayoutKey = null);
+        string? LayoutKey = null,
+        string? ToolTipText = null);
 
     private sealed record MaterialsPrototypeRow(
         object Source,
@@ -709,6 +737,13 @@ public partial class MainWindow
         private readonly bool _reloadAfterApply;
         private readonly bool _flexibleNavigation;
         private readonly Func<object, string?, string>? _cellText;
+        private readonly Func<object, string?, string>? _editText;
+        private sealed class RawEditorState(string initialText)
+        {
+            public string InitialText { get; } = initialText;
+            public bool Modified { get; set; }
+        }
+        private readonly Dictionary<Control, RawEditorState> _rawEditorStates = [];
         private readonly TextBlock _status;
         private readonly Button _applyButton;
         private readonly Button _reloadButton;
@@ -728,7 +763,14 @@ public partial class MainWindow
             bool showReloadButton = true,
             bool flexibleNavigation = false,
             Func<object, string?, string>? cellText = null,
-            bool showStatus = true)
+            bool showStatus = true,
+            Func<object, string?, bool>? canEditCell = null,
+            Func<object, string?, string>? editText = null,
+            int frozenColumnCount = 0,
+            Func<object, string?, bool>? canNavigateToCell = null,
+            Func<object, string?, string>? sortText = null,
+            Func<object, string?, string?>? cellToolTip = null,
+            bool headerOnlyToolTips = false)
         {
             _columns = columns as List<MaterialsPrototypeColumn> ?? columns.ToList();
             _rows = rows as List<MaterialsPrototypeRow> ?? rows.ToList();
@@ -740,6 +782,7 @@ public partial class MainWindow
             _reloadAfterApply = reloadAfterApply;
             _flexibleNavigation = flexibleNavigation;
             _cellText = cellText;
+            _editText = editText;
             var root = new DockPanel { Background = Brushes.White };
             var explanation = new TextBlock
             {
@@ -792,7 +835,7 @@ public partial class MainWindow
             DockPanel.SetDock(footer, Dock.Bottom);
             if (showStatus) root.Children.Add(footer);
 
-            _surface = new MaterialsRenderingSurface(columns, rows, flexibleNavigation);
+            _surface = new MaterialsRenderingSurface(_columns, _rows, flexibleNavigation, canEditCell, frozenColumnCount, canNavigateToCell, sortText, cellToolTip, headerOnlyToolTips);
             if (flexibleNavigation) _surface.CanInteract = () => CloseEditor(commit: true);
             _surface.FrameRendered += Surface_FrameRendered;
             _surface.CellActivated += Surface_CellActivated;
@@ -942,6 +985,93 @@ public partial class MainWindow
 
         public bool TryCommitActiveEditor() => CloseEditor(commit: true);
 
+        public sealed record ViewState(string? MaterialId, string? ColumnKey, double HorizontalOffset,
+            double VerticalOffset, string? SortColumnKey, bool SortAscending);
+
+        public ViewState CaptureViewState() => new(_surface.SelectedMaterialId, _surface.SelectedColumnKey,
+            _scrollViewer.HorizontalOffset, _scrollViewer.VerticalOffset, _surface.SortColumnKey, _surface.SortAscending);
+
+        public void RestoreViewState(ViewState state)
+        {
+            if (!CloseEditor(commit: true)) return;
+            _surface.RestoreSelection(state.MaterialId, state.ColumnKey);
+            _scrollViewer.ScrollToHorizontalOffset(state.HorizontalOffset);
+            _scrollViewer.ScrollToVerticalOffset(state.VerticalOffset);
+            _surface.SetViewport(state.HorizontalOffset, state.VerticalOffset,
+                _scrollViewer.ViewportWidth, _scrollViewer.ViewportHeight);
+        }
+
+        /// <summary>Reformats the existing in-memory rows; never invokes a database reload or changes row ordering.</summary>
+        public bool ReplaceColumnsPreservingState(IReadOnlyList<MaterialsPrototypeColumn> columns)
+        {
+            if (!CloseEditor(commit: true)) return false;
+            if (GetChanges().Count > 0) return false; // A snapshot-only consumer must not lose unapplied changes.
+            var state = CaptureViewState();
+            var replacement = columns.ToArray();
+            var rows = _rows.Select(row =>
+            {
+                var values = replacement.Select(column => _cellText is null
+                    ? PrototypeCellText(row.Source, column.PropertyName) : _cellText(row.Source, column.PropertyName)).ToArray();
+                return new MaterialsPrototypeRow(row.Source, row.MaterialId, values, values.ToArray(), row.IsValid);
+            }).ToArray();
+            _columns.Clear(); _columns.AddRange(replacement);
+            _rows.Clear(); _rows.AddRange(rows);
+            _explicitSameValueCommits.Clear();
+            _surface.ReplaceColumns(state.SortColumnKey, state.SortAscending);
+            _scrollViewer.UpdateLayout();
+            RestoreViewState(state);
+            return true;
+        }
+
+        public bool NavigateToProperty(string materialId, string property, bool focusEditor = true)
+        {
+            if (!CloseEditor(commit: true)) return false;
+            if (!_surface.SelectCell(materialId, property)) return false;
+            _selectRow(_surface.SelectedSource!);
+            Surface_EnsureCellVisible(_surface.SelectedLogicalBounds);
+            _scrollViewer.UpdateLayout();
+            RefreshViewport();
+            if (focusEditor)
+                _surface.ActivateSelectedCell();
+            return true;
+        }
+
+        public static bool RunConditionalReadOnlyContractVerification() =>
+            MaterialsRenderingSurface.RunConditionalReadOnlyContractVerification();
+
+        public static bool RunFrozenWorkflowContractVerification()
+        {
+            if (!MaterialsRenderingSurface.RunFrozenViewportContractVerification()) return false;
+            var source = new object();
+            var exact = "5.973333333333333";
+            var commits = 0;
+            var columns = new List<MaterialsPrototypeColumn>
+            {
+                new("Identity", 100, "Identity", true, MaterialsPrototypeEditorKind.Text, []),
+                new("Displacement", 80, "D", false, MaterialsPrototypeEditorKind.Text, []),
+                new("Result", 80, "Result", true, MaterialsPrototypeEditorKind.Text, [], FastGridCellKind.Computed)
+            };
+            var rows = new List<MaterialsPrototypeRow> { new(source, "A", ["A", "5.97", "1"], ["A", "5.97", "1"], () => true) };
+            var view = new MaterialsRenderingPrototypeView(columns, rows, changes =>
+            {
+                commits++;
+                exact = changes.Single().NewValue;
+                return true;
+            }, _ => { }, _ => throw new InvalidOperationException("Column visibility must not reload data"), _ => { },
+                directCanonicalEditing: true, flexibleNavigation: true,
+                cellText: (_, property) => property == "D" ? (exact == "6.00" ? "6.00" : "5.97") : property == "Identity" ? "A" : "1",
+                showStatus: false, editText: (_, _) => exact, frozenColumnCount: 1);
+            view._surface.SelectSource(source, ensureVisible: false);
+            view.Surface_CellActivated(null, new MaterialsPrototypeCellEventArgs(0, 1, new Rect(100, 32, 80, 25), false));
+            if (view._activeEditor is not TextBox raw || raw.Text != exact || !view.TryCommitActiveEditor() || commits != 0 || exact != "5.973333333333333") return false;
+            view.Surface_CellActivated(null, new MaterialsPrototypeCellEventArgs(0, 1, new Rect(100, 32, 80, 25), false));
+            ((TextBox)view._activeEditor!).Text = "6.00";
+            if (!view.TryCommitActiveEditor() || commits != 1 || exact != "6.00") return false;
+            if (!view.ReplaceColumnsPreservingState(columns.Take(2).ToArray()) || commits != 1 || view._rows.Count != 1 ||
+                view._surface.SelectedMaterialId != "A" || view._columns.Count != 2 || view._rows[0].Cells[1] != "6.00") return false;
+            return view.NavigateToProperty("A", "D", focusEditor: false) && view._surface.SelectedColumnKey == "binding:D" && commits == 1;
+        }
+
         public void ResetViewportToOrigin()
         {
             _scrollViewer.ScrollToHorizontalOffset(0);
@@ -998,10 +1128,27 @@ public partial class MainWindow
             if (_flexibleNavigation && (e.RowIndex < 0 || e.RowIndex >= _rows.Count ||
                 !ReferenceEquals(_surface.SelectedSource, _rows[e.RowIndex].Source))) return;
             var column = _columns[e.ColumnIndex];
-            if (column.IsReadOnly || string.IsNullOrWhiteSpace(column.PropertyName))
+            if (!_surface.IsCellEditable(e.RowIndex, e.ColumnIndex))
             {
                 FocusSurfaceAfterMouseClick();
                 return;
+            }
+
+            if (_surface.FrozenWidth > 0)
+            {
+                // A partially visible measurement cell must not place its editor over the frozen identity prefix.
+                _surface.SelectCell(_rows[e.RowIndex].MaterialId, column.PropertyName!);
+                Surface_EnsureCellVisible(_surface.SelectedLogicalBounds);
+                _scrollViewer.UpdateLayout();
+                RefreshViewport();
+                e = e with { CellBounds = _surface.GetCellDisplayBounds(e.RowIndex, e.ColumnIndex) };
+            }
+            else if (_flexibleNavigation)
+            {
+                // Complete navigation scrolling before installing its editor; a later
+                // ScrollChanged must not commit the editor that was just entered.
+                _scrollViewer.UpdateLayout();
+                RefreshViewport();
             }
 
             if (column.EditorKind == MaterialsPrototypeEditorKind.CheckBox)
@@ -1039,11 +1186,18 @@ public partial class MainWindow
             {
                 var textBox = new TextBox
                 {
-                    Text = _rows[e.RowIndex].Cells[e.ColumnIndex],
+                    Text = _editText is null ? _rows[e.RowIndex].Cells[e.ColumnIndex]
+                        : _editText(_rows[e.RowIndex].Source, column.PropertyName),
                     Padding = new Thickness(4, 0, 4, 0),
                     VerticalContentAlignment = VerticalAlignment.Center
                 };
                 textBox.SelectAll();
+                if (_editText is not null)
+                {
+                    var state = new RawEditorState(textBox.Text);
+                    _rawEditorStates[textBox] = state;
+                    textBox.TextChanged += (_, _) => state.Modified = true;
+                }
                 editor = textBox;
             }
 
@@ -1059,15 +1213,21 @@ public partial class MainWindow
             var editorPosition = _surface.TranslatePoint(
                 new Point(e.CellBounds.X, e.CellBounds.Y),
                 _editorLayer);
+            if (_surface.FrozenWidth > 0 && !_surface.SelectedColumnIsFrozen && _scrollViewer.ViewportWidth > 1)
+            {
+                editorPosition.X = Math.Max(_surface.FrozenWidth, editorPosition.X);
+                editor.Width = Math.Max(30, Math.Min(editor.Width, _scrollViewer.ViewportWidth - editorPosition.X));
+            }
             Canvas.SetLeft(editor, editorPosition.X);
             Canvas.SetTop(editor, editorPosition.Y);
             Panel.SetZIndex(editor, 10);
             if (!_editorLayer.Children.Contains(editor)) _editorLayer.Children.Add(editor);
             editor.Visibility = Visibility.Visible;
             _activeEditor = editor;
-            _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+            void FocusOwnedEditor()
             {
                 if (!ReferenceEquals(_activeEditor, editor)) return;
+                if (_flexibleNavigation && editor.IsKeyboardFocusWithin) return;
                 editor.Focus();
                 Keyboard.Focus(editor);
                 if (editor is TextBox textBox)
@@ -1078,7 +1238,11 @@ public partial class MainWindow
                 {
                     comboBox.IsDropDownOpen = true;
                 }
-            });
+            }
+            // Keyboard navigation must own its destination before the next input event.
+            // Mouse activation retains canonical deferred focus until its routed click ends.
+            if (_flexibleNavigation && e.KeyboardActivation) FocusOwnedEditor();
+            _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, FocusOwnedEditor);
         }
 
         private void Surface_SelectedRowChanged(int rowIndex)
@@ -1099,6 +1263,7 @@ public partial class MainWindow
         {
             _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
             {
+                if (_activeEditor is not null) return;
                 _surface.Focus();
                 Keyboard.Focus(_surface);
             });
@@ -1108,10 +1273,13 @@ public partial class MainWindow
         {
             var horizontalOffset = _scrollViewer.HorizontalOffset;
             var verticalOffset = _scrollViewer.VerticalOffset;
-            if (cellBounds.Left < horizontalOffset)
-                horizontalOffset = cellBounds.Left;
-            else if (cellBounds.Right > horizontalOffset + _scrollViewer.ViewportWidth)
-                horizontalOffset = cellBounds.Right - _scrollViewer.ViewportWidth;
+            if (!_surface.SelectedColumnIsFrozen)
+            {
+                if (cellBounds.Left < horizontalOffset + _surface.FrozenWidth)
+                    horizontalOffset = cellBounds.Left - _surface.FrozenWidth;
+                else if (cellBounds.Right > horizontalOffset + _scrollViewer.ViewportWidth)
+                    horizontalOffset = cellBounds.Right - _scrollViewer.ViewportWidth;
+            }
 
             if (cellBounds.Top < verticalOffset + 32)
                 verticalOffset = Math.Max(0, cellBounds.Top - 32);
@@ -1150,12 +1318,11 @@ public partial class MainWindow
                 if (e.Key == Key.Tab && currentCell is not null)
                 {
                     var direction = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? -1 : 1;
-                    _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () =>
-                        _surface.MoveFromEditor(
-                            currentCell.RowIndex,
-                            currentCell.ColumnIndex,
-                            0,
-                            direction));
+                    if (_flexibleNavigation)
+                        _surface.MoveFromEditor(currentCell.RowIndex, currentCell.ColumnIndex, 0, direction);
+                    else
+                        _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () =>
+                            _surface.MoveFromEditor(currentCell.RowIndex, currentCell.ColumnIndex, 0, direction));
                 }
             }
             else if (e.Key == Key.Escape)
@@ -1172,12 +1339,16 @@ public partial class MainWindow
             _activeEditor = null;
             if (commit && editor.Tag is MaterialsPrototypeCellEventArgs cell)
             {
-                _rows[cell.RowIndex].Cells[cell.ColumnIndex] = editor switch
+                var untouchedRawEditor = editor is TextBox rawText && _rawEditorStates.TryGetValue(editor, out var rawState) &&
+                    !rawState.Modified && string.Equals(rawText.Text, rawState.InitialText, StringComparison.Ordinal);
+                if (!untouchedRawEditor) _rows[cell.RowIndex].Cells[cell.ColumnIndex] = editor switch
                 {
                     TextBox textBox => textBox.Text,
                     ComboBox comboBox => comboBox.SelectedItem?.ToString() ?? comboBox.Text,
                     _ => _rows[cell.RowIndex].Cells[cell.ColumnIndex]
                 };
+                if (editor is TextBox && _rawEditorStates.TryGetValue(editor, out var changedRawState) && changedRawState.Modified)
+                    _explicitSameValueCommits.Add((cell.RowIndex, cell.ColumnIndex));
                 if (editor is ComboBox &&
                     RequiresExplicitSameValueCommit(_columns[cell.ColumnIndex]))
                 {
@@ -1195,6 +1366,8 @@ public partial class MainWindow
                 _activeEditor = editor;
                 if (!_editorLayer.Children.Contains(editor)) _editorLayer.Children.Add(editor);
                 editor.Visibility = Visibility.Visible;
+                editor.Focus();
+                Keyboard.Focus(editor);
                 _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
                 {
                     if (!ReferenceEquals(_activeEditor, editor)) return;
@@ -1203,6 +1376,7 @@ public partial class MainWindow
                 });
                 return false;
             }
+            _rawEditorStates.Remove(editor);
             return true;
         }
 
@@ -1240,6 +1414,179 @@ public partial class MainWindow
                 !ShouldDeferCanonicalSynchronization(
                     preserveActiveEditor: true,
                     activeEditor: null);
+        }
+
+        public static string RoutedNavigationInputContractEvidence { get; private set; } = "Not run";
+
+        // Run only in the disposable STA/WPF harness: this briefly owns real keyboard
+        // focus in its own transparent window. It is not an owner-database Verification gate.
+        public static bool RunRoutedNavigationInputContractVerification()
+        {
+            var columns = new List<MaterialsPrototypeColumn>
+            {
+                new("ID", 100, "ID", true, MaterialsPrototypeEditorKind.Text, []),
+                new("First", 100, "A", false, MaterialsPrototypeEditorKind.Text, []),
+                new("Calculated", 100, "Calculated", true, MaterialsPrototypeEditorKind.Text, []),
+                new("Disabled", 100, "Disabled", false, MaterialsPrototypeEditorKind.Text, []),
+                new("Second", 100, "B", false, MaterialsPrototypeEditorKind.Text, []),
+                new("Third", 100, "C", false, MaterialsPrototypeEditorKind.Text, [])
+            };
+            var source = new Dictionary<string, string> { ["ID"] = "M1", ["A"] = "1", ["B"] = "2", ["C"] = "3" };
+            string Read(object value, string? property) => property is not null && ((Dictionary<string, string>)value).TryGetValue(property, out var text) ? text : "";
+            var values = columns.Select(column => Read(source, column.PropertyName)).ToArray();
+            var rows = new List<MaterialsPrototypeRow> { new(source, "M1", values, values.ToArray(), () => true) };
+            var view = new MaterialsRenderingPrototypeView(columns, rows, changes =>
+            {
+                if (changes.Any(change => change.NewValue == "bad")) return false;
+                foreach (var change in changes) source[change.Column.PropertyName!] = change.NewValue;
+                return true;
+            }, _ => { }, _ => throw new InvalidOperationException("Routed navigation reloaded its source."), _ => { },
+                directCanonicalEditing: true, flexibleNavigation: true, cellText: Read, editText: Read,
+                canEditCell: (_, property) => property != "Disabled", frozenColumnCount: 1, showStatus: false);
+            var application = Application.Current;
+            var previousMainWindow = application?.MainWindow;
+            var previousShutdownMode = application?.ShutdownMode ?? ShutdownMode.OnExplicitShutdown;
+            if (application is not null) application.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var host = new Window { Width = 420, Height = 240, ShowInTaskbar = false,
+                WindowStyle = WindowStyle.None, Opacity = 0, Content = view };
+            var dispatcher = view.Dispatcher;
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            Exception? failure = null;
+            var idleReached = false;
+            var renderCallbacks = 0;
+            var typedEvents = 0;
+            var keyTimes = new List<double>();
+            void Require(bool condition, string message)
+            {
+                if (!condition) throw new InvalidOperationException(message);
+            }
+            void QueueInput(Action action) => dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+            {
+                try { action(); }
+                catch (Exception ex) { failure = ex; frame.Continue = false; }
+            });
+            TextBox Editor(string property)
+            {
+                Require(view._activeEditor is TextBox, "Destination has no active TextBox before the next input event.");
+                var editor = (TextBox)view._activeEditor!;
+                Require(editor.Tag is MaterialsPrototypeCellEventArgs cell && columns[cell.ColumnIndex].PropertyName == property,
+                    "Navigation entered a wrong, calculated or disabled cell.");
+                Require(editor.IsKeyboardFocused && ReferenceEquals(Keyboard.FocusedElement, editor), "Keyboard focus remained on the blue surface outline.");
+                return editor;
+            }
+            void Key(TextBox editor, Key key)
+            {
+                var timer = Stopwatch.StartNew();
+                editor.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(editor)!, Environment.TickCount, key)
+                    { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+                keyTimes.Add(timer.Elapsed.TotalMilliseconds);
+            }
+            void Type(string property, string text, string? expected = null)
+            {
+                Require(!idleReached, "Immediate typing waited for ContextIdle.");
+                var editor = Editor(property);
+                TextCompositionManager.StartComposition(new TextComposition(InputManager.Current, editor, text));
+                Require(editor.Text == (expected ?? text), "The real TextInput composition was lost or a late focus callback selected earlier typing.");
+                typedEvents++;
+            }
+            void MouseActivate(string property)
+            {
+                // Exercise the exact physical-mouse activation callback and its later
+                // bubbling surface focus without moving the owner's native mouse cursor.
+                Require(view._surface.SelectCell("M1", property), "Mouse activation target is missing.");
+                var column = columns.FindIndex(item => item.PropertyName == property);
+                view.Surface_CellActivated(view._surface, new MaterialsPrototypeCellEventArgs(
+                    0, column, view._surface.GetCellDisplayBounds(0, column), false, KeyboardActivation: false));
+                Keyboard.Focus(view._surface);
+            }
+            try
+            {
+                host.Show(); host.Activate(); host.UpdateLayout();
+                MouseActivate("A");
+                for (var i = 0; i < 24; i++)
+                    dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render, () => renderCallbacks++);
+                QueueInput(() =>
+                {
+                    Require(renderCallbacks == 24, "Queued Render load was not exercised.");
+                    Type("A", "11");
+                    // A delayed read-only/mouse surface-focus callback must not steal the next editor.
+                    view.FocusSurfaceAfterMouseClick();
+                    Key(Editor("A"), System.Windows.Input.Key.Tab);
+                    Editor("B");
+                    Type("B", "7"); // Already ready before any queued focus callback can run.
+                    QueueInput(() =>
+                    {
+                        Type("B", "1", "71"); // Pending callbacks must not select/overwrite the first character.
+                        Key(Editor("B"), System.Windows.Input.Key.Right);
+                        Editor("C");
+                        QueueInput(() =>
+                        {
+                            Type("C", "8");
+                            Key(Editor("C"), System.Windows.Input.Key.Left);
+                            Editor("B");
+                            QueueInput(() =>
+                            {
+                                Type("B", "9");
+                                var rejected = Editor("B");
+                                rejected.Text = "bad";
+                                Key(rejected, System.Windows.Input.Key.Tab);
+                                Require(ReferenceEquals(rejected, Editor("B")) && rejected.Text == "bad", "Rejected commit moved or lost its editor.");
+                                rejected.SelectAll();
+                                QueueInput(() =>
+                                {
+                                    Type("B", "6");
+                                    Key(Editor("B"), System.Windows.Input.Key.Tab);
+                                    Editor("C");
+                                    Require(source["B"] == "6" && source["C"] == "8", "Routed navigation failed canonical commits.");
+                                    MouseActivate("A");
+                                    QueueInput(() =>
+                                    {
+                                        Type("A", "12");
+                                        var beforeScroll = view._scrollViewer.HorizontalOffset;
+                                        view._scrollViewer.ScrollToHorizontalOffset(beforeScroll + 25);
+                                        view._scrollViewer.UpdateLayout();
+                                        Require(view._scrollViewer.HorizontalOffset > beforeScroll && !view.HasActiveEditor && source["A"] == "12",
+                                            "Actual boundary scrolling did not commit the mouse-opened editor.");
+                                        MouseActivate("B");
+                                        QueueInput(() =>
+                                        {
+                                            Editor("B");
+                                            Require(view.TryCommitActiveEditor() && source["A"] == "12" && source["B"] == "6" && source["C"] == "8",
+                                                "Mouse re-entry after scrolling lost its editor or saved values.");
+                                        });
+                                    });
+                                });
+                            });
+                        });
+                    });
+                });
+                dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ContextIdle, () =>
+                {
+                    idleReached = true;
+                    frame.Continue = false;
+                });
+                System.Windows.Threading.Dispatcher.PushFrame(frame);
+                Require(failure is null, failure?.Message ?? "Routed navigation failed.");
+                Require(typedEvents == 7 && idleReached, "The routed immediate-input sequence did not complete.");
+                RoutedNavigationInputContractEvidence = "PASS: physical-mouse activation callback with late bubbling surface focus, then routed Tab/Right/Left/rejection and back-click/actual scroll/re-entry; " +
+                    "24 queued Render callbacks; 7 real TextInput compositions before ContextIdle; immediate two-character typing retained across queued focus callbacks; native mouse input still requires owned-process runtime proof; routed-key ms=" +
+                    string.Join(",", keyTimes.Select(value => value.ToString("0.###", CultureInfo.InvariantCulture)));
+                return true;
+            }
+            catch (Exception ex)
+            {
+                RoutedNavigationInputContractEvidence = "FAIL: " + ex.Message;
+                return false;
+            }
+            finally
+            {
+                host.Close();
+                if (application is not null)
+                {
+                    application.MainWindow = previousMainWindow!;
+                    application.ShutdownMode = previousShutdownMode;
+                }
+            }
         }
 
         private bool HandleSnapshotChanged()
@@ -1459,13 +1806,22 @@ public partial class MainWindow
         private const double HeaderHeight = 32;
         private const double RowHeight = 25;
         private readonly bool _flexibleNavigation;
+        private readonly Func<object, string?, bool>? _canEditCell;
+        private readonly Func<object, string?, bool>? _canNavigateToCell;
+        private readonly Func<object, string?, string>? _sortText;
+        private readonly Func<object, string?, string?>? _cellToolTip;
+        private readonly bool _headerOnlyToolTips;
+        private readonly System.Windows.Threading.DispatcherTimer? _headerToolTipTimer;
+        private ToolTip? _headerToolTip;
+        private int _headerToolTipColumn = -1;
+        private readonly int _frozenColumnCount;
         private const double CellPadding = 5;
         private readonly TensileSampleValueBrushConverter _tensileBrushConverter = new();
         private readonly ImpactSampleValueBrushConverter _impactBrushConverter = new();
         private readonly List<MaterialsPrototypeColumn> _columns;
         private readonly List<MaterialsPrototypeRow> _rows;
-        private readonly double[] _columnOffsets;
-        private readonly double[] _columnWidths;
+        private double[] _columnOffsets;
+        private double[] _columnWidths;
         private double _horizontalOffset;
         private double _verticalOffset;
         private double _viewportWidth = 1;
@@ -1481,6 +1837,8 @@ public partial class MainWindow
         private bool _columnDragMoved;
         private int _sortColumn = -1;
         private bool _sortAscending = true;
+        private string? _retainedSortKey;
+        private string? _retainedSortProperty;
 
         public event EventHandler<MaterialsPrototypeRenderEventArgs>? FrameRendered;
         public event EventHandler<MaterialsPrototypeCellEventArgs>? CellActivated;
@@ -1493,9 +1851,21 @@ public partial class MainWindow
         public MaterialsRenderingSurface(
             IReadOnlyList<MaterialsPrototypeColumn> columns,
             IReadOnlyList<MaterialsPrototypeRow> rows,
-            bool flexibleNavigation = false)
+            bool flexibleNavigation = false,
+            Func<object, string?, bool>? canEditCell = null,
+            int frozenColumnCount = 0,
+            Func<object, string?, bool>? canNavigateToCell = null,
+            Func<object, string?, string>? sortText = null,
+            Func<object, string?, string?>? cellToolTip = null,
+            bool headerOnlyToolTips = false)
         {
             _flexibleNavigation = flexibleNavigation;
+            _canEditCell = canEditCell;
+            _canNavigateToCell = canNavigateToCell;
+            _sortText = sortText;
+            _cellToolTip = cellToolTip;
+            _headerOnlyToolTips = headerOnlyToolTips;
+            _frozenColumnCount = Math.Clamp(frozenColumnCount, 0, columns.Count);
             _columns = columns as List<MaterialsPrototypeColumn> ?? columns.ToList();
             _rows = rows as List<MaterialsPrototypeRow> ?? rows.ToList();
             _columnOffsets = new double[columns.Count + 1];
@@ -1508,7 +1878,81 @@ public partial class MainWindow
             Focusable = true;
             HorizontalAlignment = HorizontalAlignment.Left;
             VerticalAlignment = VerticalAlignment.Top;
+            if (_headerOnlyToolTips)
+            {
+                // This is one painted element, not one WPF element per header. ToolTipService
+                // caches the hovered element, so changing its ToolTip after entering a body
+                // cell does not reliably start a new hover. Own the header hover explicitly.
+                _headerToolTipTimer = new System.Windows.Threading.DispatcherTimer
+                {
+                    Interval = TimeSpan.FromMilliseconds(500)
+                };
+                _headerToolTipTimer.Tick += (_, _) => OpenHeaderToolTip();
+                Unloaded += (_, _) => CloseHeaderToolTip();
+                IsVisibleChanged += (_, _) => { if (!IsVisible) CloseHeaderToolTip(); };
+            }
         }
+
+        public bool IsCellEditable(int rowIndex, int columnIndex) =>
+            rowIndex >= 0 && rowIndex < _rows.Count && columnIndex >= 0 && columnIndex < _columns.Count &&
+            !_columns[columnIndex].IsReadOnly && !string.IsNullOrWhiteSpace(_columns[columnIndex].PropertyName) &&
+            (_canEditCell?.Invoke(_rows[rowIndex].Source, _columns[columnIndex].PropertyName) ?? true);
+
+        public double FrozenWidth => _columnOffsets[Math.Min(_frozenColumnCount, _columns.Count)];
+        public bool SelectedColumnIsFrozen => _selectedColumn >= 0 && _selectedColumn < _frozenColumnCount;
+        public string? SelectedMaterialId => _selectedRow >= 0 && _selectedRow < _rows.Count ? _rows[_selectedRow].MaterialId : null;
+        public string? SelectedColumnKey => _selectedColumn >= 0 && _selectedColumn < _columns.Count ? PrototypeColumnKey(_columns[_selectedColumn]) : null;
+        public string? SortColumnKey => _retainedSortKey ?? (_sortColumn >= 0 && _sortColumn < _columns.Count ? PrototypeColumnKey(_columns[_sortColumn]) : null);
+        public bool SortAscending => _sortAscending;
+        public Rect SelectedLogicalBounds => _selectedRow < 0 || _selectedColumn < 0 ? Rect.Empty : new Rect(
+            _columnOffsets[_selectedColumn], HeaderHeight + _selectedRow * RowHeight, _columnWidths[_selectedColumn], RowHeight);
+        public Rect GetCellDisplayBounds(int row, int column) => new(ColumnDisplayX(column),
+            HeaderHeight + row * RowHeight, _columnWidths[column], RowHeight);
+
+        public void ReplaceColumns(string? sortKey, bool ascending)
+        {
+            _columnWidths = _columns.Select(column => column.Width).ToArray();
+            _columnOffsets = new double[_columns.Count + 1];
+            RebuildColumnOffsets();
+            _retainedSortKey = sortKey;
+            _sortColumn = _columns.FindIndex(column => PrototypeColumnKey(column) == sortKey);
+            if (_sortColumn >= 0) _retainedSortProperty = _columns[_sortColumn].PropertyName;
+            _sortAscending = ascending;
+            _selectedColumn = -1;
+            _resizingColumn = _draggingColumn = -1;
+            Width = Math.Max(1, _columnOffsets[^1]);
+            InvalidateMeasure(); InvalidateVisual();
+        }
+
+        public void RestoreSelection(string? materialId, string? columnKey)
+        {
+            _selectedRow = materialId is null ? -1 : _rows.FindIndex(row => string.Equals(row.MaterialId, materialId, StringComparison.OrdinalIgnoreCase));
+            _selectedColumn = _selectedRow < 0 ? -1 : _columns.FindIndex(column => PrototypeColumnKey(column) == columnKey);
+            if (_selectedRow >= 0 && _selectedColumn < 0) _selectedColumn = Math.Min(_frozenColumnCount, _columns.Count - 1);
+            InvalidateVisual();
+        }
+
+        public bool SelectCell(string materialId, string property)
+        {
+            var row = _rows.FindIndex(item => string.Equals(item.MaterialId, materialId, StringComparison.OrdinalIgnoreCase));
+            var column = _columns.FindIndex(item => string.Equals(item.PropertyName, property, StringComparison.Ordinal));
+            if (row < 0 || column < 0) return false;
+            var rowChanged = _selectedRow != row;
+            _selectedRow = row; _selectedColumn = column;
+            if (rowChanged) SelectedRowChanged?.Invoke(row);
+            InvalidateVisual();
+            return true;
+        }
+
+        public void ActivateSelectedCell()
+        {
+            if (_selectedRow < 0 || _selectedColumn < 0) return;
+            if (IsCellEditable(_selectedRow, _selectedColumn) && _columns[_selectedColumn].EditorKind != MaterialsPrototypeEditorKind.CheckBox)
+                ActivateCurrentCell(checkBoxHit: false);
+            else { Focus(); Keyboard.Focus(this); }
+        }
+
+        private double ColumnDisplayX(int column) => _columnOffsets[column] + (column < _frozenColumnCount ? _horizontalOffset : 0);
 
         private void RebuildColumnOffsets()
         {
@@ -1521,6 +1965,8 @@ public partial class MainWindow
 
         public void SetViewport(double horizontalOffset, double verticalOffset, double viewportWidth, double viewportHeight)
         {
+            if (horizontalOffset != _horizontalOffset || verticalOffset != _verticalOffset)
+                CloseHeaderToolTip();
             if (double.IsFinite(viewportWidth) && viewportWidth > 1)
             {
                 _viewportWidth = viewportWidth;
@@ -1568,8 +2014,7 @@ public partial class MainWindow
                 if (_flexibleNavigation && (!ReferenceEquals(navigationSource, SelectedSource) ||
                     navigationColumn != _selectedColumn || _selectedColumn < 0 || _selectedColumn >= _columns.Count)) return;
                 var column = _columns[_selectedColumn];
-                if (!column.IsReadOnly &&
-                    !string.IsNullOrWhiteSpace(column.PropertyName) &&
+                if (IsCellEditable(_selectedRow, _selectedColumn) &&
                     column.EditorKind != MaterialsPrototypeEditorKind.CheckBox)
                 {
                     ActivateCurrentCell(checkBoxHit: false);
@@ -1580,7 +2025,8 @@ public partial class MainWindow
                     Keyboard.Focus(this);
                 }
             }
-            _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, ActivateDestination);
+            if (_flexibleNavigation) ActivateDestination();
+            else _ = Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, ActivateDestination);
         }
 
         private (int Row, int Column) FindFlexibleDestination(int row, int column, int rowDelta, int columnDelta)
@@ -1595,7 +2041,7 @@ public partial class MainWindow
                 else if (column < 0) { column = _columns.Count - 1; row--; }
                 if (row < 0 || row >= _rows.Count) return original;
                 var candidate = _columns[column];
-                if (!candidate.IsReadOnly && !string.IsNullOrWhiteSpace(candidate.PropertyName) &&
+                if (IsCellEditable(row, column) && (_canNavigateToCell?.Invoke(_rows[row].Source, candidate.PropertyName) ?? true) &&
                     candidate.CellKind is not (FastGridCellKind.Computed or FastGridCellKind.Spacer))
                     return (row, column);
             }
@@ -1627,6 +2073,142 @@ public partial class MainWindow
             surface.SelectSource(rows[0].Source, ensureVisible: false);
             surface.SelectSource(null);
             return surface.SelectedSource is null;
+        }
+
+        public static bool RunConditionalReadOnlyContractVerification()
+        {
+            var allowed = new object();
+            var columns = new List<MaterialsPrototypeColumn>
+            {
+                new("Before", 80, "Before", false, MaterialsPrototypeEditorKind.Text, []),
+                new("Conditional", 80, "Conditional", false, MaterialsPrototypeEditorKind.CheckBox, []),
+                new("After", 80, "After", false, MaterialsPrototypeEditorKind.Text, [])
+            };
+            var rows = new List<MaterialsPrototypeRow>
+            {
+                new(new object(), "A", ["", "□", ""], ["", "□", ""], () => true),
+                new(allowed, "B", ["", "□", ""], ["", "□", ""], () => true)
+            };
+            var surface = new MaterialsRenderingSurface(columns, rows, flexibleNavigation: true,
+                canEditCell: (source, property) => property != "Conditional" || ReferenceEquals(source, allowed));
+            if (surface.IsCellEditable(0, 1) || !surface.IsCellEditable(1, 1) ||
+                surface.FindFlexibleDestination(0, 0, 0, 1) != (0, 2) ||
+                surface.FindFlexibleDestination(1, 2, 0, -1) != (1, 1)) return false;
+            surface._selectedRow = 0; surface._selectedColumn = 1;
+            surface.ToggleCurrentCheckBox();
+            surface.PasteCurrentCell(); // Disabled-cell path returns before consulting the owner's clipboard.
+            if (rows[0].Cells[1] != "□") return false;
+            surface._selectedRow = 1;
+            surface.ToggleCurrentCheckBox();
+            return rows[1].Cells[1] == "✓";
+        }
+
+        public static bool RunFrozenViewportContractVerification()
+        {
+            var columns = Enumerable.Range(0, 33).Select(i => new MaterialsPrototypeColumn(
+                "Column " + i, 100, "P" + i, i < 3, MaterialsPrototypeEditorKind.Text, [])).ToList();
+            var rows = Enumerable.Range(0, 50).Select(i => new MaterialsPrototypeRow(new object(), "M" + i,
+                new string[33], new string[33], () => true)).ToList();
+            var surface = new MaterialsRenderingSurface(columns, rows, flexibleNavigation: true, frozenColumnCount: 3,
+                canNavigateToCell: (_, property) => property != "P4");
+            surface.SetViewport(1500, 250, 600, 200);
+            if (surface.FrozenWidth != 300 || surface._verticalOffset != 250 || surface.ColumnDisplayX(0) != 1500 ||
+                surface.ColumnDisplayX(2) != 1700 || surface.FindColumnAt(1505) != 0 || surface.FindColumnAt(1705) != 2 ||
+                surface.FindColumnAt(1805) != 18 || surface.FindHeaderSeparator(1600) != 0 || surface.FindHeaderSeparator(1900) != 18) return false;
+            if (!surface.SelectCell("M12", "P1") || surface.CurrentCellBounds().Left != 1600 ||
+                surface.CurrentCellBounds().Top != 332 || surface.SelectedLogicalBounds.Left != 100) return false;
+            surface.MoveColumn(3, 0); surface.MoveColumn(1, 5);
+            if (columns[0].PropertyName != "P0" || columns[1].PropertyName != "P1" || columns[3].PropertyName != "P3") return false;
+            if (surface.FindFlexibleDestination(12, 3, 0, 1) != (12, 5) || !surface.SelectCell("M12", "P4")) return false;
+            surface.SetViewport(2200, 250, 600, 200);
+            return surface.SelectedMaterialId == "M12" && surface.ColumnDisplayX(1) == 2300 &&
+                surface.FindColumnAt(2305) == 1 && surface._verticalOffset == 250 && surface.SelectedLogicalBounds.Left == 400 &&
+                RunRawPrecisionSortVerification() && RunCellToolTipContractVerification();
+        }
+
+        private static bool RunCellToolTipContractVerification()
+        {
+            var columns = new List<MaterialsPrototypeColumn>
+            {
+                new("Read-only", 100, "Value", true, MaterialsPrototypeEditorKind.Text, [], ToolTipText: "Static help")
+            };
+            var first = new object(); var second = new object();
+            var rows = new List<MaterialsPrototypeRow>
+            {
+                new(first, "A", ["1"], ["1"], () => true),
+                new(second, "B", ["2"], ["2"], () => true)
+            };
+            var calls = 0;
+            var surface = new MaterialsRenderingSurface(columns, rows, cellToolTip: (source, property) =>
+            {
+                calls++;
+                return ReferenceEquals(source, second) && property == "Value" ? "Row B reason" : "";
+            });
+            surface.SetViewport(0, 0, 100, 100);
+            if (surface.ResolveCellToolTip(new Point(5, 5)) != "Static help" || calls != 0) return false;
+            if (surface.ResolveCellToolTip(new Point(5, HeaderHeight + 1)) != "Static help" || calls != 1) return false;
+            if (surface.ResolveCellToolTip(new Point(5, HeaderHeight + RowHeight + 1)) != "Row B reason" || calls != 2) return false;
+            var legacy = new MaterialsRenderingSurface(columns, rows);
+            legacy.SetViewport(0, 0, 100, 100);
+            return legacy.ResolveCellToolTip(new Point(5, HeaderHeight + RowHeight + 1)) == "Static help" &&
+                RunHeaderOnlyToolTipContractVerification();
+        }
+
+        private static bool RunHeaderOnlyToolTipContractVerification()
+        {
+            var columns = Enumerable.Range(0, 16).Select(index => new MaterialsPrototypeColumn(
+                "Column " + index, 100, "P" + index, index % 2 == 0, MaterialsPrototypeEditorKind.Text, [],
+                ToolTipText: "Header " + index)).ToList();
+            var rows = Enumerable.Range(0, 20).Select(index => new MaterialsPrototypeRow(new object(), "M" + index,
+                new string[16], new string[16], () => true)).ToList();
+            var calls = 0;
+            var surface = new MaterialsRenderingSurface(columns, rows, frozenColumnCount: 1,
+                canEditCell: (_, property) => property != "P11", cellToolTip: (_, _) =>
+                {
+                    calls++;
+                    return "Unexpected body callback";
+                }, headerOnlyToolTips: true);
+            surface.SetViewport(1000, 100, 350, 200);
+            if (surface.ResolveCellToolTip(new Point(1005, 105)) != "Header 0" ||
+                surface.ResolveCellToolTip(new Point(1110, 105)) != "Header 11") return false;
+            foreach (var y in new[] { 135d, 160d, 185d })
+                if (surface.ResolveCellToolTip(new Point(1005, y)) is not null ||
+                    surface.ResolveCellToolTip(new Point(1110, y)) is not null) return false;
+            surface.SetViewport(1200, 150, 350, 200);
+            if (!(surface.ResolveCellToolTip(new Point(1205, 155)) == "Header 0" &&
+                surface.ResolveCellToolTip(new Point(1310, 155)) == "Header 13" &&
+                surface.ResolveCellToolTip(new Point(1205, 185)) is null &&
+                surface.ResolveCellToolTip(new Point(1310, 210)) is null && calls == 0)) return false;
+            // Verify the hover lifecycle as well as text lookup: entering the body first
+            // must not prevent the next header from scheduling its own popup.
+            surface.UpdateHeaderToolTip(new Point(1205, 185));
+            surface.UpdateHeaderToolTip(new Point(1205, 155));
+            var pending = surface._headerToolTip;
+            if (pending?.Content as string != "Header 0" || pending.IsOpen ||
+                surface._headerToolTipTimer?.IsEnabled != true) return false;
+            surface.UpdateHeaderToolTip(new Point(1206, 155));
+            if (!ReferenceEquals(pending, surface._headerToolTip)) return false;
+            surface.UpdateHeaderToolTip(new Point(1205, 185));
+            if (surface._headerToolTip is not null || surface._headerToolTipTimer.IsEnabled) return false;
+            surface.UpdateHeaderToolTip(new Point(1310, 155));
+            surface.SetViewport(1200, 175, 350, 200);
+            if (surface._headerToolTip is not null || surface._headerToolTipTimer.IsEnabled) return false;
+            surface.UpdateHeaderToolTip(new Point(1205, 180));
+            surface.OnMouseLeave(new MouseEventArgs(Mouse.PrimaryDevice, Environment.TickCount));
+            return surface._headerToolTip is null && !surface._headerToolTipTimer.IsEnabled && calls == 0;
+        }
+
+        private static bool RunRawPrecisionSortVerification()
+        {
+            var columns = new List<MaterialsPrototypeColumn> { new("Rounded", 80, "Number", true, MaterialsPrototypeEditorKind.Text, []) };
+            var rows = new List<MaterialsPrototypeRow>
+            {
+                new(1.234d, "A", ["1.23"], ["1.23"], () => true),
+                new(1.231d, "B", ["1.23"], ["1.23"], () => true)
+            };
+            var surface = new MaterialsRenderingSurface(columns, rows, sortText: (source, _) => ((double)source).ToString("G17", CultureInfo.InvariantCulture));
+            surface.SortRowsCore(0, ascending: true);
+            return rows[0].MaterialId == "B" && rows[1].MaterialId == "A";
         }
 
         public IReadOnlyList<WorkflowColumnLayout> CaptureLayout() =>
@@ -1712,6 +2294,10 @@ public partial class MainWindow
             {
                 SortRowsCore(_sortColumn, _sortAscending);
             }
+            else if (_sortText is not null && _retainedSortProperty is not null)
+            {
+                SortRowsByRawProperty(_retainedSortProperty, _sortAscending);
+            }
             else if (!_flexibleNavigation)
             {
                 _rows.Sort((left, right) =>
@@ -1722,6 +2308,7 @@ public partial class MainWindow
 
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
+            CloseHeaderToolTip();
             base.OnMouseLeftButtonDown(e);
             if (_flexibleNavigation && CanInteract?.Invoke() == false)
             {
@@ -1769,7 +2356,7 @@ public partial class MainWindow
                 if (columnIndex >= 0)
                 {
                     var cellBounds = new Rect(
-                        _columnOffsets[columnIndex],
+                        ColumnDisplayX(columnIndex),
                         HeaderHeight + rowIndex * RowHeight,
                         _columnWidths[columnIndex],
                         RowHeight);
@@ -1880,8 +2467,7 @@ public partial class MainWindow
         private void ActivateSelectedEditableAfterNavigation()
         {
             var column = _columns[_selectedColumn];
-            if (column.IsReadOnly ||
-                string.IsNullOrWhiteSpace(column.PropertyName) ||
+            if (!IsCellEditable(_selectedRow, _selectedColumn) ||
                 column.EditorKind == MaterialsPrototypeEditorKind.CheckBox)
             {
                 return;
@@ -1894,7 +2480,7 @@ public partial class MainWindow
         private void PasteCurrentCell()
         {
             var column = _columns[_selectedColumn];
-            if (column.IsReadOnly || string.IsNullOrWhiteSpace(column.PropertyName) || !Clipboard.ContainsText()) return;
+            if (!IsCellEditable(_selectedRow, _selectedColumn) || !Clipboard.ContainsText()) return;
             var text = Clipboard.GetText();
             if (column.EditorKind == MaterialsPrototypeEditorKind.CheckBox)
             {
@@ -1930,7 +2516,7 @@ public partial class MainWindow
         private void ToggleCurrentCheckBox()
         {
             var column = _columns[_selectedColumn];
-            if (column.IsReadOnly || column.EditorKind != MaterialsPrototypeEditorKind.CheckBox) return;
+            if (!IsCellEditable(_selectedRow, _selectedColumn) || column.EditorKind != MaterialsPrototypeEditorKind.CheckBox) return;
             _rows[_selectedRow].Cells[_selectedColumn] =
                 _rows[_selectedRow].Cells[_selectedColumn] == "✓" ? "□" : "✓";
             SnapshotChanged?.Invoke(this, EventArgs.Empty);
@@ -1944,11 +2530,12 @@ public partial class MainWindow
                 _selectedRow,
                 _selectedColumn,
                 bounds,
-                checkBoxHit));
+                checkBoxHit,
+                KeyboardActivation: true));
         }
 
         private Rect CurrentCellBounds() => new(
-            _columnOffsets[_selectedColumn],
+            ColumnDisplayX(_selectedColumn),
             HeaderHeight + _selectedRow * RowHeight,
             _columnWidths[_selectedColumn],
             RowHeight);
@@ -1973,11 +2560,17 @@ public partial class MainWindow
             }
             if (_draggingColumn >= 0 && e.LeftButton == MouseButtonState.Pressed)
             {
+                if (_draggingColumn < _frozenColumnCount)
+                {
+                    if (Math.Abs(position.X - _columnDragStartX) >= 8) _columnDragMoved = true;
+                    e.Handled = true;
+                    return;
+                }
                 if (Math.Abs(position.X - _columnDragStartX) >= 8)
                 {
                     _columnDragMoved = true;
                     var targetColumn = FindColumnAt(position.X);
-                    if (targetColumn >= 0 && targetColumn != _draggingColumn)
+                    if (targetColumn >= _frozenColumnCount && targetColumn != _draggingColumn)
                     {
                         MoveColumn(_draggingColumn, targetColumn);
                         _draggingColumn = targetColumn;
@@ -1994,6 +2587,75 @@ public partial class MainWindow
                      FindHeaderSeparator(position.X) >= 0
                 ? Cursors.SizeWE
                 : Cursors.Arrow;
+            if (_headerOnlyToolTips)
+                UpdateHeaderToolTip(position);
+            else
+                ToolTip = ResolveCellToolTip(position);
+        }
+
+        protected override void OnMouseLeave(MouseEventArgs e)
+        {
+            CloseHeaderToolTip();
+            base.OnMouseLeave(e);
+        }
+
+        private void UpdateHeaderToolTip(Point position)
+        {
+            var text = ResolveCellToolTip(position);
+            var column = string.IsNullOrWhiteSpace(text) ? -1 : FindColumnAt(position.X);
+            if (column == _headerToolTipColumn) return;
+            CloseHeaderToolTip();
+            if (column < 0 || Mouse.LeftButton != MouseButtonState.Released ||
+                Mouse.RightButton != MouseButtonState.Released) return;
+            _headerToolTipColumn = column;
+            _headerToolTip = new ToolTip
+            {
+                Content = text,
+                PlacementTarget = this,
+                Placement = System.Windows.Controls.Primitives.PlacementMode.Mouse,
+                Focusable = false,
+                StaysOpen = true
+            };
+            _headerToolTipTimer?.Start();
+        }
+
+        private void OpenHeaderToolTip()
+        {
+            _headerToolTipTimer?.Stop();
+            if (_headerToolTip is null || !IsMouseOver || !IsVisible ||
+                Window.GetWindow(this)?.IsActive != true ||
+                ResolveCellToolTip(Mouse.GetPosition(this)) != _headerToolTip.Content as string)
+            {
+                CloseHeaderToolTip();
+                return;
+            }
+            _headerToolTip.IsOpen = true;
+        }
+
+        private void CloseHeaderToolTip()
+        {
+            _headerToolTipTimer?.Stop();
+            if (_headerToolTip is not null) _headerToolTip.IsOpen = false;
+            _headerToolTip = null;
+            _headerToolTipColumn = -1;
+        }
+
+        private string? ResolveCellToolTip(Point position)
+        {
+            var columnIndex = FindColumnAt(position.X);
+            if (columnIndex < 0 || columnIndex >= _columns.Count) return null;
+            var column = _columns[columnIndex];
+            if (_headerOnlyToolTips && (position.Y < _verticalOffset || position.Y >= _verticalOffset + HeaderHeight)) return null;
+            if (_cellToolTip is not null && position.Y >= _verticalOffset + HeaderHeight)
+            {
+                var rowIndex = (int)Math.Floor((position.Y - HeaderHeight) / RowHeight);
+                if (rowIndex >= 0 && rowIndex < _rows.Count)
+                {
+                    var contextual = _cellToolTip(_rows[rowIndex].Source, column.PropertyName);
+                    if (!string.IsNullOrWhiteSpace(contextual)) return contextual;
+                }
+            }
+            return column.ToolTipText;
         }
 
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
@@ -2030,6 +2692,8 @@ public partial class MainWindow
                 _sortColumn = columnIndex;
                 _sortAscending = true;
             }
+            _retainedSortKey = PrototypeColumnKey(_columns[columnIndex]);
+            _retainedSortProperty = _columns[columnIndex].PropertyName;
 
             SortRowsCore(columnIndex, _sortAscending);
             ReplaceRows(selected);
@@ -2037,6 +2701,11 @@ public partial class MainWindow
 
         private void SortRowsCore(int columnIndex, bool ascending)
         {
+            if (_sortText is not null && _columns[columnIndex].PropertyName is string property)
+            {
+                SortRowsByRawProperty(property, ascending);
+                return;
+            }
             _rows.Sort((left, right) =>
             {
                 var comparison = !_flexibleNavigation && string.Equals(
@@ -2053,6 +2722,21 @@ public partial class MainWindow
             });
         }
 
+        private void SortRowsByRawProperty(string property, bool ascending)
+        {
+            _rows.Sort((left, right) =>
+            {
+                var a = _sortText!(left.Source, property);
+                var b = _sortText!(right.Source, property);
+                var comparison = property == "MaterialID" ? CompareCanonicalMaterialIds(left.MaterialId, right.MaterialId)
+                    : double.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out var av) && double.IsFinite(av) &&
+                      double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out var bv) && double.IsFinite(bv)
+                        ? av.CompareTo(bv) : StringComparer.CurrentCultureIgnoreCase.Compare(a, b);
+                if (comparison == 0) comparison = CompareCanonicalMaterialIds(left.MaterialId, right.MaterialId);
+                return ascending ? comparison : -comparison;
+            });
+        }
+
         private static int CompareCellValues(string left, string right)
         {
             if (decimal.TryParse(left, NumberStyles.Number, CultureInfo.CurrentCulture, out var leftNumber) &&
@@ -2065,6 +2749,8 @@ public partial class MainWindow
 
         private void MoveColumn(int fromIndex, int toIndex)
         {
+            // The opt-in frozen prefix is owned by material identity; no drag can exchange its members with measurements.
+            if (_frozenColumnCount > 0 && (fromIndex < _frozenColumnCount || toIndex < _frozenColumnCount)) return;
             var column = _columns[fromIndex];
             _columns.RemoveAt(fromIndex);
             _columns.Insert(toIndex, column);
@@ -2114,8 +2800,7 @@ public partial class MainWindow
         {
             var started = Stopwatch.GetTimestamp();
             base.OnRender(drawingContext);
-
-            var firstColumn = FindFirstVisibleColumn(_horizontalOffset);
+            var firstColumn = Math.Max(_frozenColumnCount, FindFirstVisibleColumn(_horizontalOffset + FrozenWidth));
             var lastColumn = FindLastVisibleColumn(_horizontalOffset + _viewportWidth);
             var firstRow = Math.Clamp((int)Math.Floor(Math.Max(0, _verticalOffset - HeaderHeight) / RowHeight), 0, Math.Max(0, _rows.Count - 1));
             var lastRow = Math.Clamp((int)Math.Ceiling(Math.Max(0, _verticalOffset + _viewportHeight - HeaderHeight) / RowHeight), 0, _rows.Count);
@@ -2123,89 +2808,62 @@ public partial class MainWindow
             var typeface = new Typeface("Segoe UI");
             var headerTypeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
             var gridPen = new Pen(new SolidColorBrush(Color.FromRgb(209, 213, 219)), 1);
-            var headerBrush = new LinearGradientBrush(
-                new GradientStopCollection
-                {
-                    new(Color.FromRgb(255, 255, 255), 0),
-                    new(Color.FromRgb(248, 248, 248), 0.55),
-                    new(Color.FromRgb(229, 231, 235), 1)
-                },
-                new Point(0, 0),
-                new Point(0, 1));
+            var headerBrush = new LinearGradientBrush(new GradientStopCollection
+                { new(Color.FromRgb(255, 255, 255), 0), new(Color.FromRgb(248, 248, 248), 0.55), new(Color.FromRgb(229, 231, 235), 1) }, new Point(0, 0), new Point(0, 1));
             var selectedBrush = new SolidColorBrush(Color.FromRgb(219, 234, 254));
             var invalidBrush = new SolidColorBrush(Color.FromRgb(254, 242, 242));
             var textBrush = new SolidColorBrush(Color.FromRgb(15, 23, 42));
-
             var drawnCells = 0;
-            for (var rowIndex = firstRow; rowIndex < lastRow; rowIndex++)
+            void DrawPass(int first, int last, Rect clip)
             {
-                var y = HeaderHeight + rowIndex * RowHeight;
-                var rowBrush = rowIndex == _selectedRow
-                     ? selectedBrush
-                     : !_rows[rowIndex].IsValid() ? invalidBrush
-                     : rowIndex % 2 == 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(248, 250, 252));
-                for (var columnIndex = firstColumn; columnIndex <= lastColumn && columnIndex < _columns.Count; columnIndex++)
+                if (clip.Width <= 0 || first > last) return;
+                drawingContext.PushClip(new RectangleGeometry(clip));
+                for (var rowIndex = firstRow; rowIndex < lastRow; rowIndex++)
                 {
-                    var x = _columnOffsets[columnIndex];
-                    var width = _columnWidths[columnIndex];
-                    var cellBrush = rowIndex == _selectedRow || !_rows[rowIndex].IsValid()
-                        ? rowBrush
-                        : _columns[columnIndex].CellKind switch
-                        {
-                            FastGridCellKind.TensileSample => (Brush)_tensileBrushConverter.Convert(
-                                _rows[rowIndex].Cells[columnIndex],
-                                typeof(Brush),
-                                null!,
-                                CultureInfo.CurrentCulture),
-                            FastGridCellKind.ImpactSample => (Brush)_impactBrushConverter.Convert(
-                                _rows[rowIndex].Cells[columnIndex],
-                                typeof(Brush),
-                                null!,
-                                CultureInfo.CurrentCulture),
-                            FastGridCellKind.Computed => new SolidColorBrush(Color.FromRgb(241, 245, 249)),
-                            FastGridCellKind.Spacer => new SolidColorBrush(Color.FromRgb(203, 213, 225)),
-                            _ => rowBrush
-                        };
-                    drawingContext.DrawRectangle(cellBrush, gridPen, new Rect(x, y, width, RowHeight));
-                    if (_columns[columnIndex].EditorKind == MaterialsPrototypeEditorKind.CheckBox)
+                    var y = HeaderHeight + rowIndex * RowHeight;
+                    var rowBrush = rowIndex == _selectedRow ? selectedBrush : !_rows[rowIndex].IsValid() ? invalidBrush
+                        : rowIndex % 2 == 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(248, 250, 252));
+                    for (var columnIndex = first; columnIndex <= last && columnIndex < _columns.Count; columnIndex++)
                     {
-                        DrawCheckBox(drawingContext, _rows[rowIndex].Cells[columnIndex] == "✓", x, y, width, RowHeight, textBrush);
+                        var x = ColumnDisplayX(columnIndex);
+                        var width = _columnWidths[columnIndex];
+                        var cellBrush = rowIndex == _selectedRow || !_rows[rowIndex].IsValid() ? rowBrush
+                            : _columns[columnIndex].CellKind switch
+                            {
+                                FastGridCellKind.TensileSample => (Brush)_tensileBrushConverter.Convert(_rows[rowIndex].Cells[columnIndex], typeof(Brush), null!, CultureInfo.CurrentCulture),
+                                FastGridCellKind.ImpactSample => (Brush)_impactBrushConverter.Convert(_rows[rowIndex].Cells[columnIndex], typeof(Brush), null!, CultureInfo.CurrentCulture),
+                                FastGridCellKind.Computed => new SolidColorBrush(Color.FromRgb(241, 245, 249)),
+                                FastGridCellKind.Spacer => new SolidColorBrush(Color.FromRgb(203, 213, 225)),
+                                _ => rowBrush
+                            };
+                        var conditionallyReadOnly = _canEditCell is not null && !_columns[columnIndex].IsReadOnly && !IsCellEditable(rowIndex, columnIndex);
+                        if (conditionallyReadOnly) cellBrush = Brushes.Gainsboro;
+                        drawingContext.DrawRectangle(cellBrush, gridPen, new Rect(x, y, width, RowHeight));
+                        if (_columns[columnIndex].EditorKind == MaterialsPrototypeEditorKind.CheckBox)
+                            DrawCheckBox(drawingContext, _rows[rowIndex].Cells[columnIndex] == "✓", x, y, width, RowHeight, conditionallyReadOnly ? Brushes.DimGray : textBrush);
+                        else DrawText(drawingContext, _rows[rowIndex].Cells[columnIndex], x, y, width, RowHeight, typeface, conditionallyReadOnly ? Brushes.DimGray : textBrush, dpi);
+                        if (rowIndex == _selectedRow && columnIndex == _selectedColumn)
+                            drawingContext.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(37, 99, 235)), 2), new Rect(x + 1, y + 1, Math.Max(1, width - 2), RowHeight - 2));
+                        drawnCells++;
                     }
-                    else
-                    {
-                        DrawText(drawingContext, _rows[rowIndex].Cells[columnIndex], x, y, width, RowHeight, typeface, textBrush, dpi);
-                    }
-                    if (rowIndex == _selectedRow && columnIndex == _selectedColumn)
-                    {
-                        drawingContext.DrawRectangle(
-                            null,
-                            new Pen(new SolidColorBrush(Color.FromRgb(37, 99, 235)), 2),
-                            new Rect(x + 1, y + 1, Math.Max(1, width - 2), RowHeight - 2));
-                    }
-                    drawnCells++;
                 }
+                // Header follows the same frozen/world coordinate transform as cells and hit testing.
+                for (var columnIndex = first; columnIndex <= last && columnIndex < _columns.Count; columnIndex++)
+                {
+                    var x = ColumnDisplayX(columnIndex); var width = _columnWidths[columnIndex];
+                    drawingContext.DrawRectangle(headerBrush, gridPen, new Rect(x, _verticalOffset, width, HeaderHeight));
+                    var header = _columns[columnIndex].Header + (columnIndex == _sortColumn ? (_sortAscending ? " ▲" : " ▼") : string.Empty);
+                    DrawText(drawingContext, header, x, _verticalOffset, width, HeaderHeight, headerTypeface, textBrush, dpi);
+                }
+                drawingContext.Pop();
             }
-
-            // Draw the header after the rows at the current vertical offset. The
-            // ScrollViewer translates the full surface, so this world-space offset
-            // keeps the header fixed at the top of the visible viewport.
-            for (var columnIndex = firstColumn; columnIndex <= lastColumn && columnIndex < _columns.Count; columnIndex++)
-            {
-                var x = _columnOffsets[columnIndex];
-                var width = _columnWidths[columnIndex];
-                drawingContext.DrawRectangle(headerBrush, gridPen, new Rect(x, _verticalOffset, width, HeaderHeight));
-                var header = _columns[columnIndex].Header +
-                             (columnIndex == _sortColumn ? (_sortAscending ? " ▲" : " ▼") : string.Empty);
-                DrawText(drawingContext, header, x, _verticalOffset, width, HeaderHeight, headerTypeface, textBrush, dpi);
-            }
-
-            var elapsed = Stopwatch.GetElapsedTime(started);
-            FrameRendered?.Invoke(this, new MaterialsPrototypeRenderEventArgs(
-                Math.Max(0, lastRow - firstRow),
-                Math.Max(0, lastColumn - firstColumn + 1),
-                drawnCells,
-                _horizontalOffset,
-                elapsed.TotalMilliseconds));
+            DrawPass(firstColumn, lastColumn, new Rect(_horizontalOffset + FrozenWidth, _verticalOffset,
+                Math.Max(0, _viewportWidth - FrozenWidth), _viewportHeight));
+            if (_frozenColumnCount > 0)
+                DrawPass(0, Math.Min(_frozenColumnCount, _columns.Count) - 1, new Rect(_horizontalOffset, _verticalOffset, Math.Min(FrozenWidth, _viewportWidth), _viewportHeight));
+            FrameRendered?.Invoke(this, new MaterialsPrototypeRenderEventArgs(Math.Max(0, lastRow - firstRow),
+                Math.Max(0, lastColumn - firstColumn + 1) + Math.Min(_frozenColumnCount, _columns.Count), drawnCells,
+                _horizontalOffset, Stopwatch.GetElapsedTime(started).TotalMilliseconds));
         }
 
         private int FindFirstVisibleColumn(double offset)
@@ -2219,9 +2877,13 @@ public partial class MainWindow
 
         private int FindColumnAt(double x)
         {
-            for (var index = 0; index < _columns.Count; index++)
+            var frozenHit = _frozenColumnCount > 0 && x >= _horizontalOffset && x < _horizontalOffset + FrozenWidth;
+            var logicalX = frozenHit ? x - _horizontalOffset : x;
+            var start = frozenHit ? 0 : _frozenColumnCount;
+            var end = frozenHit ? Math.Min(_frozenColumnCount, _columns.Count) : _columns.Count;
+            for (var index = start; index < end; index++)
             {
-                if (x >= _columnOffsets[index] && x < _columnOffsets[index + 1]) return index;
+                if (logicalX >= _columnOffsets[index] && logicalX < _columnOffsets[index + 1]) return index;
             }
             return -1;
         }
@@ -2230,7 +2892,9 @@ public partial class MainWindow
         {
             for (var index = 0; index < _columns.Count; index++)
             {
-                if (Math.Abs(x - _columnOffsets[index + 1]) <= 5) return index;
+                var edge = ColumnDisplayX(index) + _columnWidths[index];
+                if (index >= _frozenColumnCount && edge < _horizontalOffset + FrozenWidth) continue;
+                if (Math.Abs(x - edge) <= 5) return index;
             }
             return -1;
         }
@@ -2318,5 +2982,6 @@ public partial class MainWindow
         int RowIndex,
         int ColumnIndex,
         Rect CellBounds,
-        bool CheckBoxHit);
+        bool CheckBoxHit,
+        bool KeyboardActivation = false);
 }

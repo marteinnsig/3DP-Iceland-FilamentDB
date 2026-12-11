@@ -29,7 +29,8 @@ public sealed partial class LocalDatabase
         "Manufacturers", "BaseMaterialCatalog", "NativeMaterialManagerRows", "ThermalDeflectionMethods", "NativeSettingsRows", "DeploymentSettings", "WebsiteTemplates", "VideoIdeaQueue", "Suppliers",
         "PurchaseOrders", "PurchaseOrderLines", "InventorySpoolItems", "PurchaseDocuments", "ExperimentDefinitions", "MaterialExperiments", "ExperimentalRuns", "ExperimentalMeasurements",
         "FlexibleTestSessions", "FlexibleTestSpecimens", "CompressionMeasurementPoints", "StressRelaxationPoints", "RecoveryMeasurements", "ShoreHardnessReadings",
-        "PendulumImpactRuns", "PendulumImpactSpecimens",
+        "PendulumImpactRuns", "PendulumImpactSpecimens", "NativeTorsionMeasurements", "NativeShrinkageMeasurements",
+        "FlexuralTestMethods", "FlexuralEquipment", "FlexuralTestSeries", "FlexuralTestSpecimens", "FlexuralMeasurementPoints",
         "NativeTensileSamples", "NativeTensileResults", "NativeImpactSamples", "NativeStiffnessMeasurements", "NativeThermalDeflectionMeasurements", "NativeMeasurementNotes",
         "PrinterProfiles", "PrintJobQuotes", "UsageEvents"
     };
@@ -1035,6 +1036,9 @@ public sealed partial class LocalDatabase
             allowedMissingTables.Add("FlexibleTestSessions");
         if (snapshot.SourceSchemaVersion < 45)
             allowedMissingTables.AddRange(["PendulumImpactRuns", "PendulumImpactSpecimens"]);
+        if (snapshot.SourceSchemaVersion < 55) allowedMissingTables.Add("NativeShrinkageMeasurements");
+        if (snapshot.SourceSchemaVersion < 46) allowedMissingTables.Add("NativeTorsionMeasurements");
+        if (snapshot.SourceSchemaVersion < 47) allowedMissingTables.AddRange(["FlexuralTestMethods", "FlexuralEquipment", "FlexuralTestSeries", "FlexuralTestSpecimens", "FlexuralMeasurementPoints"]);
         var compatibleLegacyPackage =
             missingTables.Count == allowedMissingTables.Count &&
             missingTables.All(missing =>
@@ -1085,6 +1089,13 @@ public sealed partial class LocalDatabase
                             "StressRelaxationPoints" => "DR Relaxation Points",
                             "RecoveryMeasurements" => "DR Recovery Measurements",
                             "ShoreHardnessReadings" => "DR Shore Readings",
+                            "NativeShrinkageMeasurements" => "DR Shrinkage Measurements",
+                            "NativeTorsionMeasurements" => "DR Torsion Measurements",
+                            "FlexuralTestMethods" => "DR Flexural Methods",
+                            "FlexuralEquipment" => "DR Flexural Equipment",
+                            "FlexuralTestSeries" => "DR Flexural Series",
+                            "FlexuralTestSpecimens" => "DR Flexural Specimens",
+                            "FlexuralMeasurementPoints" => "DR Flexural Points",
                             "PendulumImpactRuns" => "DR Pendulum Runs",
                             "PendulumImpactSpecimens" => "DR Pendulum Specimens",
                             _ => throw new InvalidOperationException(
@@ -1111,6 +1122,9 @@ public sealed partial class LocalDatabase
                 }
             }
             EnsureThermalDeflectionMethodV1(connection, transaction);
+            EnsureFlexuralDefaultMethod(connection, transaction);
+            if (snapshot.SourceSchemaVersion < 48)
+                EnsureFlexuralExtendedCompatibility(connection, transaction);
             using (var marker = connection.CreateCommand())
             {
                 marker.Transaction = transaction;
@@ -1138,6 +1152,10 @@ public sealed partial class LocalDatabase
                 if (Convert.ToInt32(count.ExecuteScalar(), CultureInfo.InvariantCulture) != materials.Rows.Count)
                     throw new InvalidOperationException("Excel recovery Materials count verification failed.");
             }
+            // Validate domain payloads while rollback still protects the previous business state.
+            _ = ReadTorsionMeasurements(connection, transaction);
+            _ = ReadShrinkageMeasurements(connection, transaction);
+            _ = ReadFlexuralSeries(connection, transaction);
             transaction.Commit();
             committed = true;
             var postRestore = CreateConsistentDatabaseBackup("filamentdb_post_excel_restore_");
@@ -1923,6 +1941,9 @@ DROP TABLE IF EXISTS MaterialsImport;";
         command.ExecuteNonQuery();
         EnsureFlexibleTestingSchema(connection);
         EnsurePendulumImpactSchema(connection);
+        EnsureTorsionSchema(connection);
+        EnsureShrinkageSchema(connection);
+        EnsureFlexuralSchema(connection);
         EnsureNativeSettingsRowsKeySchema(connection);
         EnsureColumn(connection, "Manufacturers", "DisplayName", "TEXT");
         EnsureColumn(connection, "Manufacturers", "Country", "TEXT");
