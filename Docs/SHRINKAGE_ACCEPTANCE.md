@@ -2,7 +2,7 @@
 
 Current owner radar policy:0mm shortening=100;2mm shortening=0 (2.5% on80mm).79mm measured=50points. This supersedes older0–5% descriptions in retained historical evidence.
 
-Status: owner runtime acceptance complete2026-12-11 for FAST input, Material Detail/Compare results and the0–2mm radar; authorized for source commit/push. Canonical release is unchanged; no Production or live website publication.
+Status: owner runtime acceptance complete2026-12-11 for FAST input, Material Detail/Compare results and the0–2mm radar. Source commit a394efa is pushed to master. On explicit owner authorization, the exact accepted candidate was promoted to normal Release and the native Production website was published2026-12-11. Existing major Help/distribution closure remains separate.
 
 ## Contract
 
@@ -83,3 +83,13 @@ Radar2mm acceptance:Debug/Release PASS,0 warnings/errors; Full Data Verification
 Owner explicitly confirmed: “Ég er búinn að prófa þetta, niðurstöðurnar í Material Detail og Compare eru réttar og radar-kvarðinn er í lagi. Þú mátt commita og push'a breytingunum.” FAST input was accepted earlier. This closes the requested application input/output/radar acceptance for source commit. Earlier pending-owner notes above are historical.
 
 The accepted source commit necessarily includes the pre-existing Torsion/Flexural implementation and supporting website/CSP/test/documentation dependencies: those files were not present in HEAD, and Shrinkage completion/Compare/full verification consumes them. Unrelated AGENTS.md, README.md, WorkflowPreferencesService.cs whitespace and tmp contents remain outside this commit. No owner database, canonical seed, normal Release executable, website/FTPS, installer or update-feed publication is authorized by this source-only closure. Retained accepted candidate bytes remain unchanged. Website visual/publication and earlier major Help/distribution closure stay separately governed.
+
+## Normal Release and live website delivery — 2026-12-11
+
+Owner explicitly authorized normal Release promotion and Shrinkage website publication. Promoted54 exact accepted runtime files from `.private/shrinkage-radar2mm/candidate` to the continuing normal `App/FilamentDbApp/bin/Release/net9.0-windows` directory; predecessor files were backed up and every promoted SHA-256 verified. No rebuild or version substitution: identity remains71.0.35-SHRINKAGE-PREVIEW. Accepted DLL SHA-256:B0F4F6E79F1DCCC522AEAA00F2704980B659DA9A79D8AEC281AF8B13C9439B56.
+
+Used the application-owned current owner-data Production workflow, including automatic rebuild of all six stale public-report families, exact allowlist validation, encrypted FTPS, verified remote backup, staging and root-index-last activation. Completed21:25:20 UTC:5,213 files/257,541,259bytes; native success and public page/policy verification. Managed CSP added3 script/1 style hashes with verified backup. No raw database or disposable test measurements were published.
+
+Independent validation PASS: all5,213 local plan entries match their recorded sizes/hashes; all6 generated JavaScript blocks parse; HTTPS200 body matches local HTML exactly after reversing only validated Cloudflare email protection; all6 inline script and13 style hashes are allowed by CSP; independently downloaded material PDF matches its exact planned SHA-256. Live browser shows Shrinkage chart with0 measured materials, Shrinkage radar axis/N/A and the0–2mm reference, with no console errors/warnings. Current snapshot:275 active materials,273 public-report materials,18 measured Torsion and21 Flexural. There are currently0 actual Shrinkage measurements in the owner database; missing stays unavailable and creates no material bar.
+
+Evidence and predecessor runtime: `.private/shrinkage-live-delivery/`. Publication metadata and rollback locations remain private. Existing515/515 Full Verification, guarded CRUD/recovery and Debug/Release acceptance apply to these unchanged bytes; no new runtime behavior or tester contract was introduced by promotion/publication. `artifacts` verified empty after consumers finished. Normal Release remains runnable; installers and update feed were not changed.

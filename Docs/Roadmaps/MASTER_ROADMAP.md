@@ -2,13 +2,13 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **v71.0.35 — Torsion MPa and diameter setting, 2026-12-08**
+Last owner interaction acceptance: **71.0.35-SHRINKAGE-PREVIEW — FAST input, Material Detail/Compare and0–2mm radar, 2026-12-11**
 
-Current canonical application release: **v71.0.35 — Torsion nominal shear stress; exact accepted files promoted**
+Current normal application runtime: **71.0.35-SHRINKAGE-PREVIEW — exact owner-accepted Shrinkage files promoted2026-12-11; major version identity/distribution closure remains separate**
 
-Current roadmap increment: **v71.0.35 — owner accepted; normal Release and native live website delivery complete**
+Current roadmap increment: **Shrinkage — owner accepted; normal Release and native live website delivery complete2026-12-11**
 
-Current acceptance note: owner accepted v71.0.35 MPa results and diameter setting on 2026-12-08 and explicitly authorized normal Release/live publication. Exact accepted app files promoted; native current website/public-report package delivered with root-last activation and independent HTTPS/CSP/PDF/browser PASS. See Docs/V71_TORSION_SHEAR_ACCEPTANCE.md. Earlier major Help closure and installer/update distribution remain separate.
+Current acceptance note: owner accepted Shrinkage FAST input, Material Detail/Compare and0–2mm radar, then explicitly authorized normal Release/live publication2026-12-11. Exact accepted app files promoted; native website/public-report package delivered with verified backup/root-last activation and independent HTTPS/CSP/PDF/browser PASS. See Docs/SHRINKAGE_ACCEPTANCE.md. Earlier major Help closure and installer/update distribution remain separate.
 
 Footer correction accepted 2026-10-11: measured Tensile/Impact/Stiffness material counts; owner acceptance, Debug/Release, Help/docs and Full Verification 483/483 PASS. Evidence: Docs/MEASUREMENT_FOOTER_COUNTS_ACCEPTANCE.md.
 Next note: v70.0.0 replaces cohort-relative impact scoring with versioned references and explicit coverage.
@@ -27,11 +27,11 @@ This file is the canonical strategic roadmap. Completed build details belong in
 
 Owner input acceptance recorded2026-12-11: Shrinkage FAST typing works correctly. **Presentation follow-up — owner accepted2026-12-11:** prominent structured General results, dedicated Mechanical Shrinkage card, Charts score card, and missing Torsion/Flexural Compare evidence. Completion: Debug/Release, deterministic consumer/selection/missing-zero verification, disposable runtime acceptance and owner visual review; accepted input remains unchanged.
 
-Dedicated next-major theme; numeric identity remains reserved pending existing closure. Canonical accepted release remains unchanged.
+Dedicated next-major theme; numeric identity remains reserved pending existing closure. Owner authorized exact accepted Shrinkage candidate promotion to normal Release and native live website delivery on2026-12-11; identity remains71.0.35-SHRINKAGE-PREVIEW. This does not close earlier major Help/distribution work.
 
 1. **Foundation and FAST entry — owner accepted2026-12-11:** fixed 80 mm reference, five measured lengths, signed shrinkage percentage, sample SD, CV and Tensile count-based confidence; atomic SQLite persistence, migration and recovery. Completion: deterministic verification and owner single-click typing, Tab/Shift+Tab and arrow acceptance.
 2. **Application integration — owner accepted2026-12-11:** details, analytics radar (0mm shortening = 100; 2mm = 0; clamped), In Shrinkage, completion, filters, exports and active-material footer. Completion: data verification and owner review; eight required ordinary modules, Flexible additionally requires Shrinkage alongside Shore/compression.
-3. **Website and acceptance — implemented, final acceptance pending:** measured-only bars, radar, details, synchronized Help and automated acceptance. Completion: Debug/Release, Full Data Verification and owner app/preview acceptance. Production/live publication remains separately guarded.
+3. **Website and accepted-byte delivery — complete2026-12-11:** measured-only bars, radar, details, synchronized Help and automated acceptance. Owner accepted app/input/results/radar; Debug/Release,515/515 Full Verification and guarded CRUD/recovery PASS. On explicit owner authorization,54 exact runtime files promoted to normal Release and native Production published5,213 allowlisted files with remote backup/root-last activation. Independent HTTPS/CSP/PDF/browser PASS. Snapshot275 active/273 public-report materials and0 real Shrinkage measurements; missing stays unavailable. See Docs/SHRINKAGE_ACCEPTANCE.md. Earlier major Help/distribution closure remains separate.
 
 ## Complete — Base materials website reference (owner accepted and published 2026-12-09)
 
