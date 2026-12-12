@@ -76,7 +76,7 @@ public static class FlexuralWebsiteExportService
         return new
         {
             specimenNumber = specimen.SpecimenNumber, outcome = series.Method.MethodVersion == "1.1" ? FlexuralObservationService.DisplayStatus(specimen, series.Equipment, series.Method) : specimen.Outcome.ToString(), excluded = specimen.IsExcluded,
-            peakConfirmed = series.Method.MethodVersion == "1.1" && specimen.PeakConfirmed,
+            peakConfirmed = series.Method.MethodVersion == "1.1" && result.ConfirmedPeakStressMPa.HasValue,
             estimatedModulusMPa = result.EstimatedModulusMPa, referenceStressMPa = result.ReferenceStressMPa,
             referenceStrainPercent = result.ReferenceStrainPercent, maximumMeasuredStressMPa = result.MaximumMeasuredStressMPa,
             deflectionAtMaximumForceMm = result.DeflectionAtMaximumForceMm, strainAtMaximumForcePercent = result.StrainAtMaximumForcePercent,

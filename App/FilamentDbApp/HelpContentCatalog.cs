@@ -200,7 +200,7 @@ internal static class HelpContentCatalog
             Variant / Finish, Reinforcement and Color are editable text. Category is derived/read-only. Public reports and Public test
             details are independent checkboxes: the first controls linked public report artifacts, the second permits eligible raw test
             detail. Manufacturer Website and YouTube Review URL accept reviewed URLs. Video, Tested Status and In Tensile/Impact/
-            Stiffness/Heat/Izod/Charpy/Torsion/Flexural/Flexible are read-only state. In Heat is Yes only while the Material ID has a valid Heat Deflection result.
+            Stiffness/Heat/Izod/Charpy/Torsion/Flexural/Shrinkage/Flexible are read-only state. In Heat is Yes only while the Material ID has a valid Heat Deflection result.
             In Flexible is Yes only when a linked Flexible specimen has at least one factual compression, relaxation, recovery or Shore
             measurement; an empty prepared row is not enough. For In Flexible = Yes, Tested Status requires valid saved Shore hardness (A or D), compression force and Shrinkage results: all three give Fully tested, one or two give Partially tested, none gives Not tested. Other materials are Not tested with
             zero Tensile/Stiffness/Heat/Izod/Charpy/Torsion/Flexural/Shrinkage tests, Partially tested with one to seven, and Fully tested only with all eight. Legacy Impact does not contribute to completion.
@@ -208,7 +208,7 @@ internal static class HelpContentCatalog
             blank and NB alone do not qualify. In Torsion requires at least one valid numeric torque reading in either Flat or Upright,
             including measured zero. In Flexural requires a valid numeric result from any non-development series, independent of selected
             history and provisional publication approval. NotTested attempts and notes alone do not qualify. Presence does not require all
-            five specimens and does not approve publication. The Module filter includes Torsion and Flexural. Material Detail and descriptive
+            five specimens and does not approve publication. The Module filter includes Torsion, Flexural and Shrinkage. Material Detail and descriptive
             CSV/report and website completion coverage use the same material-specific status; these coverage fields do not change Overall rating weights. Adding
             or clearing a qualifying result refreshes its membership field. Notes is editable multiline content.
             Website Display Name, Material Key and Validation are
@@ -219,10 +219,13 @@ internal static class HelpContentCatalog
 
             Default column order
             The default begins with identity and test status, then Notes, website identity/media, spool and price facts, inventory,
-            purchase evidence, publication choices and internal metadata. Existing saved user layouts keep their own width/order until
-            Reset Columns is explicitly accepted. All 58 Materials columns remain visible and unfrozen; layout never changes canonical
+            purchase evidence, publication choices and internal metadata. Existing saved user layouts keep unrelated widths/order;
+            the Shrinkage upgrade inserts In Shrinkage after In Flexural once, including layouts saved before Shrinkage existed.
+            Reset Columns requires explicit acceptance. All 59 Materials columns remain visible and unfrozen; layout never changes canonical
             data, report/PDF fields or website-export fields. In Flexible appears immediately after In Heat; In Torsion and In Flexural
-            are read-only module-presence columns beside the other membership fields.
+            are read-only module-presence columns beside the other membership fields. In Shrinkage is Yes after at least one valid
+            measured length, including 80 mm (zero shrinkage). Ordinary Fully tested requires Shrinkage and the other seven required
+            modules; Flexible requires valid Shore, target-meeting compression and Shrinkage. Missing Shrinkage keeps either incomplete.
 
             Inventory and purchase-evidence cells
             Spool Weight g / spool and Remaining Weight g / spool are grams; Remaining cannot exceed spool weight. Manufacturer SKU,
@@ -1112,9 +1115,10 @@ internal static class HelpContentCatalog
             """
             Open Navigate > Measurements & Testing > Flexural Measurements. Use the table directly:
             each material has Sample1–5 on the same row, followed by calculated statistics and statuses.
+            Narrow gray dividers separate all sample groups, including saved older layouts; dividers are skipped by keyboard navigation.
             No toolbar, options, Details window, Results subpage, inner tabs or manual create/copy/select
-            step is required. Existing record selection, stored history, method snapshots and calculations
-            remain unchanged; distinct tests are not joined. Historical data remains supported for recovery.
+            step is required. Existing record selection, stored history, method snapshots and engineering formulas
+            remain preserved; distinct tests are not joined. Completed-maximum qualification is described below.
 
             Click an editable numeric cell once and type. After Tab/Shift+Tab or an arrow move,
             the next editable cell must accept typing immediately, without waiting on a blue selected cell.
@@ -1133,18 +1137,22 @@ internal static class HelpContentCatalog
             from nominal End20mm. A valid End F commit accepts its available nominal endpoint; untouched
             defaults never create an attempt or result. No setting moves equipment or establishes a safe limit.
 
-            Each sample records first/second/reference force, Max D/F, explicit Peak, End F and Break D/F.
+            Each sample records first/second/reference force, Max D/F, End F and Break D/F. There is no Peak checkbox.
             Automatic status describes valid readings: fracture evidence gives Fractured, a valid endpoint
-            pair Completed, reference forces Tested, partial In progress, none Not tested. Target/termination
+            pair or complete accepted Max D/F pair Completed, reference forces Tested, partial In progress, none Not tested. Target/termination
             classifications use the saved versioned analysis. Break fields accept fracture-first entry.
             Modulus appears from valid accepted F1/F2; CV/SD require two valid modulus pairs. Singleton
             spread says Needs 2 samples; zero-mean CV is undefined. Counts are metric-specific, never
             the number of visible input slots. Missing/invalid/excluded results are unavailable, never zero.
 
-            Peak means a genuine observed maximum followed by falling force during continued loading,
-            or applicable established fracture evidence; pausing or stopping while force rises is not Peak.
-            It is manual and never gates modulus/CV or maximum measured stress. Strength requires valid
-            consistent genuine maximum and accepted Max D regardless3.5%; Stress@3.5 is independent,
+            Enter Max F and its actual Max D for a completed test: committing either Max field declares the completed maximum,
+            and a valid consistent pair supplies Strength without a separate approval. Leave the pair blank for an unfinished test.
+            Max D is where Max F occurred, not automatically the end or fracture position. When the maximum occurs at fracture,
+            Max F/Break F and Max D/Break D may match; Break F is the instantaneous force before fracture, never the residual after.
+            Missing/invalid Max fields leave Strength unavailable without blocking valid modulus/CV or maximum measured stress.
+            Untouched historical confirmed maxima retain results; old unconfirmed readings are not promoted on load. To declare
+            a historical v1.1 completed maximum, retype and commit its actual Max D or Max F in this table. Clearing either field removes its qualification.
+            Strength requires a valid consistent maximum and accepted Max D regardless3.5%; Stress@3.5 is independent,
             Extended Peak is the informational above3.5% subset. Different valid populations may give
             different means. Maximum measured stress uses the highest valid instantaneous force; inconsistent
             declared Max F stays raw with a warning and cannot establish peak/location qualification.

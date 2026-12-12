@@ -90,11 +90,9 @@ public partial class MainWindow
         var columns = BuildFastMeasurementIdentityColumns();
         for (var i = 1; i <= 5; i++)
         {
-            columns.Add(FastMeasurementColumn($"Sample {i}", 25, null, true, FastGridCellKind.Spacer));
+            columns.Add(FastMeasurementColumn($"Sample {i}", 12, null, true, FastGridCellKind.Spacer));
             foreach (var (name, property) in new[] { (FlexuralEntryPresentationService.ForceHeader(headerMethod, "F1"), "F1"), (FlexuralEntryPresentationService.ForceHeader(headerMethod, "F2"), "F2"), (FlexuralEntryPresentationService.ForceHeader(headerMethod, "RefF"), "RefF"), ("Max D mm", "MaxD"), ("Max F N", "MaxF") })
                 columns.Add(FastMeasurementColumn($"S{i} {name}", property is "F1" or "F2" or "RefF" ? 96 : 78, $"S{i}_{property}", false) with { ToolTipText = FlexuralFieldHelp(property) });
-            columns.Add(new MaterialsPrototypeColumn($"S{i} Peak", 65, $"S{i}_PeakConfirmed", false,
-                MaterialsPrototypeEditorKind.CheckBox, [], ToolTipText: FlexuralFieldHelp("PeakConfirmed")));
             foreach (var (name, property) in new[] { (FlexuralEntryPresentationService.ForceHeader(headerMethod, "StopF"), "StopF"), ("Break D mm", "BreakD"), ("Break F N", "BreakF") })
                 columns.Add(FastMeasurementColumn($"S{i} {name}", property == "StopF" ? 135 : 80, $"S{i}_{property}", false) with { ToolTipText = FlexuralFieldHelp(property) });
         }
@@ -122,13 +120,37 @@ public partial class MainWindow
             series.Method.MaxExtendedDisplacementMm != headerMethod.MaxExtendedDisplacementMm))
             headerMethod = headerMethod with { MaxExtendedDisplacementMm = null };
         var defaults = BuildFlexuralColumns(headerMethod);
-        var arranged = ApplyFastMaterialsLayout(defaults, _workflowPreferencesService.GetFastGridLayout(FlexuralLayoutPreferenceKey));
-        // The three frozen identifiers remain the canonical prefix even when users arrange other columns.
+        var saved = _workflowPreferencesService.GetFastGridLayout(FlexuralLayoutPreferenceKey);
+        var arranged = ArrangeFlexuralSampleGroups(defaults, saved);
+        var normalized = arranged.Select((column, index) => new WorkflowColumnLayout(PrototypeColumnKey(column), column.Width, index)).ToList();
+        if (!saved.SequenceEqual(normalized)) _workflowPreferencesService.SetFastGridLayout(FlexuralLayoutPreferenceKey, normalized);
+        return arranged;
+    }
+
+    private static List<MaterialsPrototypeColumn> ArrangeFlexuralSampleGroups(
+        List<MaterialsPrototypeColumn> defaults, IReadOnlyList<WorkflowColumnLayout> savedLayout)
+    {
+        var liveKeys = defaults.Select(PrototypeColumnKey).ToHashSet(StringComparer.Ordinal);
+        var retainedLayout = savedLayout.Where(item => liveKeys.Contains(item.Key))
+            .OrderBy(item => item.DisplayIndex).Select((item, index) => item with { DisplayIndex = index }).ToList();
+        var arranged = ApplyFastMaterialsLayout(defaults, retainedLayout);
+        // Sample groups are atomic. Old saved layouts could place their spacer columns
+        // elsewhere or stretch them; keep each gray boundary attached to its sample.
         var frozen = defaults.Take(3).Select(PrototypeColumnKey).ToHashSet(StringComparer.Ordinal);
         var statuses = defaults.TakeLast(5).Select(PrototypeColumnKey).ToHashSet(StringComparer.Ordinal);
-        return defaults.Take(3).Select(column => arranged.First(item => PrototypeColumnKey(item) == PrototypeColumnKey(column)))
-            .Concat(arranged.Where(column => !frozen.Contains(PrototypeColumnKey(column)) && !statuses.Contains(PrototypeColumnKey(column))))
-            .Concat(defaults.TakeLast(5).Select(column => arranged.First(item => PrototypeColumnKey(item) == PrototypeColumnKey(column)))).ToList();
+        var result = defaults.Take(3).Select(column => arranged.First(item => PrototypeColumnKey(item) == PrototypeColumnKey(column))).ToList();
+        result.AddRange(arranged.Where(column => !frozen.Contains(PrototypeColumnKey(column)) &&
+            column.CellKind is not (FastGridCellKind.Computed or FastGridCellKind.Spacer) &&
+            !TryFlexuralSpecimenProperty(column.PropertyName, out _, out _)));
+        for (var sample = 1; sample <= 5; sample++)
+        {
+            result.Add(defaults.Single(column => column.CellKind == FastGridCellKind.Spacer && column.Header == $"Sample {sample}"));
+            result.AddRange(arranged.Where(column => TryFlexuralSpecimenProperty(column.PropertyName, out var number, out _) &&
+                number == sample && !statuses.Contains(PrototypeColumnKey(column))));
+        }
+        result.AddRange(arranged.Where(column => column.CellKind == FastGridCellKind.Computed));
+        result.AddRange(defaults.TakeLast(5).Select(column => arranged.First(item => PrototypeColumnKey(item) == PrototypeColumnKey(column))));
+        return result;
     }
 
     private static string FlexuralFieldHelp(string property) => property switch
@@ -138,13 +160,12 @@ public partial class MainWindow
         "RefD" => "Actual displacement at the approximately 3.5% strain reference. Clear Ref D/F if fracture prevented reaching it. This is independent of maximum and fracture positions.",
         "RefF" => "Instantaneous force at Ref D, in N. It is not automatically maximum or fracture force.",
         "MaxD" => "Actual displacement where the highest recorded force occurred. Never substitute reference/end/break displacement without confirming that the maximum occurred there. Missing Max D does not invalidate valid Max F.",
-        "MaxF" => "Highest measured force during the valid interval, in N. A measured maximum alone does not confirm a genuine peak.",
+        "MaxF" => "Highest measured force for the completed test, in N. Enter Max F and its actual Max D to include the completed maximum in Strength; no separate Peak checkbox is required. Leave the pair blank for an unfinished test. Untouched historical unconfirmed readings retain their old qualification until a Max field is committed here.",
         "StopD" => "Actual final loading-point displacement, in mm, independent of reference, maximum and fracture positions. Extended analysis can retain a known final point before a later fracture; older snapshots retain their non-fracture endpoint meaning. Status is automatic; no peak is inferred.",
         "StopF" => "Instantaneous force at the final recorded loading point, in N. Extended analysis can retain this point before a later fracture. A force commit accepts the saved nominal End D when available; actual displacement overrides remain in their saved historical record. It never invents a missing position or replaces maximum/fracture readings. Leave blank if not captured.",
-        "PeakConfirmed" => "Select when the force has reached a genuine maximum and subsequently decreased during continued loading, or when fracture establishes the maximum. Do not select if the test was stopped while the force was still increasing.",
         "BreakD" => "Actual fracture displacement in mm. An applicable valid fracture reading automatically determines Fractured status. Keep it even when pre-fracture force could not be captured.",
         "BreakF" => "Force immediately BEFORE fracture, in N. An applicable valid fracture reading automatically determines Fractured status. Leave blank if not captured. Never use residual force after fracture.",
-        "Outcome" => "Read-only status from recorded observations: valid F1/F2/reference forces establish Tested; a valid non-fracture End D/F pair establishes Completed; applicable valid Break D/F establishes Fractured. Missing readings remain missing. No force automatically confirms a genuine peak. Historical v1.0 outcomes remain retained.",
+        "Outcome" => "Read-only status from recorded observations: valid F1/F2/reference forces establish Tested; a completed Max F/Max D pair or valid non-fracture End D/F pair establishes completion; applicable valid Break D/F establishes Fractured. Missing readings remain missing. Historical records retain their recorded contract.",
         _ => "Actual measured value; blank means unavailable."
     };
 
@@ -194,7 +215,7 @@ public partial class MainWindow
         if (field is "F1" or "F2" or "MaxF") return true;
         if (method.MethodVersion != "1.1") return false;
         if (field is "BreakD" or "BreakF") return true;
-        return field is "RefF" or "MaxD" or "StopF" or "PeakConfirmed";
+        return field is "RefF" or "MaxD" or "StopF";
     }
 
     private List<MaterialsPrototypeRow> BuildFlexuralRows(IReadOnlyList<MaterialsPrototypeColumn> columns)
@@ -298,7 +319,7 @@ public partial class MainWindow
             return value switch
             {
                 double numeric => numeric.ToString(fieldName.EndsWith("F", StringComparison.Ordinal) || fieldName is "F1" or "F2" ? "0.##" : "0.00", CultureInfo.CurrentCulture),
-                bool confirmed => confirmed ? "✓" : "□", _ => value?.ToString() ?? ""
+                _ => value?.ToString() ?? ""
             };
         }
         if (series is null) return property is "ModulusCount" or "FractureCount" ? "0" : PrototypeCellText(row.Material, property);
@@ -357,15 +378,15 @@ public partial class MainWindow
                         ? "Historical fracture readings are retained in their saved historical record; fields outside that recorded method remain read-only."
                         : "Historical v1.0 retains its original fields in their saved historical record; fields outside that recorded method remain read-only.");
                 var field = typeof(FlexuralSpecimen).GetProperty(fieldName) ?? throw new InvalidOperationException("Unknown specimen field.");
-                if (field.PropertyType == typeof(bool))
-                {
-                    if (change.NewValue is not ("✓" or "□")) throw new InvalidOperationException("Use the checkbox to confirm or clear this field.");
-                    field.SetValue(specimen, change.NewValue == "✓");
-                }
-                else field.SetValue(specimen, ParseFlexuralOptionalNumber(change.NewValue));
+                field.SetValue(specimen, ParseFlexuralOptionalNumber(change.NewValue));
+                // Fracture-first readings establish applicability before their position
+                // provenance is accepted. Maximum entry is qualified only afterwards.
                 if (candidate.Method.MethodVersion == "1.1")
                     FlexuralObservationService.ApplyCommittedReadings(specimen, candidate.Equipment, candidate.Method);
                 FlexuralPositionAcceptanceService.ApplyCommittedEdit(specimen, candidate.Method, fieldName, candidate.Equipment);
+                FlexuralMaximumEntryService.ApplyCommittedEdit(specimen, candidate.Method, fieldName, candidate.Equipment);
+                if (candidate.Method.MethodVersion == "1.1")
+                    FlexuralObservationService.ApplyCommittedReadings(specimen, candidate.Equipment, candidate.Method);
                 candidate.SeriesStatus = "In progress";
                 // Editing previously approved data always requires fresh publication review.
                 candidate.PublicationApproved = false;
@@ -430,9 +451,11 @@ public partial class MainWindow
     private bool VerifyFlexuralInputContract()
     {
         var columns = BuildFlexuralColumns();
-        return columns.Count == 85 && columns.Count(column => !column.IsReadOnly) == 45 &&
-            columns.Skip(59).Take(21).Select(column => column.PropertyName).SequenceEqual(new[] { "Modulus", "Strength", "EndpointStress", "MaximumStress", "ExtendedPeakStress", "MaximumDeflection", "MaximumStrain", "BreakStress", "BreakStrain", "StopDeflection", "StopStress", "StopStrain", "FinalForceAtLimit", "LoadRetentionAtLimit", "SurvivalRatePercent", "ModulusCv", "ModulusCount", "FractureCount", "FractureRate", "ConfirmedPeakRate", "Quality" }) &&
-            columns.Skip(59).All(column => column.IsReadOnly) &&
+        return columns.Count == 80 && columns.Count(column => !column.IsReadOnly) == 40 &&
+            columns.Skip(54).Take(21).Select(column => column.PropertyName).SequenceEqual(new[] { "Modulus", "Strength", "EndpointStress", "MaximumStress", "ExtendedPeakStress", "MaximumDeflection", "MaximumStrain", "BreakStress", "BreakStrain", "StopDeflection", "StopStress", "StopStrain", "FinalForceAtLimit", "LoadRetentionAtLimit", "SurvivalRatePercent", "ModulusCv", "ModulusCount", "FractureCount", "FractureRate", "ConfirmedPeakRate", "Quality" }) &&
+            columns.Skip(54).All(column => column.IsReadOnly) &&
+            !columns.Any(column => column.EditorKind == MaterialsPrototypeEditorKind.CheckBox || column.PropertyName?.EndsWith("_PeakConfirmed", StringComparison.Ordinal) == true) &&
+            VerifyFlexuralSampleGroupLayout(columns) &&
             columns.TakeLast(5).Select(column => column.PropertyName).SequenceEqual(Enumerable.Range(1, 5).Select(number => $"S{number}_Outcome")) &&
             columns.Single(column => column.PropertyName == "S1_F1").Header == "S1 N 0,5mm" &&
             columns.Single(column => column.PropertyName == "S1_F2").Header == "S1 N 1,5mm" &&
@@ -451,5 +474,36 @@ public partial class MainWindow
             _flexuralView is not null && AutomationProperties.GetAutomationId(_flexuralView) == "FlexuralMeasurementsGrid" &&
             MaterialsRenderingPrototypeView.RunEditorFocusContractVerification() && MaterialsRenderingPrototypeView.RunFlexibleNavigationContractVerification() &&
             MaterialsRenderingPrototypeView.RunConditionalReadOnlyContractVerification() && MaterialsRenderingPrototypeView.RunFrozenWorkflowContractVerification();
+    }
+
+    private static bool VerifyFlexuralSampleGroupLayout(List<MaterialsPrototypeColumn> columns)
+    {
+        // Reproduce old layouts with misplaced/resized spacers and retired checkbox keys.
+        var saved = columns.Where(column => column.CellKind != FastGridCellKind.Spacer)
+            .Select((column, index) => new WorkflowColumnLayout(PrototypeColumnKey(column), column.Width + 7, index)).ToList();
+        for (var sample = 1; sample <= 5; sample++)
+        {
+            saved.Insert(sample, new WorkflowColumnLayout($"binding:S{sample}_PeakConfirmed", 65, sample));
+            saved.Add(new WorkflowColumnLayout($"header:Sample {sample}", sample * 100, saved.Count));
+        }
+        saved = saved.Select((item, index) => item with { DisplayIndex = index }).ToList();
+        var arranged = ArrangeFlexuralSampleGroups(columns, saved);
+        if (arranged.Count != columns.Count || arranged.Select(PrototypeColumnKey).Distinct().Count() != columns.Count)
+            return false;
+        for (var sample = 1; sample <= 5; sample++)
+        {
+            var start = arranged.FindIndex(column => column.Header == $"Sample {sample}");
+            if (start < 0 || arranged[start].CellKind != FastGridCellKind.Spacer || arranged[start].Width != 12 ||
+                !arranged[start].IsReadOnly || arranged[start].PropertyName is not null) return false;
+            var fields = arranged.Skip(start + 1).Take(8).ToList();
+            if (fields.Any(column => !TryFlexuralSpecimenProperty(column.PropertyName, out var number, out _) ||
+                number != sample || column.IsReadOnly)) return false;
+            if (sample < 5 && arranged[start + 9].Header != $"Sample {sample + 1}") return false;
+        }
+        if (arranged.Where(column => column.CellKind != FastGridCellKind.Spacer).Any(column =>
+                column.Width != columns.Single(original => PrototypeColumnKey(original) == PrototypeColumnKey(column)).Width + 7))
+            return false;
+        var nextLayout = arranged.Select((column, index) => new WorkflowColumnLayout(PrototypeColumnKey(column), column.Width, index)).ToList();
+        return ArrangeFlexuralSampleGroups(columns, nextLayout).SequenceEqual(arranged);
     }
 }

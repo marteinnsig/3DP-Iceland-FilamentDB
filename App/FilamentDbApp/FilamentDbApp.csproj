@@ -11,7 +11,7 @@
     <Version>71.0.35</Version>
     <AssemblyVersion>71.0.35.0</AssemblyVersion>
     <FileVersion>71.0.35.0</FileVersion>
-    <InformationalVersion>71.0.35-SHRINKAGE-PREVIEW</InformationalVersion>
+    <InformationalVersion>71.0.35-FLEXURAL-PREVIEW</InformationalVersion>
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <Copyright>Copyright © 2026 Marteinn Sigurðsson / 3DPIceland Labs</Copyright>
   </PropertyGroup>

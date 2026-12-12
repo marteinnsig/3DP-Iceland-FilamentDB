@@ -1,4 +1,5 @@
 using FilamentDbApp.Models;
+using FilamentDbApp.Services.Calculations;
 using FilamentDbApp.Services.Website;
 using System.Text.Json;
 
@@ -32,6 +33,14 @@ public static class FlexuralExtendedIntegrationVerification
         using var unconfirmed = JsonDocument.Parse(JsonSerializer.Serialize(FlexuralWebsiteExportService.Build("PUBLIC-FLEX", [series])));
         if (unconfirmed.RootElement.GetProperty("extendedFlexuralPeakStressMPa").GetProperty("mean").ValueKind != JsonValueKind.Null ||
             unconfirmed.RootElement.GetProperty("flexuralStrengthMPa").GetProperty("mean").ValueKind != JsonValueKind.Null) return false;
+        FlexuralMaximumEntryService.ApplyCommittedEdit(specimen, series.Method, "MaxF", series.Equipment);
+        using var completed = JsonDocument.Parse(JsonSerializer.Serialize(FlexuralWebsiteExportService.Build("PUBLIC-FLEX", [series], true)));
+        if (specimen.PeakConfirmed || Math.Abs(completed.RootElement.GetProperty("flexuralStrengthMPa").GetProperty("mean").GetDouble() - 82.8) > 1e-7 ||
+            !completed.RootElement.GetProperty("specimens")[0].GetProperty("peakConfirmed").GetBoolean()) return false;
+        specimen.MaxD = null;
+        using var cleared = JsonDocument.Parse(JsonSerializer.Serialize(FlexuralWebsiteExportService.Build("PUBLIC-FLEX", [series], true)));
+        if (cleared.RootElement.GetProperty("flexuralStrengthMPa").GetProperty("mean").ValueKind != JsonValueKind.Null ||
+            cleared.RootElement.GetProperty("specimens")[0].GetProperty("peakConfirmed").GetBoolean()) return false;
         series.IsDevelopment = true;
         return FlexuralWebsiteExportService.Build("PUBLIC-FLEX", [series]) is null;
     }
@@ -47,7 +56,7 @@ public static class FlexuralExtendedIntegrationVerification
         if (stream is null) return false;
         using var reader = new System.IO.StreamReader(stream);
         var html = reader.ReadToEnd();
-        return new[] { "2252.8", "82.8", "6.73828125", "Peak Confirmed", "nominal engineering", "Provisional", "Version 1.0", "Version 1.1",
+        return new[] { "2252.8", "82.8", "6.73828125", "no checkbox", "nominal engineering", "Provisional", "Version 1.0", "Version 1.1",
                 "regardless of the 3.5% reference strain" }
             .All(marker => text.Contains(marker, StringComparison.Ordinal)) &&
             new[] { "methodology-flexural", "Extended Flexural Testing", "not measured data", "Max D/F", "Break D/F", "physical validation pending",

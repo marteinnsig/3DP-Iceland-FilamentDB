@@ -2,13 +2,13 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-SHRINKAGE-PREVIEW — FAST input, Material Detail/Compare and0–2mm radar, 2026-12-11**
+Last owner interaction acceptance: **71.0.35-FLEXURAL-PREVIEW — completed-maximum input and gray sample boundaries, 2026-12-12**
 
-Current normal application runtime: **71.0.35-SHRINKAGE-PREVIEW — exact owner-accepted Shrinkage files promoted2026-12-11; major version identity/distribution closure remains separate**
+Current normal application runtime: **71.0.35-FLEXURAL-PREVIEW — exact owner-accepted54-file runtime promoted2026-12-12; major identity/distribution closure remains separate**
 
-Current roadmap increment: **Shrinkage — owner accepted; normal Release and native live website delivery complete2026-12-11**
+Current roadmap increment: **Flexural completed-maximum entry and sample boundaries — owner accepted and normal Release delivered2026-12-12**
 
-Current acceptance note: owner accepted Shrinkage FAST input, Material Detail/Compare and0–2mm radar, then explicitly authorized normal Release/live publication2026-12-11. Exact accepted app files promoted; native website/public-report package delivered with verified backup/root-last activation and independent HTTPS/CSP/PDF/browser PASS. See Docs/SHRINKAGE_ACCEPTANCE.md. Earlier major Help closure and installer/update distribution remain separate.
+Current acceptance note: owner accepted no-checkbox Flexural input and gray sample boundaries, then explicitly authorized normal Release/commit/push2026-12-12. Exact retained files promoted with backup/hash parity; Debug/Release,515/515 Full Verification and guarded CRUD/recovery PASS. See Docs/FLEXURAL_COMPLETED_MAXIMUM_ACCEPTANCE.md. Latest website delivery remains the separately authorized Shrinkage snapshot2026-12-11; earlier major Help and installer/update distribution closure remains separate.
 
 Footer correction accepted 2026-10-11: measured Tensile/Impact/Stiffness material counts; owner acceptance, Debug/Release, Help/docs and Full Verification 483/483 PASS. Evidence: Docs/MEASUREMENT_FOOTER_COUNTS_ACCEPTANCE.md.
 Next note: v70.0.0 replaces cohort-relative impact scoring with versioned references and explicit coverage.
@@ -22,6 +22,8 @@ This file is the canonical strategic roadmap. Completed build details belong in
 `Reports/VERIFICATION_HISTORY.md`.
 
 ## Active — Shrinkage measurement foundation (owner requested 2026-12-11)
+
+**Materials saved-layout follow-up — software verified, owner read-only review pending2026-12-11:** migrate already-current v4 Materials layouts so In Shrinkage appears after In Flexural, preserving unrelated order/widths. Confirm existing eight-module Tested Status against missing/present Shrinkage. Completion: deterministic upgrade/idempotence/persistence checks, Debug/Release, disposable Full Verification and owner read-only Materials acceptance. No editor, measurement or score changes.
 
 **Radar-reference correction — owner accepted2026-12-11:** fixed80mm model;0mm shortening=100points,2mm shortening=0points (2.5%), linear/clamped. Apply one shared policy to app/website/report projections and update displayed references, stale-template upgrade and deterministic acceptance. Percent measurements, SD/CV, confidence and saved raw lengths remain unchanged. Completion: Debug/Release, numerical/presentation tests, disposable Full Verification/CRUD and owner visual review.
 
@@ -4050,3 +4052,10 @@ Flexible membership selects a two-test completion rule: valid saved Shore A/D an
 ## Shrinkage source acceptance receipt — 2026-12-11
 
 Owner accepted FAST input, General/Mechanical/Charts/Compare results and0–2mm radar, and explicitly authorized commit/push. Application source acceptance is complete; website generation is implemented and automatically verified, while live website visual/publication and earlier parent-major Help/distribution closure remain separately governed. No canonical accepted release is renumbered or normal Release promoted in this Git workflow. See Docs/SHRINKAGE_ACCEPTANCE.md.
+
+## Complete — Flexural completed-maximum entry and sample separators (owner2026-12-12)
+
+1. **Contract and retirement — owner accepted2026-12-12:** remove the Peak checkbox and its independent approval gate from current Flexural entry. Recorded complete Max F/Max D owns the maximum/strength result; blank/invalid and explicit interrupted historical records stay unavailable. Preserve supported historical raw data and compatibility provenance. Trace calculations/statistics/detail/reports/website, tester and Help; retire obsolete checkbox handlers and tests. Completion: deterministic result/missing/zero/history/persistence verification and guarded disposable CRUD.
+2. **Grouped layout and acceptance — owner accepted2026-12-12:** consistent narrow gray separators between all five sample groups, including saved user layouts; reuse canonical FAST navigation and preserve unrelated widths. Completion: Debug/Release, Help/static gates, Full Verification and owner typing/Tab/Shift+Tab/arrows plus visual separator acceptance. No live publication or owner measurement edits.
+
+Flexural delivery receipt2026-12-12: owner input/separator acceptance and explicit Release/commit/push authorization received. Exact54-file retained candidate promoted to normal Release with predecessor backup and hash parity; Debug/Release,515/515 Full Verification, guarded CRUD/restart/exact recovery and Help/website contracts PASS. Identity71.0.35-FLEXURAL-PREVIEW; no accepted major renumbering, live website, installer or update-feed publication. See Docs/FLEXURAL_COMPLETED_MAXIMUM_ACCEPTANCE.md. Earlier major Help/distribution closure remains separate.

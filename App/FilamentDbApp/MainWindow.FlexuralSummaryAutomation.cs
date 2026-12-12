@@ -137,32 +137,46 @@ public partial class MainWindow
                 clearedTerminalSummary.StopStress.Count != 0 || clearedTerminalSummary.StopStrain.Count != 0 ||
                 clearedTerminalSummary.StopDeflection.Count != 0 || clearedTerminal.MaxD is not null || clearedTerminal.PeakConfirmed)
                 throw new InvalidOperationException("Clearing terminal readings failed to restore Tested without terminal results.");
+            if (columns.Any(column => column.PropertyName?.EndsWith("_PeakConfirmed", StringComparison.Ordinal) == true))
+                throw new InvalidOperationException("Retired Peak checkbox is still exposed in the shared entry surface.");
+            var beforeMaximum = FlexuralStatisticsService.Summarize(ActiveFlexuralSeries(materialId)!);
             CommitText("S2_MaxD", "8");
+            if (FlexuralStatisticsService.Summarize(ActiveFlexuralSeries(materialId)!).ConfirmedStrength.Count != 0)
+                throw new InvalidOperationException("A maximum position alone must not fabricate completed-maximum strength.");
             CommitText("S2_MaxF", "50");
-            var withoutPeak = FlexuralStatisticsService.Summarize(ActiveFlexuralSeries(materialId)!);
-            if (withoutPeak.ConfirmedStrength.Count != 0 || withoutPeak.MaximumStress.Count < 2)
-                throw new InvalidOperationException("Unconfirmed maxima must not become Flexural Strength.");
-            if (!view.NavigateToProperty(materialId, "S2_PeakConfirmed", focusEditor: false))
-                throw new InvalidOperationException("Shared peak checkbox is unavailable.");
-            var surface = typeof(MaterialsRenderingPrototypeView).GetField("_surface", flags)!.GetValue(view)!;
-            var toggle = surface.GetType().GetMethod("ToggleCurrentCheckBox", flags)!;
-            toggle.Invoke(surface, null);
-            var withPeak = FlexuralStatisticsService.Summarize(ActiveFlexuralSeries(materialId)!);
-            if (withPeak.ConfirmedStrength.Count != 1 || !Near(withPeak.ConfirmedStrength.Mean, 30) ||
-                !Near(withPeak.ExtendedPeakStress.Mean, 30) || withPeak.OriginalScopeStrength.Count != 0 ||
-                Cell("Strength") != FlexuralEntryPresentationService.Mean(withPeak.ConfirmedStrength) ||
-                withPeak.Modulus != withoutPeak.Modulus || withPeak.EndpointStress != withoutPeak.EndpointStress ||
-                withPeak.MaximumStress != withoutPeak.MaximumStress ||
-                Near(withPeak.ConfirmedStrength.Mean, withPeak.MaximumStress.Mean!.Value) ||
-                !_database.LoadFlexuralSeries().Single(series => series.SeriesID == original.SeriesID)
-                    .Specimens.Single(sample => sample.SpecimenNumber == 2).PeakConfirmed)
-                throw new InvalidOperationException("Checkbox confirmation failed immediate beyond-reference Strength with independent populations and persisted evidence.");
-            toggle.Invoke(surface, null);
-            var peakCleared = FlexuralStatisticsService.Summarize(ActiveFlexuralSeries(materialId)!);
-            if (peakCleared.ConfirmedStrength.Count != 0 || Cell("Strength") != "—" ||
-                peakCleared.MaximumStress != withPeak.MaximumStress || peakCleared.Modulus != withPeak.Modulus ||
-                peakCleared.EndpointStress != withPeak.EndpointStress)
-                throw new InvalidOperationException("Clearing peak must clear Strength without changing measured maximum, modulus or reference stress.");
+            var completedSeries = ActiveFlexuralSeries(materialId)!;
+            var completed = completedSeries.Specimens.Single(sample => sample.SpecimenNumber == 2);
+            var withMaximum = FlexuralStatisticsService.Summarize(completedSeries);
+            var persistedMaximumSeries = _database.LoadFlexuralSeries().Single(series => series.SeriesID == original.SeriesID);
+            var persistedMaximum = persistedMaximumSeries.Specimens.Single(sample => sample.SpecimenNumber == 2);
+            if (withMaximum.ConfirmedStrength.Count != 1 || !Near(withMaximum.ConfirmedStrength.Mean, 30) ||
+                !Near(withMaximum.ExtendedPeakStress.Mean, 30) || withMaximum.OriginalScopeStrength.Count != 0 ||
+                Cell("Strength") != FlexuralEntryPresentationService.Mean(withMaximum.ConfirmedStrength) ||
+                withMaximum.Modulus != beforeMaximum.Modulus || withMaximum.EndpointStress != beforeMaximum.EndpointStress ||
+                Near(withMaximum.ConfirmedStrength.Mean, withMaximum.MaximumStress.Mean!.Value) ||
+                completed.CompletedMaximumEntryVersion != 1 || completed.PeakConfirmed ||
+                persistedMaximum.CompletedMaximumEntryVersion != 1 || persistedMaximum.PeakConfirmed ||
+                !FlexuralMaximumEntryService.IsMaximumEstablished(persistedMaximum, persistedMaximumSeries.Method, persistedMaximumSeries.Equipment) ||
+                !Near(FlexuralStatisticsService.Summarize(persistedMaximumSeries).ConfirmedStrength.Mean, 30))
+                throw new InvalidOperationException("Numeric Max D/F commits failed immediate completed-maximum Strength, independent populations or persisted restart evidence.");
+            CommitText("S2_MaxD", "");
+            var clearedMaximum = ActiveFlexuralSeries(materialId)!.Specimens.Single(sample => sample.SpecimenNumber == 2);
+            var maximumPositionCleared = FlexuralStatisticsService.Summarize(ActiveFlexuralSeries(materialId)!);
+            if (maximumPositionCleared.ConfirmedStrength.Count != 0 || Cell("Strength") != "—" ||
+                maximumPositionCleared.MaximumStress != withMaximum.MaximumStress || maximumPositionCleared.Modulus != withMaximum.Modulus ||
+                maximumPositionCleared.EndpointStress != withMaximum.EndpointStress || clearedMaximum.MaxD is not null ||
+                clearedMaximum.MaxF != 50 || clearedMaximum.CompletedMaximumEntryVersion != 1)
+                throw new InvalidOperationException("Clearing Max D must clear Strength without changing maximum force, modulus or reference stress.");
+            CommitText("S2_MaxD", "8");
+            if (!Near(FlexuralStatisticsService.Summarize(ActiveFlexuralSeries(materialId)!).ConfirmedStrength.Mean, 30))
+                throw new InvalidOperationException("Re-entering the completed maximum position failed to restore Strength.");
+            CommitText("S2_MaxF", "");
+            var forceClearedSeries = _database.LoadFlexuralSeries().Single(series => series.SeriesID == original.SeriesID);
+            var forceCleared = forceClearedSeries.Specimens.Single(sample => sample.SpecimenNumber == 2);
+            if (FlexuralStatisticsService.Summarize(forceClearedSeries).ConfirmedStrength.Count != 0 ||
+                forceCleared.MaxD != 8 || forceCleared.MaxF is not null || forceCleared.CompletedMaximumEntryVersion != 1 ||
+                FlexuralMaximumEntryService.IsMaximumEstablished(forceCleared, forceClearedSeries.Method, forceClearedSeries.Equipment))
+                throw new InvalidOperationException("Clearing Max F must persist an incomplete maximum without historical checkbox fallback.");
         }
         finally
         {

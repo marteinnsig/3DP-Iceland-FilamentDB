@@ -564,10 +564,10 @@ public sealed class DocumentationEngineService
             Text(sb, label, x - 3, y + 12, 12, true, 0.05, 0.39, 0.82);
         }
         var legends = new[] { "1  D1 / F1: first modulus observation", "2  D2 / F2: second modulus observation",
-            "3  Ref D / Ref F: approximately 3.5% strain reference", "4  Max D / Max F: maximum force; Peak Confirmed is separate",
+            "3  Ref D / Ref F: approximately 3.5% strain reference", "4  Max D / Max F: completed-test maximum; no checkbox",
             "5  Break D / Break F: displacement and force just BEFORE fracture" };
         for (var i = 0; i < legends.Length; i++) Text(sb, legends[i], 64, 210 - i * 21, 10, false, 0.16, 0.18, 0.21);
-        Text(sb, "Illustrative shape only. Pause relaxation is not proof of a genuine peak.", 64, 91, 10, true, 0.16, 0.18, 0.21);
+        Text(sb, "Illustrative shape only. Record the actual completed-test maximum position and force.", 64, 91, 10, true, 0.16, 0.18, 0.21);
         Footer(sb, pageNumber, pageCount, document);
         return sb.ToString();
     }

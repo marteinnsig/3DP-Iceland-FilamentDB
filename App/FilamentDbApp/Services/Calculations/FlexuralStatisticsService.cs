@@ -122,8 +122,9 @@ public static class FlexuralStatisticsService
             FlexuralObservationService.HasObservedStopPosition(s, series.Equipment) || s.StopF.HasValue);
         var eligibleResults = series.Specimens.Select((specimen, index) => (Specimen: specimen, Result: results[index], Outcome: outcomes[index]))
             .Where(item => validOutcomes.Contains(item.Specimen)).ToArray();
-        // Outcome rates describe observations, independently of whether the force reading was captured.
-        var confirmedPeakCount = extended ? eligibleResults.Count(item => item.Specimen.PeakConfirmed &&
+        // Completed maxima use the same qualified result as Strength and exports;
+        // the retired checkbox cannot independently create current coverage.
+        var confirmedPeakCount = extended ? eligibleResults.Count(item => item.Result.ConfirmedPeakStressMPa.HasValue &&
             item.Outcome != FlexuralOutcome.StoppedBeforePeak) : 0;
         var referenceCount = eligibleResults.Count(item => item.Result.ReferenceStrainPercent is double strain &&
             Math.Abs(strain - 3.5) <= series.Method.FinalStrainTolerancePercent);

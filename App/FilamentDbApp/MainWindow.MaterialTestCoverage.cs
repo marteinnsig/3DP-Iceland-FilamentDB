@@ -8,6 +8,7 @@ public partial class MainWindow
     private bool VerifyMaterialsTorsionFlexuralCoverage()
     {
         var columns = BuildFastMaterialsColumns();
+        if (!VerifyMaterialsShrinkageSavedLayout(columns)) return false;
         if (columns.Count != 59 || columns.Count(column => column.IsReadOnly && column.PropertyName is "InTorsion" or "InFlexural" or "InShrinkage") != 3)
             return false;
         var required = new[] { "InTensile", "InStiffness", "InHeat", "InIzod", "InCharpy", "InTorsion", "InFlexural", "InShrinkage" };
@@ -37,6 +38,41 @@ public partial class MainWindow
         return rows.All(row => summaries.TryGetValue(row.MaterialID, out var summary) &&
             (row.InTorsion == "Yes") == summary.HasTorsionResults && (row.InFlexural == "Yes") == summary.HasFlexuralResults && (row.InShrinkage == "Yes") == summary.HasShrinkageResults &&
             row.TestedStatus == BuildNativeMaterialTestedStatus(row) && row.TestedStatus == summary.TestedStatus);
+    }
+
+    private static bool VerifyMaterialsShrinkageSavedLayout(List<MaterialsPrototypeColumn> columns)
+    {
+        var previous = new List<WorkflowColumnLayout>
+        {
+            new("binding:MaterialID", 137, 0),
+            new("binding:InCharpy", 91, 1),
+            new("binding:InTorsion", 103, 2),
+            new("binding:InFlexural", 111, 3),
+            new("binding:Notes", 333, 4),
+            new("binding:Manufacturer", 177, 5)
+        };
+        foreach (var appended in new[] { false, true })
+        {
+            var saved = previous.ToList();
+            if (appended) saved.Add(new("binding:InShrinkage", 123, 6));
+            if (!RequiresFastMaterialsLayoutMigration(saved, 4)) return false;
+            var upgraded = MigrateFastMaterialsShrinkageColumnLayout(columns, saved);
+            if (RequiresFastMaterialsLayoutMigration(upgraded, FastMaterialsLayoutContractVersion) ||
+                !RequiresFastMaterialsLayoutMigration(previous, FastMaterialsLayoutContractVersion)) return false;
+            if (!upgraded.Where(item => item.Key != "binding:InShrinkage")
+                    .Select(item => (item.Key, item.Width)).SequenceEqual(previous.Select(item => (item.Key, item.Width))) ||
+                upgraded.Single(item => item.Key == "binding:InShrinkage").DisplayIndex != 4 ||
+                upgraded.Single(item => item.Key == "binding:InShrinkage").Width != (appended ? 123 : 100) ||
+                !MigrateFastMaterialsShrinkageColumnLayout(columns, upgraded).SequenceEqual(upgraded)) return false;
+            var restarted = System.Text.Json.JsonSerializer.Deserialize<List<WorkflowColumnLayout>>(
+                System.Text.Json.JsonSerializer.Serialize(upgraded))!;
+            var applied = ApplyFastMaterialsLayout(columns, restarted);
+            var names = applied.Select(column => column.PropertyName).ToList();
+            if (names.IndexOf("InShrinkage") != names.IndexOf("InFlexural") + 1 ||
+                applied.Single(column => column.PropertyName == "Notes").Width != 333 ||
+                !applied.Single(column => column.PropertyName == "InShrinkage").IsReadOnly) return false;
+        }
+        return MigrateFastMaterialsShrinkageColumnLayout(columns, []).Count == 0;
     }
 
     private void VerifyAuthorizedMaterialMeasurementCoverage(string materialId)

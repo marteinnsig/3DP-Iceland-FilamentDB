@@ -1,0 +1,56 @@
+# Flexural completed-maximum entry and sample boundaries — 2026-12-12
+
+Status: owner accepted keyboard input and gray sample boundaries2026-12-12 and explicitly authorized normal Release, commit and push. Exact accepted54-file runtime promoted; no live website publication in this increment. Prior Materials-layout follow-up remains preserved with its separate owner-review state.
+
+## Owner contract
+
+Remove all five Peak checkboxes. Current committed Max F and actual Max D declare the maximum of a completed test; a valid consistent accepted pair supplies Strength and the existing extended-maximum/statistical/report projections. Missing/invalid/inconsistent pairs remain unavailable. Ref, End and Break never invent a maximum or its location. If maximum occurs at fracture, Max F/Break F and Max D/Break D may match. Blank partial input never creates a maximum. Current Max commits use persisted specimen metadata CompletedMaximumEntryVersion1; clearing retains that contract so an old true flag cannot revive a cleared result.
+
+Untouched supported historical data keeps its prior qualification. The persisted PeakConfirmed SQL/model field remains solely for loading/saving supported databases/backups and one historical fallback in FlexuralMaximumEntryService. It is not a current user-editable action. Removal condition: owner-approved retirement/migration of every supported historical database, backup and recovery format that owns this field. Version1.0 PeakObserved/PeakDisplacement semantics remain supported historical behavior. No schema drop, canonical seed refresh, owner-data rewrite or automatic historical upgrade. To declare an old unconfirmed completed maximum, retype its actual Max F or Max D and commit through current entry; simply focusing/leaving an unchanged editor does not rewrite historical provenance.
+
+## Retirement and integration audit
+
+Reviewed input columns/editability/setters/tooltips, saved layout keys, model/SQLite metadata and backup recovery, observation inference, calculations/statistics, Material Detail/Compare/shared summaries, website exports/chart wording, methodology/PDF builder, Help catalog/registry, guarded CRUD/restart/focus automation and deterministic verification. Removed obsolete checkbox columns, tooltip, writable field and local checkbox setter; replaced checkbox automation with numeric complete/clear/persistence checks. Old checkbox layout keys are discarded and reindexed before applying live widths. Generic shared checkbox support is retained for other supported app controls. Public peakConfirmed payload keys and existing result names remain compatible, now derived from calculated qualified results instead of the old raw flag. No exporter invents qualification independently.
+
+## Canonical FAST and layout
+
+Inspected accepted MainWindow.FastTensileGrid and shared MaterialsRenderingPrototypeView: single-click editor creation; PreviewKeyDown commits then synchronous flexible movement; calculated/read-only/spacer fields skipped; changed-row calculation refresh; reloadAfterApply=false; canonical synchronization defers while the active editor exists; dependent consumers refresh on leaving Flexural. This custom FAST surface has no WPF DataGrid BeginningEdit/PreparingCellForEdit/CellEditEnding events. Keep those shared handlers and the existing Flexural focus-preserving persistence path; no local navigation approximation.
+
+Five12px gray dividers (beforeS1 and at each S1–S2/S2–S3/S3–S4/S4–S5 boundary) stay attached to five atomic sample groups after saved layout application. Numeric field widths and within-group order remain; first three identifiers stay frozen and statuses remain last.80 columns/40 numeric editors. Deterministic saved-layout checks include old retired keys, misplaced/widened dividers, unrelated widths and idempotence.
+
+## Automated acceptance ownership
+
+Extend existing safely bounded CRUD fixture for Max pair auto qualification, clearing, restart, derived summary counts, no checkbox and exact recovery. Existing immediate-Tab/physical single-click routes remain required. Add completed-maximum tests to existing automatic-outcome verification, including missing/zero/history/capacity/position/order/provenance and export parity. No new scenario, Production/FTPS/owner database/update authority or destructive permission. Help destination measurements.flexural remains stable, registry count80 and current wording updated; no new AutomationId. Visual divider grouping and real typing/Tab/Shift+Tab/arrows require owner acceptance.
+
+## Owner runtime handoff (disposable preview only)
+
+1. **Where:** preview → Flexural Measurements (actual app tab, not Help). **Action:** inspect Sample1–5 on one row. **Expected:** no Peak checkbox; narrow gray dividers between every sample. **Do not click:** Delete, Restore, Recalculate, Production, FTPS or update controls.
+2. **Where:** same disposable row → S1 Max D mm. **Action:** single-click, type9.20, Tab, type138 in Max F, Tab. **Expected:** immediate typing and saved Strength when the other readings are consistent; next editable End F focused, with no Peak step. Use Shift+Tab and arrows across sample boundaries. **Expected:** dividers/calculated columns skipped and focus retained.
+3. **Where:** same disposable row. **Action:** clear Max F and commit, then restore138. **Expected:** Strength becomes unavailable and returns with a complete valid pair; unrelated readings stay unchanged.
+4. **Where:** preview → Help → Help for Current View (F1), while Flexural tab selected. **Action:** read the maximum-entry and historical-data paragraphs inside Help. **Expected:** same fields/save timing/completion behavior; no checkbox instruction. This step is read-only Help inspection.
+
+## Validation progress
+
+Final Debug/Release PASS with0 warnings/errors. Direct bounded invocation of existing completed-maximum, automatic-outcome, base/extended calculation, position-acceptance, post-peak, entry-presentation, export and methodology verifiers PASS. Node Flexural/Shrinkage website contracts PASS. Independent Help tag-count/registry/destination audit PASS:814 inventory rows,11 custom registries,16 runtime surfaces, Flexural80 columns. Official PowerShell hosting limitation remains; no official-script PASS is claimed. Independent release-documentation audit PASS with54 bounded historical warnings. Canonical seed unchanged: nullable metadata marker requires no seed replacement.
+
+First disposable CRUD run exposed the reviewed fracture-first applicability ordering bug: persisted Break fields were NotApplicable when derived Fractured status was calculated too late. Evidence and failed profile retained. Corrected by preliminary observation inference before position acceptance, then maximum qualification and final outcome inference. Added explicit accepted-break-displacement/strain regression checks. Final current candidate includes the correction and distinct FLEXURAL-PREVIEW identity. New guarded CRUD run is pending; no acceptance gate was weakened.
+
+Guarded disposable CRUD/restart PASS on corrected candidate:515/515 Full Verification,0 failed/0 N/A; exact logical/business-state recovery. Physical single-click, routed immediate Tab text, no-op precision, header-only tooltip, new Max pair/clearing/persisted marker and derived independent summary populations PASS. The exact CRUD candidate is retained separately; final preview adds only Completed display wording, corresponding deterministic check, Help wording and an export-qualification regression check, all with final Debug/Release and direct verifier PASS. Final-byte smoke is running before owner handoff.
+
+## Final-byte acceptance and handoff
+
+Final retained preview71.0.35-FLEXURAL-PREVIEW: Debug/Release0 warnings/errors; final smoke PASS with515/515 Full Verification,0 failed/0 N/A and exact logical/business-state recovery. Candidate/evidence `.private/flexural-completed-maximum/`; unchanged exact-byte hashes recorded. Guarded CRUD candidate/evidence retained separately; final changes are the documented display/Help/export checks, with final-byte Full Verification also PASS. Independent review identified the fracture-first sequencing issue and confirmed its correction; no further blockers reported.
+
+Owner preview is open in disposable profile `flexural-owner-21df7a1b9fb24e91b829248f79a3173d` from the canonical tester seed, with only the prior Flexural column-layout preferences copied. Source/copy hashes match; no owner database copy or mutation. The real81-entry saved layout becomes80 visible columns/40 numeric editors and no checkbox. Shared preferences omit widths below50px, so75 non-divider columns persist and five fixed12px gray boundaries are regenerated at indexes9/18/27/36/45; this prevents the old missing/misplaced-divider behavior without broadening global preference validation. Existing retained numeric widths match exactly. Visible first sample goes directly Max F→End F.
+
+Direct restart launcher: `.private/flexural-completed-maximum/Resume-OwnerPreview.bat`. This reuses the same safe profile. Owner must confirm single-click typing, Tab/Shift+Tab/arrows across groups and divider appearance; F1 opens the stable current-view Help for readability review. Commit/push and normal Release promotion remain pending that owner acceptance. Website content in source is updated for future explicit generation/publication; live website remains unchanged by this increment.
+
+## Owner acceptance and normal Release delivery — 2026-12-12
+
+Owner confirmed: “Ég er búinn að prófa þetta, innslátturinn virkar rétt og gráu skilin líta vel út. Þú mátt uppfæra venjulegu Release útgáfuna, commita og push'a breytingunum.” This closes the requested input/separator runtime acceptance; earlier pending notes above are historical. No separate owner Help-reading claim is made. Current Help owns the accepted workflow and passed its deterministic coverage/destination checks.
+
+Promoted54 exact retained files to `App/FilamentDbApp/bin/Release/net9.0-windows` after verifying candidate hashes and absence of running app windows. Every predecessor runtime file copied to a private backup and hash verified before replacement; all54 final hashes match. No rebuild, installer/update-feed change, owner-database copy or live website publication. Identity remains71.0.35-FLEXURAL-PREVIEW. Accepted EXE SHA-256:D1350600668FC078BF06660110E7A6796E7A0D240A49307D12257C2538BBC6C0; DLL:B54DDC058023CE6653E08126E9618032382D6372A6891DD27178D011B2E3A886.
+
+The source closure includes the prior Materials saved-layout correction carried by this tested candidate; it was already promoted and software/runtime-inspected separately. The owner acceptance quoted here specifically covers Flexural input and separators; that earlier visual-review history is not rewritten. Unrelated AGENTS.md, README.md, WorkflowPreferencesService.cs whitespace/BOM and tmp contents remain outside this commit. Evidence `.private/flexural-completed-maximum/evidence/promotion.json`.
+
+Post-promotion native startup PASS: normal executable opens OWNER / PRODUCTION with FLEXURAL-PREVIEW identity. Read-only Flexural inspection shows all five sample groups with narrow gray boundaries, no Peak checkbox, and existing saved readings/results. No measurement cells were edited.

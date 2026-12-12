@@ -9,7 +9,7 @@ public partial class MainWindow
     private static string FlexuralSummaryFieldHelp(string property) => property switch
     {
         "Modulus" => "Mean of valid two-point Estimated Flexural Modulus results, in MPa.",
-        "Strength" => "Mean valid confirmed genuine-maximum stress with an accepted positive maximum-force position and consistent Max F. It remains available beyond the 3.5% reference strain. Extended Peak Stress is the beyond-reference subset. Maximum Stress also includes tests stopped while force is rising. A specimen's values can coincide; material means can differ because each metric has its own valid population.",
+        "Strength" => "Mean valid completed-test maximum stress with an accepted positive maximum-force position and consistent Max F. New Max D/F entry needs no Peak checkbox; supported historical qualification is retained. It remains available beyond the 3.5% reference strain. Extended Peak Stress is the beyond-reference subset. Maximum Stress also includes tests stopped while force is rising. A specimen's values can coincide; material means can differ because each metric has its own valid population.",
         "EndpointStress" => "Mean valid reference stress within the configured approximate 3.5% strain tolerance. Other reference strains are retained separately.",
         "MaximumStress" => "Mean maximum measured nominal bending stress from the highest valid recorded instantaneous force, including reference, stop and pre-fracture readings. If entered Max F is lower, it is retained with an error; no Max D is invented for the higher force. A genuine peak need not be confirmed. This is not automatically Flexural Strength.",
         "ExtendedPeakStress" => "Mean confirmed peak stress beyond the reference strain: an informational subset of Flexural Strength. Tests stopped while force was rising, and pause relaxation, do not establish a genuine peak.",
@@ -27,7 +27,7 @@ public partial class MainWindow
         "ModulusCv" => "Sample SD and CV require at least two valid modulus results. Valid F1/F2 readings establish performed-test status automatically; no manual status choice is needed. CV is undefined when the mean is zero. Unperformed specimens do not count.",
         "FractureCount" => "Number of fractured specimens among applicable valid outcomes; independent of whether the pre-fracture force was captured.",
         "FractureRate" => "Fractured specimens divided by applicable valid outcomes, in percent. Missing/NotTested/excluded outcomes are not fabricated as completed tests.",
-        "ConfirmedPeakRate" => "Confirmed genuine peaks divided by applicable valid outcomes, in percent; stopping while force is rising is not peak confirmation.",
+        "ConfirmedPeakRate" => "Qualified completed maxima divided by applicable valid outcomes, in percent. New entry uses the valid Max D/F pair; untouched historical records retain their qualification.",
         "Quality" => "Shared calculation/validation quality status. Missing or inconsistent readings can require review; unavailable results are not fabricated.",
         _ => "Read-only material result. Each metric has its own valid sample count; unavailable is not zero. Different series or orientations are not pooled."
     };

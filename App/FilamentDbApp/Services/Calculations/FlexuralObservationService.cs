@@ -2,7 +2,7 @@ using FilamentDbApp.Models;
 
 namespace FilamentDbApp.Services.Calculations;
 
-/// <summary>Extended readings establish observed progress; no force alone establishes a genuine peak.</summary>
+/// <summary>Extended readings establish observed progress; a current completed maximum requires its accepted numeric pair.</summary>
 public static class FlexuralObservationService
 {
     public static FlexuralOutcome InferOutcome(FlexuralSpecimen specimen, FlexuralEquipment? equipment = null, FlexuralMethod? method = null)
@@ -36,6 +36,9 @@ public static class FlexuralObservationService
         if (Position(specimen.StopD) && Force(specimen.StopF)) return FlexuralOutcome.CompletedAtStop;
         if (specimen.Outcome is FlexuralOutcome.StoppedBeforePeak or FlexuralOutcome.EquipmentLimit or FlexuralOutcome.FixtureLimit)
             return specimen.Outcome;
+        if (specimen.CompletedMaximumEntryVersion == FlexuralMaximumEntryService.CurrentVersion &&
+            method is not null && FlexuralMaximumEntryService.IsMaximumEstablished(specimen, method, equipment))
+            return FlexuralOutcome.PeakObserved;
         if (recordedStopPosition || Force(specimen.StopF)) return FlexuralOutcome.InProgress;
         if (Force(specimen.F1) && Force(specimen.F2) && Force(specimen.RefF)) return FlexuralOutcome.CompletedAtReference;
         if (new[] { specimen.F1, specimen.F2, specimen.RefF, specimen.MaxF, specimen.StopF }.Any(Force) || Position(specimen.MaxD) || recordedStopPosition)
@@ -67,6 +70,7 @@ public static class FlexuralObservationService
         {
             FlexuralOutcome.CompletedAtReference => "Tested",
             FlexuralOutcome.CompletedAtStop => "Completed",
+            FlexuralOutcome.PeakObserved => "Completed",
             FlexuralOutcome.InProgress => "In progress",
             FlexuralOutcome.NotTested => "Not tested",
             var outcome => outcome.ToString()

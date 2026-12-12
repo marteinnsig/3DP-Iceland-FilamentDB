@@ -92,7 +92,13 @@ public sealed class FlexuralSpecimen
     public double? RefD { get; set; }
     public double? RefF { get; set; }
     public double? MaxD { get; set; }
+    // Supported historical SQLite/JSON evidence only. The current editor records
+    // a completed maximum through numeric Max D/F commits, never this checkbox.
     public bool PeakConfirmed { get; set; }
+    // Null retains untouched historical confirmation semantics. Stored in the
+    // existing specimen MetadataJson; no raw reading is inferred on load.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? CompletedMaximumEntryVersion { get; set; }
     public double? BreakD { get; set; }
     public double? BreakF { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

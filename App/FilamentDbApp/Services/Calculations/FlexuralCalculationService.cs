@@ -289,14 +289,14 @@ public static class FlexuralCalculationService
             r.Warnings.Add("Maximum measured stress uses the highest valid observed instantaneous force. The declared maximum is inconsistent; maximum position and genuine-peak classifications are unavailable until reviewed.");
         }
         AddPositionWarnings(r, sample, method);
-        var peakConfirmed = sample.PeakConfirmed;
+        var peakConfirmed = FlexuralMaximumEntryService.IsMaximumEstablished(sample, method, equipment);
         if (peakConfirmed && sample.Outcome == FlexuralOutcome.StoppedBeforePeak)
         {
             peakConfirmed = false;
             r.Errors.Add("StoppedBeforePeak cannot also establish a confirmed force peak.");
         }
-        if (sample.Outcome == FlexuralOutcome.PeakObserved && !sample.PeakConfirmed)
-            r.Warnings.Add("PeakObserved outcome does not replace explicit Peak Confirmed evidence.");
+        if (sample.Outcome == FlexuralOutcome.PeakObserved && !peakConfirmed)
+            r.Warnings.Add("Historical PeakObserved outcome does not supply a completed accepted maximum pair or retained historical confirmation.");
         if (!peakConfirmed && maxDisplacementValid && Nonnegative(sample.D2) && sample.MaxD < sample.D2)
             r.Warnings.Add("The maximum-force observation precedes D2; review possible nonlinear behavior before the second modulus point. No genuine peak is inferred.");
         if (f1Valid && f2Valid)

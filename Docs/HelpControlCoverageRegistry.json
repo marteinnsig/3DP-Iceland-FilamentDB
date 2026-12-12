@@ -6,7 +6,7 @@
       "EntryPoint": "ShrinkageDetailSummaryText",
       "HelpDestination": "measurements.shrinkage",
       "Status": "manual-only",
-      "Scope": "Saved five lengths, percent, SD/CV/count/confidence and fixed0–5% radar; owner acceptance pending."
+      "Scope": "Saved five lengths, percent, SD/CV/count/confidence and fixed0–2mm shortening radar (2.5% on80mm); owner results/radar accepted2026-12-11."
     },
     {
       "EntryPoint": "TorsionDetailSummaryText",
@@ -45,6 +45,8 @@
     "NestedTab": 16
   },
   "CoveredOwnerIncrements": [
+    "flexural-completed-maximum-entry",
+    "shrinkage-materials-layout",
     "shrinkage-detail-followup",
     "shrinkage-foundation",
     "v71.0.35",
@@ -141,10 +143,11 @@
       "Key": "measurements.fast-flexural",
       "Builder": "BuildFlexuralColumns",
       "KeyContract": "PrototypeColumnKey",
-      "Columns": 85,
-      "OwnerIncrement": "v71.0.25",
+      "Columns": 80,
+      "OwnerIncrement": "flexural-completed-maximum-entry",
       "HelpDestination": "measurements.flexural",
-      "Status": "manual-only"
+      "Status": "manual-only",
+      "LayoutContract": "Five atomic sample groups, each with a fixed12px gray boundary;40 numeric editors; no Peak checkbox. Saved widths retained for live fields; retired Peak layout keys discarded."
     },
     {
       "Key": "measurements.fast-torsion",
@@ -171,7 +174,8 @@
       "Columns": 59,
       "OwnerIncrement": "v71.0.13",
       "HelpDestination": "materials.controls-fields",
-      "Status": "covered"
+      "Status": "covered",
+      "LayoutUpgrade": "Contract5 inserts In Shrinkage after In Flexural for saved v4 layouts, preserving unrelated order/widths; existing eight-module completion includes Shrinkage."
     },
     {
       "Key": "measurements.fast-tensile",

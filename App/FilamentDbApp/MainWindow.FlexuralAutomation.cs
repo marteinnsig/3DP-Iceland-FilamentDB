@@ -54,7 +54,7 @@ public partial class MainWindow
         var fields = new List<(string Property, string Value)>
         {
             ("S1_F1", "10,0"), ("S1_F2", "32"), ("S1_RefF", "113"),
-            ("S1_MaxD", "9.2"), ("S1_MaxF", "138"), ("S1_PeakConfirmed", "✓"),
+            ("S1_MaxD", "9.2"), ("S1_MaxF", "138"),
             ("S1_BreakD", "11.5"), ("S1_BreakF", "125"),
             ("S2_RefF", "0"),
             ("S3_RefF", ""),
@@ -134,7 +134,9 @@ public partial class MainWindow
                 !Near(individual.ExtendedFlexuralPeakStressMPa, 82.8) || !Near(individual.ReferenceStrainPercent, 3.5))
                 throw new InvalidOperationException("Central specimen maximum, strain, peak or reference result did not match saved/restarted raw evidence.");
             if (first.F1 != 10 || first.F2 != 32 || first.RefF != 113 || first.MaxD != 9.2 || first.MaxF != 138 ||
-                !first.PeakConfirmed || first.BreakD != 11.5 || first.BreakF != 125 || first.Outcome != FlexuralOutcome.Fractured ||
+                first.CompletedMaximumEntryVersion != 1 || first.PeakConfirmed ||
+                !FlexuralMaximumEntryService.IsMaximumEstablished(first, saved.Method, saved.Equipment) ||
+                first.BreakD != 11.5 || first.BreakF != 125 || first.Outcome != FlexuralOutcome.Fractured ||
                 second.F1 is not null || second.F2 is not null || second.RefF != 0 ||
                 second.MaxD is not null || second.MaxF is not null || second.BreakD is not null || second.BreakF is not null || second.PeakConfirmed ||
                 FlexuralPositionAcceptanceService.IsPositionAccepted(second, "D1", saved.Method) ||
@@ -144,7 +146,8 @@ public partial class MainWindow
                 FlexuralPositionAcceptanceService.IsPositionAccepted(third, "RefD", saved.Method) ||
                 second.Outcome != FlexuralOutcome.InProgress ||
                 saved.Specimens.Single(sample => sample.SpecimenNumber == 4).Outcome != FlexuralOutcome.NotTested ||
-                fifth.Outcome != FlexuralOutcome.DisplacementLimitReached || fifth.PeakConfirmed || fifth.StopD != 20 || fifth.StopF != 10 ||
+                fifth.Outcome != FlexuralOutcome.DisplacementLimitReached || fifth.PeakConfirmed || fifth.CompletedMaximumEntryVersion != 1 ||
+                !FlexuralMaximumEntryService.IsMaximumEstablished(fifth, saved.Method, saved.Equipment) || fifth.StopD != 20 || fifth.StopF != 10 ||
                 !FlexuralPositionAcceptanceService.IsPositionAccepted(fifth, "StopD", saved.Method) ||
                 summary.StopStress.Count != 1 || !Near(summary.StopStress.Mean, 6) ||
                 summary.StopStrain.Count != 1 || !Near(summary.StopStrain.Mean, 11.71875) ||
@@ -152,21 +155,21 @@ public partial class MainWindow
                 summary.FinalForceAtLimit.Count != 1 || !Near(summary.FinalForceAtLimit.Mean, 10) ||
                 summary.SurvivalTestedCount != 4 || summary.SurvivalDeterminateCount != 3 || summary.SurvivalSuccessCount != 1 ||
                 summary.SurvivalFractureCount != 2 || summary.SurvivalIndeterminateCount != 1 || summary.SurvivalExcludedCount != 0 ||
-                !Near(summary.SurvivalRatePercent, 100d / 3) || summary.LoadRetention.Count != 0 ||
+                !Near(summary.SurvivalRatePercent, 100d / 3) || summary.LoadRetention.Count != 1 || !Near(summary.LoadRetention.Mean, 20) ||
                 summary.PostReferenceStressIncrease.Count != 1 || !Near(summary.PostReferenceStressIncrease.Mean, (138d - 113) / 113 * 100) ||
                 fifth.PositionAcceptance?.Stop?.Origin != FlexuralPositionOrigin.NominalDefault ||
                 summary.Modulus.Count != 1 || !Near(summary.Modulus.Mean, 2252.8) ||
                 summary.Modulus.StandardDeviation is not null || summary.Modulus.CvPercent is not null ||
-                summary.ReferenceStress.Count != 2 || !Near(summary.ReferenceStress.Mean, 33.9) || summary.ConfirmedStrength.Count != 1 || !Near(summary.ConfirmedStrength.Mean, 82.8) ||
+                summary.ReferenceStress.Count != 2 || !Near(summary.ReferenceStress.Mean, 33.9) || summary.ConfirmedStrength.Count != 3 || !Near(summary.ConfirmedStrength.Mean, 39.4) ||
                 summary.MaximumStress.Count != 4 || !Near(summary.MaximumStress.Mean, 29.55) ||
-                summary.ExtendedPeakStress.Count != 1 || !Near(summary.ExtendedPeakStress.Mean, 82.8) ||
+                summary.ExtendedPeakStress.Count != 2 || !Near(summary.ExtendedPeakStress.Mean, 56.4) ||
                 summary.BreakStress.Count != 2 || !Near(summary.BreakStress.Mean, 39.9) ||
-                summary.ValidOutcomeCount != 3 || !Near(summary.FractureRatePercent, 200d / 3) || !Near(summary.ConfirmedPeakRatePercent, 100d / 3) ||
+                summary.ValidOutcomeCount != 3 || !Near(summary.FractureRatePercent, 200d / 3) || !Near(summary.ConfirmedPeakRatePercent, 100) ||
                 !Near(summary.ReferencePositionCompletionRatePercent, 100d / 3) ||
                 !Near(individual.ReferenceStressMPa, 67.8) || !Near(individual.MaximumMeasuredStressMPa, 82.8) ||
                 !Near(individual.DeflectionAtMaximumForceMm, 9.2) || !Near(individual.StrainAtMaximumForcePercent, 5.390625) ||
                 !Near(individual.StressAtBreakMPa, 75) || !Near(individual.StrainAtBreakPercent, 6.73828125))
-                throw new InvalidOperationException("Extended flexural raw/ref/max/break, peak confirmation, zero, singleton or metric-specific statistics failed after reload.");
+                throw new InvalidOperationException("Extended flexural raw/ref/max/break, completed-maximum entry, zero, singleton or metric-specific statistics failed after reload.");
         }
         else
         {

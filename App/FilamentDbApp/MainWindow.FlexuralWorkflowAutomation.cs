@@ -55,10 +55,10 @@ public partial class MainWindow
         finally { WorkspaceTabs.SelectedItem = tooltipPreviousTab; }
         var source = row.Source;
         var cells = row.Cells;
-        if (columns.Count != 85 || columns.Count(column => !column.IsReadOnly) != 45 ||
+        if (columns.Count != 80 || columns.Count(column => !column.IsReadOnly) != 40 ||
             Enumerable.Range(1, 5).Any(number => columns.Count(column => !column.IsReadOnly &&
-                TryFlexuralSpecimenProperty(column.PropertyName, out var sample, out _) && sample == number) != 9) ||
-            !columns.Skip(59).Take(21).All(column => column.IsReadOnly) ||
+                TryFlexuralSpecimenProperty(column.PropertyName, out var sample, out _) && sample == number) != 8) ||
+            !columns.Skip(54).Take(21).All(column => column.IsReadOnly) ||
             !columns.TakeLast(5).Select(column => column.PropertyName).SequenceEqual(Enumerable.Range(1, 5).Select(number => $"S{number}_Outcome")))
             throw new InvalidOperationException("Bare Flexural grid lost its five specimen groups or fixed read-only summary/status layout.");
         if (!view.NavigateToProperty(materialId, "S1_F2", focusEditor: true) ||

@@ -148,7 +148,7 @@ public static class FlexuralBehaviorExportService
                 positionAccepted = accepted, forceValid = validForce, validForProfile = valid,
                 validForDisplacementMarker = applicable && actual.HasValue,
                 positionOrigin = evidence?.Origin.ToString() ?? "HistoricalUnknown",
-                peakConfirmed = role == "Maximum" && specimen.PeakConfirmed,
+                peakConfirmed = role == "Maximum" && result.ConfirmedPeakStressMPa.HasValue,
                 applicableConfirmedPeak = role == "Maximum" && result.FlexuralStrengthMPa.HasValue,
                 acquisitionTimestamp = (string?)null
             });
@@ -173,7 +173,7 @@ public static class FlexuralBehaviorExportService
             materialId = series.MaterialID, specimenIdentifier = specimen.SpecimenID, specimenNumber = specimen.SpecimenNumber,
             publicationApproved = series.PublicationApproved, methodVersion = series.Method.MethodVersion, fixtureVersion = series.Method.FixtureVersion,
             comparisonKey = ComparisonKey(series, specimen), widthMm = width, thicknessMm = thickness, supportSpanMm = span,
-            dimensionsAreNominal = specimen.DimensionsAreNominal, peakConfirmed = specimen.PeakConfirmed,
+            dimensionsAreNominal = specimen.DimensionsAreNominal, peakConfirmed = result.ConfirmedPeakStressMPa.HasValue,
             terminationOutcome = specimen.Outcome.ToString(), terminationReason = specimen.TerminationReason.ToString(),
             points, quality = new { errors = result.Errors.ToArray(), warnings = result.Warnings.ToArray() },
             derived = new

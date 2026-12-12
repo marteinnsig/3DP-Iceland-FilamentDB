@@ -11,8 +11,8 @@ namespace FilamentDbApp;
 
 public partial class MainWindow
 {
-    // Version 3 also migrates existing v2 layouts whose new method columns were appended.
-    private const int FastMaterialsLayoutContractVersion = 4;
+    // Version 5 upgrades v4 layouts saved before Shrinkage was added.
+    private const int FastMaterialsLayoutContractVersion = 5;
     private static readonly IComparer<string> CanonicalMaterialIdComparer =
         Comparer<string>.Create(CompareCanonicalMaterialIds);
 
@@ -146,10 +146,12 @@ public partial class MainWindow
     {
         var columns = BuildFastMaterialsColumns();
         var savedLayout = _workflowPreferencesService.GetFastMaterialsGridLayout();
-        var migrationRequired =
-            _workflowPreferencesService.GetFastMaterialsLayoutContractVersion() < FastMaterialsLayoutContractVersion;
+        var savedVersion = _workflowPreferencesService.GetFastMaterialsLayoutContractVersion();
+        var migrationRequired = RequiresFastMaterialsLayoutMigration(savedLayout, savedVersion);
         var migratedLayout = migrationRequired
-            ? MigrateFastMaterialsCoverageColumnLayout(columns, savedLayout)
+            ? savedVersion < 4
+                ? MigrateFastMaterialsCoverageColumnLayout(columns, savedLayout)
+                : MigrateFastMaterialsShrinkageColumnLayout(columns, savedLayout)
             : savedLayout;
         if (migrationRequired)
         {
@@ -445,6 +447,29 @@ public partial class MainWindow
         }
         return InsertFastMaterialsTorsionFlexuralCoverage(columns,
             orderedWithoutCoverage.Select((item, index) => item with { DisplayIndex = index }).ToList());
+    }
+
+    private static bool RequiresFastMaterialsLayoutMigration(
+        IReadOnlyList<WorkflowColumnLayout> savedLayout, int savedVersion) =>
+        savedVersion < FastMaterialsLayoutContractVersion ||
+        (savedLayout.Count > 0 && !savedLayout.Any(item => item.Key == "binding:InShrinkage"));
+
+    private static IReadOnlyList<WorkflowColumnLayout> MigrateFastMaterialsShrinkageColumnLayout(
+        IReadOnlyList<MaterialsPrototypeColumn> columns,
+        IReadOnlyList<WorkflowColumnLayout> savedLayout)
+    {
+        const string key = "binding:InShrinkage";
+        if (savedLayout.Count == 0) return savedLayout;
+        var column = columns.First(item => PrototypeColumnKey(item) == key);
+        var width = savedLayout.FirstOrDefault(item => item.Key == key)?.Width ?? column.Width;
+        var ordered = savedLayout.Where(item => item.Key != key).OrderBy(item => item.DisplayIndex).ToList();
+        var anchorIndex = ordered.FindIndex(item => item.Key == "binding:InFlexural");
+        if (anchorIndex < 0) anchorIndex = ordered.FindIndex(item => item.Key == "binding:InTorsion");
+        if (anchorIndex < 0) anchorIndex = ordered.FindIndex(item => item.Key == "binding:InCharpy");
+        var notesIndex = ordered.FindIndex(item => item.Key == "binding:Notes");
+        var insertionIndex = anchorIndex >= 0 ? anchorIndex + 1 : notesIndex >= 0 ? notesIndex : ordered.Count;
+        ordered.Insert(insertionIndex, new WorkflowColumnLayout(key, width, insertionIndex));
+        return ordered.Select((item, index) => item with { DisplayIndex = index }).ToList();
     }
 
     private static IReadOnlyList<WorkflowColumnLayout> InsertFastMaterialsTorsionFlexuralCoverage(

@@ -19,8 +19,10 @@ public static class FlexuralAutomaticOutcomeVerification
         void Commit(FlexuralSpecimen sample, string field, double? value)
         {
             typeof(FlexuralSpecimen).GetProperty(field)!.SetValue(sample, value);
+            FlexuralObservationService.ApplyCommittedReadings(sample, equipment, method);
             FlexuralPositionAcceptanceService.ApplyCommittedEdit(sample, method, field, equipment);
-            FlexuralObservationService.ApplyCommittedReadings(sample, equipment);
+            FlexuralMaximumEntryService.ApplyCommittedEdit(sample, method, field, equipment);
+            FlexuralObservationService.ApplyCommittedReadings(sample, equipment, method);
         }
         var sample = New();
         Check(FlexuralObservationService.DisplayStatus(sample, equipment) == "Not tested" && (int)FlexuralOutcome.InProgress == 11, "empty attempt and stable appended enum");
@@ -32,7 +34,11 @@ public static class FlexuralAutomaticOutcomeVerification
         Commit(sample, "RefF", 113);
         Check(FlexuralObservationService.DisplayStatus(sample, equipment) == "Tested" && !sample.PeakConfirmed, "three forces complete reference without genuine peak");
         Commit(sample, "BreakD", 8);
-        Check(sample.Outcome == FlexuralOutcome.Fractured && sample.BreakF is null && !sample.PeakConfirmed, "fracture position entered first never invents force or peak");
+        Check(sample.Outcome == FlexuralOutcome.Fractured && sample.BreakF is null && !sample.PeakConfirmed &&
+            FlexuralPositionAcceptanceService.IsPositionAccepted(sample, "BreakD", method) &&
+            FlexuralCalculationService.Calculate(sample, method, equipment).StrainAtBreakPercent is double breakStrain &&
+            Math.Abs(breakStrain - 4.6875) < 1e-8,
+            "fracture position entered first is accepted with strain and never invents force or maximum");
         Commit(sample, "BreakD", null);
         Check(sample.Outcome == FlexuralOutcome.CompletedAtReference, "clearing fracture restores tested status");
         Commit(sample, "BreakF", 0);
@@ -74,6 +80,7 @@ public static class FlexuralAutomaticOutcomeVerification
         var historicalBefore = JsonSerializer.Serialize(historical);
         Check(FlexuralStatisticsService.Summarize(historical).Modulus.Count == 0 && JsonSerializer.Serialize(historical) == historicalBefore,
             "historical NotTested remains unmeasured and unchanged");
+        failures.AddRange(FlexuralCompletedMaximumVerification.Failures());
         return failures;
     }
 }
