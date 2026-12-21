@@ -378,7 +378,10 @@ public partial class MainWindow
                         ? "Historical fracture readings are retained in their saved historical record; fields outside that recorded method remain read-only."
                         : "Historical v1.0 retains its original fields in their saved historical record; fields outside that recorded method remain read-only.");
                 var field = typeof(FlexuralSpecimen).GetProperty(fieldName) ?? throw new InvalidOperationException("Unknown specimen field.");
-                field.SetValue(specimen, ParseFlexuralOptionalNumber(change.NewValue));
+                var reading = ParseFlexuralOptionalNumber(change.NewValue);
+                if (ExceedsDisplacementLimit(fieldName, reading))
+                    throw new InvalidOperationException("Max D and Break D cannot exceed 20 mm.");
+                field.SetValue(specimen, reading);
                 // Fracture-first readings establish applicability before their position
                 // provenance is accepted. Maximum entry is qualified only afterwards.
                 if (candidate.Method.MethodVersion == "1.1")
@@ -398,6 +401,9 @@ public partial class MainWindow
         }
         catch (Exception ex) { _flexuralStatus.Text = "Not saved: " + ex.Message + " Correct the input or press Escape."; _flexuralStatus.Visibility = Visibility.Visible; return false; }
     }
+
+    private static bool ExceedsDisplacementLimit(string field, double? reading) =>
+        (field is "MaxD" or "BreakD") && reading > 20;
 
     private static double? ParseFlexuralOptionalNumber(string raw)
     {
@@ -437,7 +443,7 @@ public partial class MainWindow
     private bool TryCommitFlexuralEditor() => _flexuralView?.TryCommitActiveEditor() ?? true;
     private void RefreshFlexuralMeasurements()
     {
-        _flexuralView?.SynchronizeFromCanonical("material filters", preserveActiveEditor: true);
+        _flexuralView?.SynchronizeFromCanonical("material filters", preserveActiveEditor: true, preserveViewport: true);
         if (_flexuralView is { HasActiveEditor: false } view)
         {
             var columns = FlexuralVisibleColumns();
@@ -463,6 +469,8 @@ public partial class MainWindow
             FlexuralEntryPresentationService.ForceHeader(FlexuralMethod.Extended with { NominalStopDisplacementMm = 20 }, "StopF") == "End F N 20mm" &&
             !columns.Any(column => TryFlexuralSpecimenProperty(column.PropertyName, out _, out var field) && field is "D1" or "D2" or "RefD" or "EndD" or "StopD") &&
             !columns.Any(column => column.PropertyName?.Contains("PositionsConfirmed", StringComparison.Ordinal) == true) &&
+            !ExceedsDisplacementLimit("MaxD", 20) && ExceedsDisplacementLimit("MaxD", 20.01) &&
+            ExceedsDisplacementLimit("BreakD", 20.01) && !ExceedsDisplacementLimit("MaxF", 100) &&
             ParseFlexuralOptionalNumber("2,5") == 2.5 && ParseFlexuralOptionalNumber("2.5") == 2.5 &&
             columns.Select(PrototypeColumnKey).Distinct(StringComparer.Ordinal).Count() == columns.Count &&
             Enumerable.Range(1, 5).All(i => columns.Any(column => column.PropertyName == $"S{i}_F1") &&

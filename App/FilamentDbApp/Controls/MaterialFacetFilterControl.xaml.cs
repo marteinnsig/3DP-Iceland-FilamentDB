@@ -50,30 +50,25 @@ public partial class MaterialFacetFilterControl : UserControl
             .NormalizeSelections(selectedValues)
             .ToDictionary(value => value.Key, StringComparer.Ordinal);
 
+        // The caller orders values, including adjacent Tested / Not tested pairs.
+        var next = new List<MaterialFacetOption>();
+        foreach (var option in options)
+        {
+            next.Add(option with { IsSelected = selected.Remove(option.Key) });
+        }
+        foreach (var stale in selected.Values)
+        {
+            next.Add(new MaterialFacetOption(stale.Key, stale.Label, 0, true, true));
+        }
+
+        // A click refreshes the other facets. Keep this open menu and its keyboard focus.
+        if (_options.SequenceEqual(next) && _menu.Items.Count > 0) return;
+
         _suppressSelectionChanged = true;
         try
         {
             _options.Clear();
-            foreach (var option in options
-                         .OrderBy(item => item.Label, StringComparer.OrdinalIgnoreCase)
-                         .ThenBy(item => item.Key, StringComparer.Ordinal))
-            {
-                _options.Add(option with
-                {
-                    IsSelected = selected.ContainsKey(option.Key)
-                });
-                selected.Remove(option.Key);
-            }
-
-            foreach (var stale in selected.Values)
-            {
-                _options.Add(new MaterialFacetOption(
-                    stale.Key,
-                    stale.Label,
-                    0,
-                    true,
-                    true));
-            }
+            _options.AddRange(next);
 
             RebuildMenu();
             UpdateSummary();
@@ -87,6 +82,7 @@ public partial class MaterialFacetFilterControl : UserControl
     public void ClearSelection()
     {
         if (_options.All(option => !option.IsSelected)) return;
+        _menu.IsOpen = false;
 
         for (var index = 0; index < _options.Count; index++)
         {
@@ -191,6 +187,7 @@ public partial class MaterialFacetFilterControl : UserControl
             ? SanitizeAutomationPart(FilterLabel)
             : Name;
         AutomationProperties.SetAutomationId(OpenButton, prefix + "Open");
+        AutomationProperties.SetAutomationId(_menu, prefix + "Menu");
         AutomationProperties.SetAutomationId(ClearButton, prefix + "Clear");
         AutomationProperties.SetAutomationId(
             SelectionText,

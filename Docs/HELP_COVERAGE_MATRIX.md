@@ -1,3 +1,20 @@
+## Materials filters · 2026-12-21
+
+| Surface | Help destination | Coverage |
+|---|---|---|
+| Navigate → Materials & Setup → Materials → Filters → Test status | `materials.overview`, `materials.controls-fields` | Search Help for **Find missing measurements**. Overall and per-measurement choices, overlapping counts, persistence, Clear and Clear All Filters. Owner accepted the filters on 2026-12-21. Separate Help feedback was not recorded. |
+
+## Workspace scrolling preview · 2026-12-18
+
+| Surface | Help destination | Coverage |
+|---|---|---|
+| Help > Documentation | `start-here` | Search for Scrolling across workspace tabs. Live dragging on both axes, paging, Shift-click and Escape. Owner approved scrolling for local Release. Individual Help checks were not reported. |
+| Navigate > Materials & Setup > Materials | `materials.controls-fields` | Commit on movement and background viewport retention. Owner confirmed smoother scrolling. |
+| Materials & Setup > Base Materials and Configuration > Settings Manager | `base-materials.controls-fields`, `settings.controls-fields` | Scrolling commits a cell. General and Deployment save rules remain distinct. |
+| Measurements & Testing > measurement tables | `measurements.controls-fields`, `measurements.tensile`, `measurements.impact`, `measurements.stiffness`, `measurements.thermal-deflection`, `measurements.flexural`, `measurements.shrinkage`, `measurements.torsion`, `measurements.pendulum-impact` | Live scrolling, cell validation, frozen columns where applicable and date rejection in Heat Deflection. |
+| Flexible Material Testing | `flexible-testing.overview` | Session, specimen and reading tables, outer page and Comparable Results. Saved Stress Relaxation remains hidden. |
+| Manufacturers, Experimental Testing, Purchase Orders, Inventory, Usage | `manufacturers.controls-fields`, `experimental.controls-fields`, `purchase-orders.controls-fields`, `inventory.controls-fields`, `usage.controls-fields` | Dragging inside a virtualized table preserves its native editing and selection workflow. |
+
 ## Torsion nominal shear stress — v71.0.35
 
 Existing settings.controls-fields/settings.overview own Specimen diameter in General Settings Section Torsion (mm,default6), validated finite positive and applied only on Save Settings to all current derived results. This global assumption is distinct from historical per-specimen snapshots. Existing shared Settings Value editor/AutomationIds remain. measurements.torsion owns five new read-only fields: Flat/Upright nominal MPa mean+sampleSD and assumed diameter,38 total columns/15computed/10raw torque editors. It also owns Material Detail and the additional website MPa chart/click geometry; raw N·m/CV/radar unchanged. Existing FAST focus/navigation/save path reused and owner keyboard/Help/visual acceptance is pending. Technical Whitepaper section5A and the refreshed methodology-torsion article describe matching formula, units, worked example, saved/export ownership and elastic-model limits. Existing guardedCRUD and Verification contracts extended; no new control or remote authorization.
@@ -364,7 +381,7 @@ Nested tabs (16):
 
 | Surface | Stable Help ID | Owner / source of truth | Required reference coverage | Automation / current gap |
 |---|---|---|---|---|
-| Materials | `materials.overview`, `materials.controls-fields` | SQLite Materials + owner-drawn grid; shared valid-result module projections | Identity, all field groups, six OR/AND facets including Torsion/Flexural Module choices, persisted scope, per-filter/global Clear, lifecycle, validation, read-only module membership, publication choices and auto-save | v71.0.13 requires all eight tested modules including Torsion/Flexural; In Flexible remains orthogonal. Module presence is independent of five-specimen completion and publication approval; visual placement remains owner acceptance |
+| Materials | `materials.overview`, `materials.controls-fields` | SQLite Materials and the shared measurement flags | Identity, seven multi-select filters including Test status, persisted scope, per-filter and global Clear, validation, read-only flags, publication choices and auto-save | Each In column has a Tested and a Not tested option. Overall completion follows the existing rules for ordinary and Flexible materials. Owner accepted the filters on 2026-12-21. |
 | Manufacturers | `manufacturers.overview` | SQLite Manufacturers + Material relationship | Fields, search, archived scope, Add, Duplicate, exact-name binding, Archive/Restore, Delete, rename propagation and auto-save | Tab, grid, filters and most actions lack IDs |
 | Purchase Orders | `purchase-orders.overview` | SQLite PO/lines + purchasing services | Header/line fields, lifecycle, ECB, landed costs, receiving, Material/Inventory creation, attachments and deletion | Tab/ECB only; both grids and almost every action lack IDs |
 | Inventory | `inventory.overview` | SQLite Inventory + `InventoryEngineService` | Spool fields, filters, summaries, Add, Duplicate, Delete, Refresh, validation, auto-save and Usage handoff | Entire tab currently lacks IDs |

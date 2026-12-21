@@ -9,8 +9,8 @@ namespace FilamentDbApp;
 /// </summary>
 public static class BuildInfo
 {
-    public const string ReleaseCode = "FLEXURAL-PREVIEW";
-    public const string ReleaseTitle = "Flexural Completed Maximum Preview";
+    public const string ReleaseCode = "TEST-STATUS-PREVIEW";
+    public const string ReleaseTitle = "Materials Test Status Filters";
     public const int MinimumUpdateDatabaseSchema = 29;
     public const int CurrentDatabaseSchema = 55;
 

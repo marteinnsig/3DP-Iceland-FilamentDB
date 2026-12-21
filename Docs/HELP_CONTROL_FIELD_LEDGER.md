@@ -1,3 +1,34 @@
+## Materials → Filters → Test status · 2026-12-21
+
+`materials.controls-fields` owns **Find missing measurements**.
+`NativeMaterialTestedFilter` now uses the same checkable menu as the other
+six filters. It exposes Open, Menu, SelectionSummary and Clear. The first
+two choices follow overall Tested Status. Each of the ten read-only In
+columns supplies two choices, including legacy Impact and Flexible.
+The numbers count distinct Materials within Search, Category and the other
+filters. An empty selection imposes no restriction. Checked values match
+with OR and persist in local workflow preferences. Clear All Filters resets
+all seven filters, Search and Category. No measurement fields changed.
+The Help audit now discovers all seven custom controls in the XAML inventory.
+The owner accepted the filters on 2026-12-21. Separate Help navigation and
+readability feedback was not recorded.
+
+## Workspace scrolling preview · 2026-12-18
+
+`start-here` owns the shared drag, track click and cancel instructions. Search
+for `Scrolling across workspace tabs`. Existing per-tab destinations own commit,
+rejection and save timing. The Help coverage matrix maps the 18 shared views
+and 13 standard grids. The six Flexible host grids remain hidden behind their
+existing FAST views. No new control, field, tab, layout key or AutomationId.
+The owner confirmed improved Materials scrolling. The owner approved local Release on 2026-12-18.
+
+The 59-column Fast Materials surface retains its existing `materials.controls-fields`
+destination, `FastMaterialsViewHost` and saved column keys. Both scrollbars follow a
+drag. Movement commits an open editor under the existing validation and save rules.
+Passive validation keeps the viewport when row membership is unchanged. The Help
+search phrase is `Scrolling the Materials list`. Owner navigation and readability
+review are pending.
+
 ## Torsion nominal shear stress — v71.0.35
 
 Existing settings.controls-fields/settings.overview own Specimen diameter in General Settings Section Torsion (mm,default6), validated finite positive and applied only on Save Settings to all current derived results. This global assumption is distinct from historical per-specimen snapshots. Existing shared Settings Value editor/AutomationIds remain. measurements.torsion owns five new read-only fields: Flat/Upright nominal MPa mean+sampleSD and assumed diameter,38 total columns/15computed/10raw torque editors. It also owns Material Detail and the additional website MPa chart/click geometry; raw N·m/CV/radar unchanged. Existing FAST focus/navigation/save path reused and owner keyboard/Help/visual acceptance is pending. Technical Whitepaper section5A and the refreshed methodology-torsion article describe matching formula, units, worked example, saved/export ownership and elastic-model limits. Existing guardedCRUD and Verification contracts extended; no new control or remote authorization.

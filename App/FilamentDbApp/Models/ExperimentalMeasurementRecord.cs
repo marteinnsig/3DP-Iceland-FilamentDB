@@ -41,7 +41,7 @@ public sealed class ExperimentalMeasurementRecord : INotifyPropertyChanged
         {
             var max = MeasurementType switch
             {
-                "Tensile" => 505d,
+                "Tensile" => 1000d,
                 "Impact" => 100d,
                 "Stiffness" when name == nameof(Sample1) => 10d,
                 "Stiffness" when name == nameof(Sample2) => 359d,

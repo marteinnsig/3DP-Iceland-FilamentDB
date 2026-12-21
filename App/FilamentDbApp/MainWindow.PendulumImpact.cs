@@ -180,7 +180,8 @@ public partial class MainWindow
 
     private void RefreshFastPendulumViews()
     {
-        foreach (var workspace in _pendulumWorkspaces) workspace.View?.SynchronizeFromCanonical("material filters", preserveActiveEditor: true);
+        foreach (var workspace in _pendulumWorkspaces)
+            workspace.View?.SynchronizeFromCanonical("material filters", preserveActiveEditor: true, preserveViewport: true);
     }
     private bool FlushPendulumImpactEditors() => _pendulumWorkspaces.All(workspace => workspace.View?.TryCommitActiveEditor() ?? true);
     private static T ClonePendulum<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))!;

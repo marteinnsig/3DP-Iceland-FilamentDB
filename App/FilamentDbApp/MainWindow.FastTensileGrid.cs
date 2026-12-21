@@ -136,11 +136,11 @@ public partial class MainWindow
                     MessageBoxImage.Warning);
                 return false;
             }
-            if (value is < 0 or >= 505)
+            if (!double.IsFinite(value) || value is < 0 or > 1000)
             {
                 MessageBox.Show(
                     this,
-                    "Tensile sample value must be between 0 and less than 505.",
+                    "Tensile sample value must be from 0 to 1000 N inclusive.",
                     "Fast Tensile Input",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);

@@ -220,7 +220,8 @@ public partial class MainWindow : Window
         RunStartupPhase("Printer workspace initialization", InitializePrinterManager);
         RunStartupPhase("Native Materials initialization", InitializeNativeMaterialManager);
         RunStartupPhase("Print Job Quote workspace initialization", InitializePrintJobQuoteWorkspace);
-        RunStartupPhase("Fast Materials default view", ActivateDefaultFastMaterialsView);
+        if (_materialFilterState.TestStatuses.Count == 0)
+            RunStartupPhase("Fast Materials default view", ActivateDefaultFastMaterialsView);
         RunStartupPhase("Manufacturer workspace initialization", InitializeManufacturerManager);
         RunStartupPhase("Inventory workspace initialization", InitializeInventorySpoolManager);
         RunStartupPhase("Usage workspace initialization", InitializeUsageWorkspace);
@@ -239,6 +240,12 @@ public partial class MainWindow : Window
         RunStartupPhase("Fast Stiffness candidate view", ActivateDefaultFastStiffnessView);
         RunStartupPhase("Heat Deflection workspace initialization", InitializeNativeThermalDeflectionMeasurements);
         RunStartupPhase("Fast Heat Deflection view", ActivateDefaultFastThermalDeflectionView);
+        // Saved measurement filters need the final In … flags before we restore the selected material.
+        if (_materialFilterState.TestStatuses.Count > 0)
+        {
+            RunStartupPhase("Restore filtered Materials selection", InitializeNativeMaterialSelection);
+            RunStartupPhase("Fast Materials default view", ActivateDefaultFastMaterialsView);
+        }
         UpdateNativeWorkflowStatus("Auto-save ready");
         RunStartupPhase("Application statistics refresh", RefreshApplicationStatistics);
         InitializeMaterialAutosaveRetry();
@@ -2026,7 +2033,7 @@ public partial class MainWindow : Window
 
         return grid.Name switch
         {
-            "ExperimentalTensileGrid" => number <= 505,
+            "ExperimentalTensileGrid" => number <= 1000,
             "ExperimentalImpactGrid" => number <= 100,
             "ExperimentalStiffnessGrid" when propertyName == "Sample1" => number <= 10,
             "ExperimentalStiffnessGrid" when propertyName == "Sample2" => number <= 359,
@@ -15829,6 +15836,21 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             fastMaterialsEditorFocusReady
                 ? "Stale focus events cannot close the active editor; background canonical refresh defers only while editing"
                 : "Editor event ownership or active-editor background refresh deferral failed"));
+        var materialsScrollReady = _embeddedMaterialsPrototypeView?.UsesLiveScrolling == true &&
+            MaterialsRenderingPrototypeView.RunMaterialsScrollVerification();
+        checks.Add(new VerificationCheck(
+            "Materials live scrolling and passive viewport retention",
+            materialsScrollReady,
+            materialsScrollReady
+                ? "Materials follows the thumb, scrolling commits once and passive refresh preserves position"
+                : "Scroll policy, editor commit, catalog binding, selection reveal or empty filter handling failed"));
+        var workspaceScrollReady = VerifyWorkspaceScrolling();
+        checks.Add(new VerificationCheck(
+            "Workspace live scrolling and virtualized grids",
+            workspaceScrollReady,
+            workspaceScrollReady
+                ? "Live scrolling in shared measurement, setup and Flexible tables and 13 virtualized WPF grids"
+                : "A shared view is missing or a workspace grid defers scrolling or lost virtualization"));
         var materialIdentityMeasurementRefreshReady =
             RunMaterialIdentityMeasurementRefreshContractVerification();
         checks.Add(new VerificationCheck(
@@ -16440,6 +16462,13 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                 : "Native active/visible MaterialID parity or legacy-tab removal failed"));
         var materialFilterContract =
             MaterialFilterProjectionService.RunContractVerification();
+        var testStatusReady = VerifyMaterialTestFilters();
+        checks.Add(new VerificationCheck(
+            "Materials test status multi-select and missing measurements",
+            testStatusReady,
+            testStatusReady
+                ? "All ten measurement pairs, aggregate status, overlapping choices, counts, search, color and clearing passed"
+                : "Materials test status choices, matching, counts or clearing diverged"));
         checks.Add(new VerificationCheck(
             "v54 Materials OR-within AND-between filter contract",
             materialFilterContract.Passed,
@@ -16487,12 +16516,14 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                 NativeMaterialProductLineMultiFilter) ==
             "NativeMaterialProductLineMultiFilter" &&
             AutomationProperties.GetAutomationId(
+                NativeMaterialTestedFilter) == "NativeMaterialTestedFilter" &&
+            AutomationProperties.GetAutomationId(
                 NativeMaterialSearchBox) == "NativeMaterialSearch";
         checks.Add(new VerificationCheck(
             "v54 Materials multi-select stable control contract",
             materialMultiSelectUiReady,
             materialMultiSelectUiReady
-                ? "Six no-modifier facet surfaces and Materials search expose stable AutomationIds"
+                ? "Seven no-modifier facet surfaces and Materials search expose stable AutomationIds"
                 : "A v54 facet surface or Materials search lacks its stable AutomationId"));
         var websiteCandidateIds = GetNativeWebsiteExportCandidateRows()
             .Select(row => row.MaterialID?.Trim() ?? string.Empty)
@@ -18719,14 +18750,14 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         }
         var inputLimitsReady = _experimentalMeasurementRows.All(row =>
         {
-            if (row.MeasurementType == "Tensile") return row.SampleValues().All(x => IsWithinExperimentalLimit(x, 505d));
+            if (row.MeasurementType == "Tensile") return row.SampleValues().All(x => IsWithinExperimentalLimit(x, 1000d));
             if (row.MeasurementType == "Impact") return row.SampleValues().All(x => IsWithinExperimentalLimit(x, 100d));
             if (row.MeasurementType == "Stiffness")
                 return IsWithinExperimentalLimit(row.Sample1, 10d) && IsWithinExperimentalLimit(row.Sample2, 359d) && row.SampleValues().Skip(2).All(string.IsNullOrWhiteSpace);
             return false;
         });
         checks.Add(new VerificationCheck("Experimental input-limit integrity", inputLimitsReady,
-            inputLimitsReady ? "Stored values satisfy Tensile 505, Impact 100, revolutions 10 and degrees 359 limits" : "One or more stored experimental values are invalid or outside native limits"));
+            inputLimitsReady ? "Stored values satisfy Tensile 1000, Impact 100, revolutions 10 and degrees 359 limits" : "One or more stored experimental values are invalid or outside native limits"));
 
         var nativeSampleCapacity = _experimentalMeasurementRows.All(x => x.MeasurementType == "Stiffness" || x.SampleValues().Count() == 10);
         checks.Add(new VerificationCheck("Experimental native sample capacity", nativeSampleCapacity,
@@ -20237,6 +20268,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         var v54AiScopeHelp = HelpContentCatalog.Sections.Single(section =>
             section.Id == "ai.visible-scope");
         var v54ReleaseGateReady =
+            v54MaterialsHelp.Body.Contains("Find missing measurements", StringComparison.Ordinal) &&
             v54MaterialsHelp.Body.Contains(
                 "no-modifier multi-select filters",
                 StringComparison.Ordinal) &&
@@ -20264,7 +20296,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             "v54.0.6 Runtime acceptance and scalar-filter retirement gate",
             v5406LegacyRetirementReady && releaseIdentityReady,
             v5406LegacyRetirementReady && releaseIdentityReady
-                ? "Owner-accepted six-facet workflow is canonical and hidden scalar filter controls/matcher are absent"
+                ? "The original six multi-select filters remain in place and retired scalar filters are absent"
                 : "v54.0.6 legacy retirement or generic assembly alignment failed"));
         var v55ReleaseDeletePrompt = BuildBaseMaterialDeletePrompt("Verification Base Material");
         var ownerCleanupOwnershipReady =
@@ -21359,11 +21391,13 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             typeof(MainWindow).GetMethod(nameof(ResetFastImpactColumns_Click), System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic) is not null;
         var tensileNegativeProbe = new NativeTensileMeasurementRow { Upright1 = "44" };
         tensileNegativeProbe.Upright1 = "-44";
+        var maximumProbe = new NativeTensileMeasurementRow { Flat1 = "1000" };
+        maximumProbe.Flat1 = "1000.01";
         var impactRangeProbe = new NativeImpactMeasurementRow { Upright1 = "44" };
         impactRangeProbe.Upright1 = "-10";
         impactRangeProbe.Upright1 = "105";
         var nativeMeasurementLowerBoundsReady =
-            tensileNegativeProbe.Upright1 == "44" &&
+            tensileNegativeProbe.Upright1 == "44" && maximumProbe.Flat1 == "1000" &&
             impactRangeProbe.Upright1 == "44";
         checks.Add(new VerificationCheck("v44.7.4 Fast Workflow Grid - Impact candidate release gate",
             workflowLayoutResetReady && fastTensileReady && fastImpactReady && nativeMeasurementLowerBoundsReady && releaseIdentityReady,
@@ -28141,7 +28175,7 @@ private List<string> GetVisibleAiMaterialLabels()
         ResolveLinkedBaseMaterialNames();
         _suppressNativeMaterialDirty = false;
 
-        InitializeNativeMaterialSelection();
+        if (_materialFilterState.TestStatuses.Count == 0) InitializeNativeMaterialSelection();
         SetNativeMaterialsDirty(false);
         RefreshNativeMaterialSummary();
         RefreshInventorySummary();
@@ -28245,8 +28279,7 @@ private List<string> GetVisibleAiMaterialLabels()
 
     private void PopulateNativeMaterialFilters()
     {
-        SetNativeMaterialFilterItems("NativeMaterialCategoryFilter", _nativeMaterialRows.Select(r => r.MaterialCategory));
-        SetNativeMaterialFilterItems("NativeMaterialTestedFilter", new[] { "Tested", "Not Tested", "Tensile", "Impact", "Izod", "Charpy", "Stiffness", "Heat", "Torsion", "Flexural", "Shrinkage" });
+        PopulateNativeMaterialCategories();
         RefreshNativeMaterialLinkFilterStatus();
         PopulateNativeMaterialFacetFilters();
     }
@@ -28278,18 +28311,34 @@ private List<string> GetVisibleAiMaterialLabels()
 
     private void PopulateNativeMaterialFacetFilters()
     {
+        var candidates = BuildNativeMaterialFilterCandidates(includeTestStatuses: true);
         foreach (var facet in Enum.GetValues<MaterialFilterFacet>())
         {
             if (NativeMaterialFacetControl(facet) is not { } control) continue;
             control.SetOptions(
-                BuildNativeMaterialFacetOptions(facet),
+                BuildNativeMaterialFacetOptions(facet, candidates),
                 _materialFilterState.GetSelections(facet));
         }
     }
 
     private IReadOnlyList<MaterialFacetOption> BuildNativeMaterialFacetOptions(
-        MaterialFilterFacet facet)
+        MaterialFilterFacet facet, IReadOnlyList<MaterialFilterCandidate>? candidates = null)
     {
+        // Count each option with all the other filters in effect, including Category and Search.
+        candidates ??= BuildNativeMaterialFilterCandidates(includeTestStatuses: true);
+        var otherFilters = _materialFilterState.Clone();
+        otherFilters.Clear(facet);
+        var eligibleIds = MaterialFilterProjectionService
+            .ProjectMaterialIds(candidates, otherFilters, includeArchived: true)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (facet == MaterialFilterFacet.TestStatus)
+            return BuildTestStatusOptions(candidates, eligibleIds);
+
+        var counts = candidates.Where(row => !string.IsNullOrWhiteSpace(row.MaterialId) && eligibleIds.Contains(row.MaterialId.Trim()))
+            .GroupBy(row => row.FacetKeys[facet], StringComparer.Ordinal)
+            .ToDictionary(group => group.Key,
+                group => group.Select(row => row.MaterialId.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                StringComparer.Ordinal);
         var optionRows = _nativeMaterialRows
             .Select(row => (
                 Key: NativeMaterialFacetKey(row, facet),
@@ -28306,40 +28355,16 @@ private List<string> GetVisibleAiMaterialLabels()
                     .First()))
             .ToList();
 
-        var stateWithoutOwnFacet = _materialFilterState.Clone();
-        stateWithoutOwnFacet.Clear(facet);
-        var category = NativeMaterialFilterValue("NativeMaterialCategoryFilter");
-        var tested = NativeMaterialFilterValue("NativeMaterialTestedFilter");
-        var candidates = _nativeMaterialRows
-            .Select(BuildMaterialFilterCandidate)
-            .ToList();
-
         return optionRows
             .Select(option =>
             {
-                var optionState = stateWithoutOwnFacet.Clone();
-                optionState.SetSelections(
-                    facet,
-                    new[] { new MaterialFacetSelection(option.Key, option.Label) });
-                var projectedIds = MaterialFilterProjectionService
-                    .ProjectMaterialIds(candidates, optionState, includeArchived: true)
-                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var count = _nativeMaterialRows
-                    .Where(row =>
-                        projectedIds.Contains(row.MaterialID) &&
-                        NativeMaterialMatches(row.MaterialCategory, category) &&
-                        NativeMaterialMatchesTestedFilter(row, tested))
-                    .Select(row => row.MaterialID?.Trim() ?? string.Empty)
-                    .Where(materialId => !string.IsNullOrWhiteSpace(materialId))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .Count();
                 var selected = _materialFilterState.GetSelections(facet)
                     .Any(selection =>
                         string.Equals(selection.Key, option.Key, StringComparison.Ordinal));
                 return new MaterialFacetOption(
                     option.Key,
                     option.Label,
-                    count,
+                    counts.GetValueOrDefault(option.Key),
                     selected);
             })
             .OrderBy(option => option.Label, StringComparer.OrdinalIgnoreCase)
@@ -28378,13 +28403,12 @@ private List<string> GetVisibleAiMaterialLabels()
         {
             var selections = _materialFilterState.GetSelections(facet);
             if (selections.Count == 0) continue;
-            parts.Add($"{facet}: {string.Join(" OR ", selections.Select(item => item.Label))}");
+            var label = facet == MaterialFilterFacet.TestStatus ? "Test status" : facet.ToString();
+            parts.Add($"{label}: {string.Join(" OR ", selections.Select(item => item.Label))}");
         }
 
-        var category = NativeMaterialFilterValue("NativeMaterialCategoryFilter");
+        var category = CurrentMaterialCategoryFilter;
         if (!IsNativeMaterialAllFilter(category)) parts.Add($"Category: {category}");
-        var tested = NativeMaterialFilterValue("NativeMaterialTestedFilter");
-        if (!IsNativeMaterialAllFilter(tested)) parts.Add($"Test status: {tested}");
         return parts.Count == 0
             ? "All active canonical Materials"
             : string.Join("; ", parts);
@@ -28400,6 +28424,7 @@ private List<string> GetVisibleAiMaterialLabels()
             MaterialFilterFacet.Reinforcement => NativeMaterialReinforcementMultiFilter,
             MaterialFilterFacet.Color => NativeMaterialColorMultiFilter,
             MaterialFilterFacet.ProductLine => NativeMaterialProductLineMultiFilter,
+            MaterialFilterFacet.TestStatus => NativeMaterialTestedFilter,
             _ => null
         };
 
@@ -28443,8 +28468,17 @@ private List<string> GetVisibleAiMaterialLabels()
             _ => string.Empty
         };
 
+    private IReadOnlyList<MaterialFilterCandidate> BuildNativeMaterialFilterCandidates(bool includeTestStatuses)
+    {
+        var category = CurrentMaterialCategoryFilter;
+        return _nativeMaterialRows
+            .Where(row => NativeMaterialMatches(row.MaterialCategory, category))
+            .Select(row => BuildMaterialFilterCandidate(row, includeTestStatuses))
+            .ToList();
+    }
+
     private static MaterialFilterCandidate BuildMaterialFilterCandidate(
-        NativeMaterialRow row) =>
+        NativeMaterialRow row, bool includeTestStatuses) =>
         new(
             row.MaterialID,
             row.IsArchived,
@@ -28462,21 +28496,26 @@ private List<string> GetVisibleAiMaterialLabels()
                 row.WebsiteDisplayName,
                 row.MaterialKey),
             Enum.GetValues<MaterialFilterFacet>()
+                .Where(facet => facet != MaterialFilterFacet.TestStatus)
                 .ToDictionary(
                     facet => facet,
-                    facet => NativeMaterialFacetKey(row, facet)));
+                    facet => NativeMaterialFacetKey(row, facet)),
+            includeTestStatuses ? MaterialTestStatusKeys(row) : null);
 
-    private void SetNativeMaterialFilterItems(string comboName, IEnumerable<string> values)
+    private const string AllMaterialCategories = "All categories";
+
+    private string CurrentMaterialCategoryFilter =>
+        NativeMaterialCategoryFilter.SelectedItem?.ToString() ?? AllMaterialCategories;
+
+    private void PopulateNativeMaterialCategories()
     {
-        if (FindName(comboName) is not ComboBox combo) return;
-
-        var allText = NativeMaterialAllFilterText(comboName);
-        var previous = combo.SelectedItem?.ToString() ?? allText;
+        var combo = NativeMaterialCategoryFilter;
+        var previous = CurrentMaterialCategoryFilter;
         var previousWasAll = IsNativeMaterialAllFilter(previous);
         combo.SelectionChanged -= NativeMaterialFilter_Changed;
         combo.Items.Clear();
-        combo.Items.Add(allText);
-        foreach (var value in values.Select(v => v?.Trim() ?? string.Empty)
+        combo.Items.Add(AllMaterialCategories);
+        foreach (var value in _nativeMaterialRows.Select(row => row.MaterialCategory?.Trim() ?? string.Empty)
                      .Where(v => !string.IsNullOrWhiteSpace(v))
                      .Distinct(StringComparer.OrdinalIgnoreCase)
                      .OrderBy(v => v, StringComparer.OrdinalIgnoreCase))
@@ -28485,23 +28524,13 @@ private List<string> GetVisibleAiMaterialLabels()
         }
 
         combo.SelectedItem = previousWasAll
-            ? allText
+            ? AllMaterialCategories
             : combo.Items.Cast<object>().FirstOrDefault(item =>
                 string.Equals(
                     item.ToString(),
                     previous,
-                    StringComparison.OrdinalIgnoreCase)) ?? allText;
+                    StringComparison.OrdinalIgnoreCase)) ?? AllMaterialCategories;
         combo.SelectionChanged += NativeMaterialFilter_Changed;
-    }
-
-    private static string NativeMaterialAllFilterText(string comboName)
-    {
-        return comboName switch
-        {
-            "NativeMaterialCategoryFilter" => "All categories",
-            "NativeMaterialTestedFilter" => "All test statuses",
-            _ => "All"
-        };
     }
 
     private static bool IsNativeMaterialAllFilter(string? value)
@@ -28617,20 +28646,8 @@ private List<string> GetVisibleAiMaterialLabels()
             return;
         }
 
-        var facet = control switch
-        {
-            _ when ReferenceEquals(control, NativeMaterialManufacturerMultiFilter) =>
-                MaterialFilterFacet.Manufacturer,
-            _ when ReferenceEquals(control, NativeMaterialBaseMaterialMultiFilter) =>
-                MaterialFilterFacet.BaseMaterial,
-            _ when ReferenceEquals(control, NativeMaterialVariantFinishMultiFilter) =>
-                MaterialFilterFacet.VariantFinish,
-            _ when ReferenceEquals(control, NativeMaterialReinforcementMultiFilter) =>
-                MaterialFilterFacet.Reinforcement,
-            _ when ReferenceEquals(control, NativeMaterialColorMultiFilter) =>
-                MaterialFilterFacet.Color,
-            _ => MaterialFilterFacet.ProductLine
-        };
+        var facet = Enum.GetValues<MaterialFilterFacet>()
+            .Single(value => ReferenceEquals(control, NativeMaterialFacetControl(value)));
 
         _materialFilterState.SetSelections(facet, control.SelectedValues);
         _workflowPreferencesService.SetMaterialFilterState(_materialFilterState);
@@ -28655,14 +28672,7 @@ private List<string> GetVisibleAiMaterialLabels()
         _materialFilterState.ClearAll();
         if (FindName("NativeMaterialSearchBox") is TextBox searchBox) searchBox.Text = string.Empty;
         _nativeMaterialSearchDebounceTimer.Stop();
-        foreach (var name in new[]
-                 {
-                     "NativeMaterialCategoryFilter",
-                     "NativeMaterialTestedFilter"
-                 })
-        {
-            if (FindName(name) is ComboBox combo) combo.SelectedItem = NativeMaterialAllFilterText(name);
-        }
+        NativeMaterialCategoryFilter.SelectedItem = AllMaterialCategories;
 
         _suppressMaterialFacetFilterEvents = false;
         _workflowPreferencesService.SetMaterialFilterState(_materialFilterState);
@@ -28672,12 +28682,13 @@ private List<string> GetVisibleAiMaterialLabels()
         QueueNativeMaterialDependentIntelligenceRefresh();
     }
 
-    private void ApplyNativeMaterialFilters()
+    private void ApplyNativeMaterialFilters(bool preserveViewport = false)
     {
         var visibleMaterialIds = GetVisibleNativeMaterialIdsFromCurrentFilters();
         _embeddedMaterialsPrototypeView?.SynchronizeFromCanonical(
             "the current Materials filter/search result",
-            preserveActiveEditor: true);
+            preserveActiveEditor: true,
+            preserveViewport: preserveViewport);
         if (_lastSelectedNativeMaterial is not null &&
             !visibleMaterialIds.Contains(_lastSelectedNativeMaterial.MaterialID))
         {
@@ -28693,64 +28704,35 @@ private List<string> GetVisibleAiMaterialLabels()
 
     private void ApplyNativeMeasurementFilters()
     {
-        var visibleMaterialIds = GetVisibleNativeMaterialIdsFromCurrentFilters();
-        _embeddedFastTensileView?.ReloadFromCanonical("the current Materials filter/search result");
-        _embeddedFastImpactView?.ReloadFromCanonical("the current Materials filter/search result");
+        // A pending Materials save can finish after the user has entered a measurement tab.
+        // Keep its active editor and only reset to the top when membership actually changes.
+        static void Refresh(MaterialsRenderingPrototypeView? view) =>
+            view?.SynchronizeFromCanonical("the current Materials filter/search result",
+                resetVerticalOffset: true, preserveActiveEditor: true, preserveViewport: true);
+
+        Refresh(_embeddedFastTensileView);
+        Refresh(_embeddedFastImpactView);
         RefreshFastPendulumViews();
         RefreshTorsionMeasurements();
         RefreshShrinkageMeasurements();
         RefreshFlexuralMeasurements();
-        _embeddedFastStiffnessView?.ReloadFromCanonical("the current Materials filter/search result");
-        _embeddedFastThermalDeflectionView?.ReloadFromCanonical("the current Materials filter/search result");
+        Refresh(_embeddedFastStiffnessView);
+        Refresh(_embeddedFastThermalDeflectionView);
     }
 
     private HashSet<string> GetVisibleNativeMaterialIdsFromCurrentFilters()
     {
-        var category = NativeMaterialFilterValue("NativeMaterialCategoryFilter");
-        var tested = NativeMaterialFilterValue("NativeMaterialTestedFilter");
-
-        var matchingCandidates = _nativeMaterialRows
-            .Where(row =>
-                NativeMaterialMatches(row.MaterialCategory, category) &&
-                NativeMaterialMatchesTestedFilter(row, tested))
-            .Select(BuildMaterialFilterCandidate);
         return MaterialFilterProjectionService
             .ProjectMaterialIds(
-                matchingCandidates,
+                BuildNativeMaterialFilterCandidates(_materialFilterState.TestStatuses.Count > 0),
                 _materialFilterState,
                 includeArchived: true)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
-    private string NativeMaterialFilterValue(string comboName)
-    {
-        var selected = FindName(comboName) is ComboBox combo ? combo.SelectedItem?.ToString() : null;
-        return IsNativeMaterialAllFilter(selected) ? "All" : selected ?? "All";
-    }
-
     private static bool NativeMaterialMatches(string value, string filter)
     {
         return IsNativeMaterialAllFilter(filter) || string.Equals(value?.Trim() ?? string.Empty, filter, StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool NativeMaterialMatchesTestedFilter(NativeMaterialRow row, string filter)
-    {
-        if (IsNativeMaterialAllFilter(filter)) return true;
-        return filter switch
-        {
-            "Tested" => !string.Equals(row.TestedStatus, "Not tested", StringComparison.OrdinalIgnoreCase),
-            "Not Tested" => string.Equals(row.TestedStatus, "Not tested", StringComparison.OrdinalIgnoreCase),
-            "Tensile" => string.Equals(row.InTensile, "Yes", StringComparison.OrdinalIgnoreCase),
-            "Impact" => string.Equals(row.InImpact, "Yes", StringComparison.OrdinalIgnoreCase),
-            "Izod" => string.Equals(row.InIzod, "Yes", StringComparison.OrdinalIgnoreCase),
-            "Charpy" => string.Equals(row.InCharpy, "Yes", StringComparison.OrdinalIgnoreCase),
-            "Shrinkage" => string.Equals(row.InShrinkage, "Yes", StringComparison.OrdinalIgnoreCase),
-            "Torsion" => string.Equals(row.InTorsion, "Yes", StringComparison.OrdinalIgnoreCase),
-            "Flexural" => string.Equals(row.InFlexural, "Yes", StringComparison.OrdinalIgnoreCase),
-            "Stiffness" => string.Equals(row.InStiffness, "Yes", StringComparison.OrdinalIgnoreCase),
-            "Heat" => string.Equals(row.InHeat, "Yes", StringComparison.OrdinalIgnoreCase),
-            _ => true
-        };
     }
 
     private NativeMaterialRow? GetSelectedNativeMaterial()
@@ -29166,7 +29148,8 @@ private List<string> GetVisibleAiMaterialLabels()
         _embeddedMaterialsPrototypeView?.SynchronizeFromCanonical(
             "canonical Materials validation",
             _lastSelectedNativeMaterial,
-            preserveActiveEditor: true);
+            preserveActiveEditor: true,
+            preserveViewport: true);
     }
 
     private void QueueNativeMaterialEditRefresh()
@@ -29183,7 +29166,7 @@ private List<string> GetVisibleAiMaterialLabels()
         _nativeMaterialEditDebounceTimer.Stop();
         ApplyNativeMaterialComputedFieldsToAllRows();
         PopulateNativeMaterialFilters();
-        ApplyNativeMaterialFilters();
+        ApplyNativeMaterialFilters(preserveViewport: true);
         RefreshNativeMaterialGridValidation();
         RefreshNativeMaterialSummary();
         RefreshInventorySummary();
@@ -29221,7 +29204,7 @@ private List<string> GetVisibleAiMaterialLabels()
         SyncNativeTensileRowsWithMaterialManager(markDirty);
         SyncNativeImpactRowsWithMaterialManager(markDirty);
         SyncNativeStiffnessRowsWithMaterialManager(markDirty);
-        ReloadNativeThermalDeflectionRows();
+        ReloadNativeThermalDeflectionRows(refreshView: false);
         ApplyNativeMeasurementFilters();
     }
 
@@ -29559,6 +29542,7 @@ private List<string> GetVisibleAiMaterialLabels()
             ApplyNativeMaterialComputedFieldsToAllRows();
             RefreshNativeMaterialSummary();
             RefreshNativeMaterialGridValidation();
+            QueueMaterialTestFilterRefresh();
             if (markDirty) MarkNativeMaterialsDirty();
         }
 
@@ -33270,7 +33254,7 @@ private List<string> GetVisibleAiMaterialLabels()
         private void SetTensileSample(ref string field, string? value, string propertyName)
         {
             var candidate = value ?? "";
-            if (MainWindow.TryParseMeasurement(candidate, out var number) && (number < 0 || number >= 505))
+            if (MainWindow.TryParseMeasurement(candidate, out var number) && (number < 0 || !double.IsFinite(number) || number > 1000))
             {
                 OnPropertyChanged(propertyName);
                 return;
@@ -34246,9 +34230,15 @@ private List<string> GetVisibleAiMaterialLabels()
         stiffness.Revolutions = "2";
         stiffness.Degrees = "90";
         stiffness.TestNotes = "Stiffness evidence";
+        var heat = new NativeThermalDeflectionRow();
+        var savedHeat = new LocalDatabase.ThermalDeflectionMeasurementRecord(material.MaterialID,
+            82.5, "2026-08-14", "Heat evidence", "v1", "", "", "", "");
+        heat.RefreshFrom(material, savedHeat);
 
         material.Color = "Yellow";
+        heat.RefreshFrom(material, savedHeat);
         var yellowChanged =
+            heat.Color == "Yellow" &&
             CopyNativeMaterialIdentityToTensileRow(material, tensile) &&
             CopyNativeMaterialIdentityToImpactRow(material, impact) &&
             CopyNativeMaterialIdentityToStiffnessRow(material, stiffness) &&
@@ -34257,7 +34247,9 @@ private List<string> GetVisibleAiMaterialLabels()
             stiffness.Color == "Yellow";
 
         material.Color = "Black";
+        heat.RefreshFrom(material, savedHeat);
         var blackChanged =
+            heat.Color == "Black" &&
             CopyNativeMaterialIdentityToTensileRow(material, tensile) &&
             CopyNativeMaterialIdentityToImpactRow(material, impact) &&
             CopyNativeMaterialIdentityToStiffnessRow(material, stiffness) &&
@@ -34269,7 +34261,9 @@ private List<string> GetVisibleAiMaterialLabels()
             stiffness.Color == "Black";
 
         material.MarketingName = "test1";
+        heat.RefreshFrom(material, savedHeat);
         var marketingChanged =
+            heat.MarketingName == "test1" &&
             CopyNativeMaterialIdentityToTensileRow(material, tensile) &&
             CopyNativeMaterialIdentityToImpactRow(material, impact) &&
             CopyNativeMaterialIdentityToStiffnessRow(material, stiffness) &&
@@ -34278,6 +34272,8 @@ private List<string> GetVisibleAiMaterialLabels()
             stiffness.MarketingName == "test1";
 
         var evidencePreserved =
+            heat.ResultTemperatureC == "82.5" && heat.MeasuredDate == new DateTime(2026, 8, 14) &&
+            heat.TestNotes == "Heat evidence" &&
             tensile.Upright1 == "101" &&
             tensile.TestNotes == "Tensile evidence" &&
             impact.Upright1 == "42" &&
@@ -34495,12 +34491,12 @@ public sealed class TensileSampleValueBrushConverter : IValueConverter
     private static readonly Brush Green50Brush = new SolidColorBrush(Color.FromRgb(169, 208, 142));
     private static readonly Brush Green100Brush = new SolidColorBrush(Color.FromRgb(146, 208, 80));
     private static readonly Brush Green200Brush = new SolidColorBrush(Color.FromRgb(112, 173, 71));
-    private static readonly Brush Green505Brush = new SolidColorBrush(Color.FromRgb(84, 130, 53));
+    private static readonly Brush Green1000Brush = new SolidColorBrush(Color.FromRgb(84, 130, 53));
     private static readonly Brush RedBrush = new SolidColorBrush(Color.FromRgb(255, 0, 0));
 
     static TensileSampleValueBrushConverter()
     {
-        foreach (var brush in new[] { TransparentBrush, YellowBrush, Green10Brush, Green20Brush, Green50Brush, Green100Brush, Green200Brush, Green505Brush, RedBrush })
+        foreach (var brush in new[] { TransparentBrush, YellowBrush, Green10Brush, Green20Brush, Green50Brush, Green100Brush, Green200Brush, Green1000Brush, RedBrush })
         {
             if (brush.CanFreeze) brush.Freeze();
         }
@@ -34515,8 +34511,8 @@ public sealed class TensileSampleValueBrushConverter : IValueConverter
             return TransparentBrush;
         }
 
-        if (number >= 505) return RedBrush;
-        if (number >= 200) return Green505Brush;
+        if (!double.IsFinite(number) || number > 1000) return RedBrush;
+        if (number >= 200) return Green1000Brush;
         if (number >= 100) return Green200Brush;
         if (number >= 50) return Green100Brush;
         if (number >= 20) return Green50Brush;

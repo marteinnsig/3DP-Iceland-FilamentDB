@@ -1,6 +1,13 @@
 {
   "Schema": "3dpiceland.help-control-coverage.v1",
   "Release": "v71.0.35",
+  "WorkspaceScrolling": {
+    "HelpDestination": "start-here",
+    "Search": "Scrolling across workspace tabs",
+    "Scope": "All 18 shared table instances and 13 standard tables using HighPerformanceDataGrid. The saved relaxation subtab remains hidden.",
+    "Contract": "Both scrollbar axes follow dragging. Shared editors retain their own validation and save rules. Correct or cancel a retained rejected entry to continue scrolling.",
+    "Status": "manual-only"
+  },
   "ReadOnlyStatusOwners": [
     {
       "EntryPoint": "ShrinkageDetailSummaryText",
@@ -33,7 +40,8 @@
     "MenuItem": 66,
     "TextBox": 36,
     "PasswordBox": 2,
-    "ComboBox": 52,
+    "ComboBox": 51,
+    "MaterialFacetFilterControl": 7,
     "CheckBox": 10,
     "RadioButton": 0,
     "DatePicker": 0,
@@ -45,6 +53,7 @@
     "NestedTab": 16
   },
   "CoveredOwnerIncrements": [
+    "materials-test-status",
     "flexural-completed-maximum-entry",
     "shrinkage-materials-layout",
     "shrinkage-detail-followup",
@@ -175,6 +184,7 @@
       "OwnerIncrement": "v71.0.13",
       "HelpDestination": "materials.controls-fields",
       "Status": "covered",
+      "ScrollingContract": "Live scrollbar dragging on both axes in Materials. A scroll commits an active edit through normal validation. Passive refresh retains the viewport for unchanged membership.",
       "LayoutUpgrade": "Contract5 inserts In Shrinkage after In Flexural for saved v4 layouts, preserving unrelated order/widths; existing eight-module completion includes Shrinkage."
     },
     {

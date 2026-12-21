@@ -20,6 +20,13 @@ internal static class HelpContentCatalog
             "Start-to-finish workflow",
             "The safe order for moving work from a purchase to verified engineering output.",
             """
+            Scrolling across workspace tabs
+            In long tables, drag either scrollbar to see rows or columns move before you release the mouse.
+            Click the track to move one page. Hold Shift and click the track to jump to that position.
+            In Materials, measurement tables, Base Materials and Settings Manager, scrolling away from an editor
+            attempts to commit the cell. Press Escape first to cancel typing. Each tab keeps its own save rules.
+            If a rejected value stays in the editor, correct it or press Escape to resume scrolling.
+
             Bottom status bar
             Materials edits normally auto-save about 450 ms after committing a cell (Tab, Enter or leaving the cell).
             Pending Materials changes can also be derived test-status updates after measurements have already saved.
@@ -137,10 +144,11 @@ internal static class HelpContentCatalog
             Reset Columns changes only local layout. Manual Backup creates evidence; it is not a Save button. Normal grid edits auto-save.
 
             Search and filters
-            Search plus no-modifier Manufacturer, Base Material, Variant / Finish, Reinforcement, Color and Product Line multi-select
-            filters control the visible workflow. Values inside one filter use OR; different filters, Category and Test status use AND.
-            Each multi-select shows its selected count and values and has Clear. Clear All Filters also clears Search, Category and Test
-            status. Exact selections persist per local profile across restart; unavailable saved values remain visible until cleared.
+            Select one or more values in Manufacturer, Base Material, Variant / Finish, Reinforcement, Color, Product Line or Test status.
+            Any checked value in one filter can match. Search, Category and each separate filter must all match.
+            For example, select Tensile – Not tested in Test status to find materials missing a tensile measurement.
+            Clear resets one filter. Clear All Filters also clears Search and Category. Search and multi-select values
+            persist per local profile across restart. Unavailable saved values remain visible until cleared.
             Filters affect native measurement visibility and global analysis/report Visible scope but never change canonical records.
 
             Fields and states
@@ -177,6 +185,12 @@ internal static class HelpContentCatalog
             every non-empty canonical Base Materials entry, so newly cataloged choices are available without restarting. The Base
             Material filter remains occurrence-based and lists values already assigned to Materials rather than unused catalog rows.
 
+            Scrolling the Materials list
+            Drag either scrollbar to follow the rows or columns as you move. Click the track to move one page or hold Shift
+            and click the track to jump directly there. Scrolling keeps the selected Material ID. Moving away from an open
+            editor commits the cell under the normal validation and auto-save rules. Press Escape before scrolling to cancel
+            an edit. Background validation keeps your scroll position when the same rows remain in the list.
+
             Grid keyboard and focus
             In an editable Fast Materials cell, Left/Right/Up/Down commit the current value and move one cell in that direction;
             Tab and Shift+Tab move forward or backward. A newly activated editable cell keeps keyboard focus while canonical
@@ -184,11 +198,21 @@ internal static class HelpContentCatalog
             to that editor; delayed focus events from the previous cell cannot close it. Escape cancels the active cell edit.
 
             Search and filter controls
-            Search searches displayed identity/content. Manufacturer, Base Material, Variant / Finish, Reinforcement, Color and Product
-            Line are no-modifier multi-select filters: click each value or use keyboard activation without Ctrl/Shift. Values within one
-            filter use OR, while different filters, Search, Category and Test status use AND. Each filter shows selected values, a count
-            and Clear; selected zero-count or unavailable restart values remain visible so they can be reviewed and cleared. Clear All
-            Filters restores the normal scope. Exact Search and multi-select state persist per local profile across restart.
+            Search matches material identity and content. Manufacturer, Base Material, Variant / Finish, Reinforcement, Color,
+            Product Line and Test status are no-modifier multi-select filters. Click values without holding Ctrl or Shift.
+            Values within one filter use OR. Different filters, Search and Category use AND. Clear resets one filter.
+            Clear All Filters also resets Search and Category. Search and multi-select values persist per local profile across restart.
+            Selected values remain visible even if their count drops to zero or a saved value becomes unavailable.
+
+            Find missing measurements
+            In Materials → Filters, open Test status and check Tensile – Not tested. Materials with In Tensile = No appear,
+            even if they have other results. Also check Flexural – Not tested to see materials missing either test or both.
+            Each material appears once. Press Escape to close the list. Clear next to Test status shows all statuses again.
+            Each number counts materials matching that choice with the other filters applied. Counts can overlap.
+            Each Tested / Not tested pair follows its own In column, including Flexible and legacy Impact. Checking both
+            choices for the same measurement includes every material that passes the other filters.
+            The first two choices follow overall Tested Status. Tested includes partially and fully tested materials.
+            Not tested selects only rows with that overall status. Filtering does not change measurements or completion rules.
 
             Filtering is read-only. Archived rows remain discoverable in Materials Manager, including linked/unlinked review, but leave
             canonical active consumer scope. An empty result clears the current Materials selection/details and changes no database,
@@ -279,6 +303,8 @@ internal static class HelpContentCatalog
             "Manufacturers controls and fields",
             "Every Manufacturers command, filter and editable grid column with lifecycle and relationship effects.",
             """
+            Drag the scrollbar to browse manufacturers as you move. Your filters stay in effect.
+
             Commands and scope
             Find searches manufacturer rows. Show archived adds inactive rows; clearing it does not delete them. Add Manufacturer
             creates and immediately saves a uniquely named draft. Duplicate Manufacturer copies the selected descriptive record under
@@ -364,6 +390,8 @@ internal static class HelpContentCatalog
             "Purchase Orders controls and fields",
             "Every order/line command and column, including currencies, allocation, receiving and historical boundaries.",
             """
+            The orders and lines tables each follow their own scrollbar during a drag.
+
             Order actions
             New Order immediately creates a Draft header. Delete Order is permanent/default-No for the order and lines but never
             deletes Inventory already created from it. Refresh ECB Reference uses official cached/network reference data. New Order
@@ -460,6 +488,8 @@ internal static class HelpContentCatalog
             "Inventory controls and fields",
             "Every Inventory filter, command, editable spool field and calculated summary column.",
             """
+            Drag a scrollbar to browse the spool or summary table as you move. Filters stay in effect.
+
             Commands
             Add Spool creates one new record and uses Material defaults only when that Material has no existing spool. Duplicate copies
             the selected spool into a new identity for explicit review. Delete Spool is permanent/default-No for that Inventory record
@@ -535,6 +565,8 @@ internal static class HelpContentCatalog
             "Usage controls and fields",
             "Every Usage input, selector, action, total and read-only ledger column.",
             """
+            Drag the ledger scrollbar to browse events as you move. Scrolling creates no usage event.
+
             Event selectors and inputs
             Material selects one active canonical MaterialID. Inventory spool is optional and lists only matching Material spools.
             Type selects the governed event type. Provenance identifies how the evidence was obtained. Occurred UTC accepts the event
@@ -705,6 +737,8 @@ internal static class HelpContentCatalog
             "Base Materials controls and fields",
             "Every catalog command and controlled profile column with units, choices and relationship effects.",
             """
+            The catalog follows the scrollbar during a drag. Press Escape before scrolling to cancel a cell edit.
+
             Commands
             Add Base Material creates and immediately saves a unique draft family. Duplicate copies the selected profile under a new
             identity. Bind Exact Material Names previews only unique exact unlinked names and requires confirmation. Delete is permanent
@@ -790,6 +824,9 @@ internal static class HelpContentCatalog
             "Settings Manager controls and fields",
             "Every Settings column and command, including prospective effects, defaults and secret boundaries.",
             """
+            The table follows the scrollbar during a drag. Scrolling commits an open Value editor. Deployment
+            changes can save immediately. Press Escape first to cancel an edit. Use Save Settings for General values.
+
             Grid columns
             Section groups ownership. Parameter is the stable governed setting name. Value is the only editable column and accepts the
             type/range described by Unit and Notes. Unit states measurement/currency/time meaning. Used By lists downstream consumers.
@@ -891,7 +928,7 @@ internal static class HelpContentCatalog
             Line, Marketing Name, Base Material, Category, Variant / Finish, Reinforcement and Color update independently; changing
             identity never rewrites samples, measured dates or notes.
 
-            Tensile accepts up to ten Upright N and ten Flat N samples, each from 0 through less than 505. Impact accepts up to ten
+            Tensile accepts up to ten Upright N and ten Flat N samples, each from 0 through 1000. Impact accepts up to ten
             Upright and Flat percentage samples from 0 through 100. Stiffness accepts Revolutions from 0 through 10 and Degrees from
             0 through 359. Notes and measured date are editable.
 
@@ -941,6 +978,8 @@ internal static class HelpContentCatalog
             "Every Tensile, Impact and Stiffness custom-grid input, calculated column and layout action.",
             """
             Shared scope and save behavior
+            Drag either scrollbar to browse rows or columns as you move. Scrolling away from an editor commits
+            the cell under its validation rules. Press Escape before scrolling to cancel a pending edit.
             All three native grids show the MaterialIDs currently visible through Materials search and filters. Identity columns
             Material ID, Manufacturer, Product Line, Marketing Name, Base Material, Category, Variant / Finish, Reinforcement and Color
             are read-only here and refresh independently from canonical Materials through stable MaterialID. Identity refresh never
@@ -950,7 +989,7 @@ internal static class HelpContentCatalog
             editable. Reset Columns confirms before restoring only that grid's local width/order; it changes no measurements.
 
             Tensile columns
-            Upright 1-10 and Flat 1-10 are force samples in N. Each accepts blank or a number from 0 through less than 505. Test Notes
+            Upright 1-10 and Flat 1-10 are force samples in N. Each accepts blank or a number from 0 through 1000. Test Notes
             and Measured date are editable. MPa Upright/Flat, standard deviation, CV percent, sample counts, confidence and Validation
             are calculated/read-only. Upright represents the layer-load orientation and Flat represents the separately governed flat
             orientation; never type calculated MPa into a source-force cell.
@@ -980,6 +1019,8 @@ internal static class HelpContentCatalog
             "Experimental Testing controls and fields",
             "Every Series, Run, measurement-editor and Results-table control with lifecycle, units and comparison scope.",
             """
+            The Series, Run, measurement and Results tables follow their scrollbars while you drag.
+
             Series actions and filters
             Find searches Series identity/content. Active only defaults on and filters the Series grid without changing Active state.
             Clear Filters clears Find and restores normal visibility. Add Series creates a new identity and prefers the selected active
@@ -1113,7 +1154,10 @@ internal static class HelpContentCatalog
             "measurements.flexural", "Testing and engineering", "Flexural Measurements reference",
             "One table, one material row and five measurements with same-row calculated results.",
             """
-            Open Navigate > Measurements & Testing > Flexural Measurements. Use the table directly:
+            Open Navigate > Measurements & Testing > Flexural Measurements. Max D and Break D accept up to 20 mm inclusive.
+            Drag the scrollbar to follow the samples while the identity columns stay fixed. If a rejected entry
+            holds the table in place, correct it or press Escape.
+            Use the table directly:
             each material has Sample1–5 on the same row, followed by calculated statistics and statuses.
             Narrow gray dividers separate all sample groups, including saved older layouts; dividers are skipped by keyboard navigation.
             No toolbar, options, Details window, Results subpage, inner tabs or manual create/copy/select
@@ -1171,7 +1215,8 @@ internal static class HelpContentCatalog
             """
             Open Navigate > Measurements & Testing > Torsion Measurements in the application. Materials search/filter
             determines visible rows. Each material has five Upright and five Flat peak-torque slots in N·m.
-            Orientations describe how specimens were printed. Enter finite non-negative numbers with comma or dot decimals.
+            Rows and columns follow the scrollbar during a drag. Correct a rejected edit or press Escape to resume.
+            Orientations describe how specimens were printed. Enter 0 through 10 N·m with comma or dot decimals.
             Blank means unmeasured; zero is measured. Identity and summary columns are read-only.
 
             Click once and type. Tab/Shift+Tab commits and moves through editable cells; arrows use the shared Tensile editor.
@@ -1206,6 +1251,7 @@ internal static class HelpContentCatalog
             "Five measured lengths for an 80 mm model; signed shrinkage, sample SD, CV, confidence and radar.",
             """
             Open the Shrinkage Measurements workspace tab or its Navigate menu item. Materials filters determine visible material rows.
+            Drag the scrollbar to follow rows or columns as you move. Press Escape before scrolling to cancel an edit.
             Click Length 1 (mm) once and type immediately. Tab/Shift+Tab and arrows use the shared FAST editor, skipping identity and calculated cells.
             Enter up to five finite positive lengths in mm. Blank means not measured. Valid committed edits save automatically to SQLite;
             the first sample assigns today only if measured date is blank. Invalid input stays in the editor until corrected or cancelled with Escape.
@@ -1227,8 +1273,9 @@ internal static class HelpContentCatalog
             "measurements.tensile", "Testing and engineering", "Tensile Measurements reference",
             "Upright/Flat force samples, calculated MPa, validation, date ownership and auto-save.",
             """
+            Drag either scrollbar to follow the table as you move. Press Escape first to cancel an edit.
             Materials search/filter determines visible MaterialID rows; there is no separate selector. Enter up to ten Upright N and ten
-            Flat N samples from 0 through less than 505. Notes and measured date are editable. Identity, MPa, standard deviation, CV,
+            Flat N samples from 0 through 1000. Notes and measured date are editable. Identity, MPa, standard deviation, CV,
             count, confidence and Validation are read-only.
 
             A valid committed sample invokes ResultsService with the governed tensile cross-section Setting, updates tested state and
@@ -1239,6 +1286,7 @@ internal static class HelpContentCatalog
             "measurements.impact", "Testing and engineering", "Impact Measurements reference",
             "Upright/Flat percentages, calculated energy, governed Settings, validation and auto-save.",
             """
+            Drag either scrollbar to follow the table as you move. Press Escape first to cancel an edit.
             Materials search/filter owns visible MaterialID rows. Enter up to ten Upright and ten Flat needle percentages from 0 through
             100. Notes and measured date are editable. Identity, kJ/m², standard deviation, CV, count, confidence and Validation are
             read-only.
@@ -1263,6 +1311,7 @@ internal static class HelpContentCatalog
             "measurements.stiffness", "Testing and engineering", "Stiffness Measurements reference",
             "Revolutions/degrees inputs, calculated deflection/modulus, validation and auto-save.",
             """
+            Drag either scrollbar to follow the table as you move. Press Escape first to cancel an edit.
             Materials search/filter owns visible MaterialID rows. Enter Revolutions from 0 through 10 and Degrees from 0 through 359,
             plus optional Notes/date. Identity, Deflection mm, Modulus MPa and Validation are read-only.
 
@@ -1274,6 +1323,8 @@ internal static class HelpContentCatalog
             "measurements.thermal-deflection", "Testing and engineering", "Heat Deflection reference",
             "Fixture-specific probe temperature, method traceability, date/notes, clearing and auto-save.",
             """
+            Drag either scrollbar to follow the table as you move. Press Escape first to cancel an edit.
+            A malformed measured date is rejected before any change is saved. The previous value remains.
             Materials search/filter owns visible MaterialID rows. Enter one Deflection temperature °C result from 25 through 300,
             plus optional measured date and Notes. Committing the first result assigns today only when the date is blank and saves
             immediately to SQLite. Clearing the result explicitly removes that MaterialID's thermal result, date and notes.
@@ -1363,6 +1414,7 @@ internal static class HelpContentCatalog
             "Ten direct instrument readings per visible material, with automatic sample statistics.",
             """
             Where: Measurements & Testing > Izod Measurements or Charpy Measurements in the application navigation menu.
+            The table follows the scrollbar while dragging. Correct a rejected entry or press Escape to resume.
             Each material visible under the current Materials filters automatically has a row. Click a Sample 1–10 cell and enter
             the instrument reading in kJ/m². There is no run selection or setup form. Material identity columns are read-only.
             These Fast tables reuse the Materials/Tensile editor: click once, type immediately, then Tab or Shift+Tab to commit
@@ -1400,6 +1452,8 @@ internal static class HelpContentCatalog
             "flexible-testing.overview", "Testing and engineering", "Flexible Material Testing",
             "Record manual TPU compression, relaxation, recovery and Shore readings without mixing methods or specimens.",
             """
+            Each table follows its own scrollbar during a drag. Correct a rejected value or press Escape before
+            continuing. The outer page scrollbar moves between sections.
             The Test Session list grows with its contents up to five times the former height. The specimen list has room for
             10 rows; on shorter windows scroll the page to reach the measurement tabs below. Specimen labels sort
             numerically (1, 2, ... 9, 10); click the Specimen header to toggle ascending or descending order.

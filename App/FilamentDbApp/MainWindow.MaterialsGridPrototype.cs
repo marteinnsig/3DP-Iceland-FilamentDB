@@ -747,6 +747,36 @@ public partial class MainWindow
         string OldValue,
         string NewValue);
 
+    private bool VerifyWorkspaceScrolling()
+    {
+        // The setup tabs are created on first use. Exercise the same factories when still unopened.
+        MaterialsRenderingPrototypeView?[] views =
+        [
+            _embeddedFastTensileView, _embeddedFastImpactView, _embeddedFastStiffnessView,
+            _embeddedFastThermalDeflectionView, _torsionView, _shrinkageView, _flexuralView,
+            _embeddedFastNativeSettingsView ?? CreateFastNativeSettingsView(),
+            _embeddedFastBaseMaterialsView ?? CreateFastBaseMaterialsView()
+        ];
+        DataGrid[] standardGrids =
+        [
+            MaterialExperimentsGrid, ExperimentalRunsGrid, ExperimentalTensileGrid, ExperimentalImpactGrid,
+            ExperimentalStiffnessGrid, ExperimentalResultsGrid, FlexibleComparisonGrid, ManufacturersGrid,
+            PurchaseOrdersGrid, PurchaseOrderLinesGrid, InventorySpoolGrid, InventorySummaryGrid, UsageLedgerGrid
+        ];
+        return views.All(view => view?.UsesLiveScrolling == true) &&
+            _pendulumWorkspaces.Count == 2 &&
+            _pendulumWorkspaces.All(workspace => workspace.View?.UsesLiveScrolling == true) &&
+            FlexibleEditableGridNames.All(name => FindName(name) is DataGrid grid &&
+                _fastFlexibleViews.TryGetValue(grid, out var view) && view.UsesLiveScrolling) &&
+            standardGrids.All(grid => !ScrollViewer.GetIsDeferredScrollingEnabled(grid) &&
+                grid.EnableRowVirtualization && grid.EnableColumnVirtualization &&
+                VirtualizingPanel.GetIsVirtualizing(grid) &&
+                VirtualizingPanel.GetVirtualizationMode(grid) == VirtualizationMode.Recycling &&
+                VirtualizingPanel.GetCacheLengthUnit(grid) == VirtualizationCacheLengthUnit.Item &&
+                VirtualizingPanel.GetCacheLength(grid) == new VirtualizationCacheLength(4) &&
+                VirtualizingPanel.GetScrollUnit(grid) == ScrollUnit.Pixel && ScrollViewer.GetCanContentScroll(grid));
+    }
+
     private sealed class MaterialsRenderingPrototypeView : UserControl
     {
         private readonly ScrollViewer _scrollViewer;
@@ -775,6 +805,8 @@ public partial class MainWindow
         private readonly HashSet<(int RowIndex, int ColumnIndex)> _explicitSameValueCommits = [];
         private long _scrollStarted;
         private Control? _activeEditor;
+        private string? _rejectedScrollValue;
+        private Action? _pendingRefresh;
 
         public MaterialsRenderingPrototypeView(
             IReadOnlyList<MaterialsPrototypeColumn> columns,
@@ -877,7 +909,7 @@ public partial class MainWindow
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 VerticalContentAlignment = VerticalAlignment.Top,
                 CanContentScroll = false,
-                IsDeferredScrollingEnabled = true
+                IsDeferredScrollingEnabled = false
             };
             _scrollViewer.ScrollChanged += ScrollViewer_ScrollChanged;
             _scrollViewer.SizeChanged += (_, _) => _surface.SetViewport(
@@ -956,6 +988,79 @@ public partial class MainWindow
         }
 
         public bool HasActiveEditor => _activeEditor is not null;
+        public bool UsesLiveScrolling => !_scrollViewer.IsDeferredScrollingEnabled;
+
+        // Detached rows exercise the Materials editor path without changing focus or data in the owner's grid.
+        public static bool RunMaterialsScrollVerification()
+        {
+            var columns = new[]
+            {
+                FastMaterialsColumn("Material ID", 90, "MaterialID", true),
+                FastMaterialsColumn("Product Line", 140, "ProductLine", false),
+                FastMaterialsColumn("Manufacturer", 170, "Manufacturer", false, MaterialsPrototypeEditorKind.ComboBox, ["A"])
+            };
+            var sources = Enumerable.Range(1, 20).Select(i =>
+                new NativeMaterialRow { MaterialID = i.ToString(CultureInfo.InvariantCulture), ProductLine = "Before", Manufacturer = "A" }).ToList();
+            List<MaterialsPrototypeRow> Rows(IReadOnlyList<MaterialsPrototypeColumn> layout) => sources.Select(source =>
+            {
+                var cells = layout.Select(c => PrototypeCellText(source, c.PropertyName)).ToArray();
+                return new MaterialsPrototypeRow(source, source.MaterialID, cells, cells.ToArray(), () => true);
+            }).ToList();
+            var applied = new List<MaterialsPrototypeChange>();
+            var view = new MaterialsRenderingPrototypeView(columns, Rows(columns), changes =>
+            {
+                applied.AddRange(changes);
+                foreach (var change in changes)
+                    if (change.Column.PropertyName == "ProductLine")
+                        ((NativeMaterialRow)change.Row.Source).ProductLine = change.NewValue;
+                return true;
+            }, _ => { }, Rows, _ => { }, directCanonicalEditing: true);
+            var revealCount = 0;
+            view._surface.EnsureCellVisible += _ => revealCount++;
+            view.SelectCanonicalSource(sources[0], ensureVisible: false);
+            view._activeEditor = new TextBox
+            {
+                Text = "After",
+                Tag = new MaterialsPrototypeCellEventArgs(0, 1, view._surface.GetCellDisplayBounds(0, 1), false)
+            };
+            view.ScrollViewer_ScrollChanged(view._scrollViewer, ScrollEvent(new(), new(), new(10, 10)));
+            if (!view.HasActiveEditor || applied.Count != 0) return false;
+            view.ScrollViewer_ScrollChanged(view._scrollViewer, ScrollEvent(new(0, 200), new(0, 200), new()));
+            view.ScrollViewer_ScrollChanged(view._scrollViewer, ScrollEvent(new(100, 300), new(100, 100), new()));
+            if (view.HasActiveEditor || applied.Count != 1 || sources[0].ProductLine != "After" ||
+                !view.SynchronizeFromCanonical("background", sources[0], preserveActiveEditor: true, preserveViewport: true) ||
+                revealCount != 0 || !ReferenceEquals(view._surface.SelectedSource, sources[0])) return false;
+            view.SelectCanonicalSource(sources[0]);
+            if (revealCount != 1) return false;
+
+            // A stable value in a catalog selector can still be an explicit ID binding.
+            view._rows.Reverse();
+            view._rows[0].Cells[0] = "read-only";
+            view._activeEditor = new ComboBox
+            {
+                ItemsSource = columns[2].Choices, SelectedItem = "A",
+                Tag = new MaterialsPrototypeCellEventArgs(0, 2, view._surface.GetCellDisplayBounds(0, 2), false)
+            };
+            if (!view.TryCommitActiveEditor() || applied.Count != 2 || applied[1].ColumnIndex != 2 ||
+                !ReferenceEquals(applied[1].Row.Source, sources[^1]) || applied[1].NewValue != "A") return false;
+            // A debounced filter arriving during typing waits through Tab re-entry,
+            // then applies even when the final editor is cancelled without changes.
+            view._activeEditor = new TextBox();
+            sources.Clear();
+            if (!view.SynchronizeFromCanonical("empty filter", preserveActiveEditor: true) ||
+                !view.HasActiveEditor || view._rows.Count == 0 || !view.CloseEditor(commit: false)) return false;
+            view._activeEditor = new TextBox();
+            view.ApplyPendingRefresh();
+            if (!view.HasActiveEditor || view._rows.Count == 0 || !view.CloseEditor(commit: false)) return false;
+            view.ApplyPendingRefresh();
+            return view._pendingRefresh is null && view._rows.Count == 0 &&
+                view._surface.SelectedSource is null && applied.Count == 2;
+        }
+
+        private static ScrollChangedEventArgs ScrollEvent(Vector offset, Vector change, Vector extentChange) =>
+            (ScrollChangedEventArgs)Activator.CreateInstance(typeof(ScrollChangedEventArgs),
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
+                null, [offset, change, new Size(100, 100), extentChange, new Size(100, 100), new Vector()], null)!;
 
         public static bool RunFlexibleNavigationContractVerification() =>
             MaterialsRenderingSurface.RunFlexibleNavigationContractVerification() &&
@@ -970,7 +1075,8 @@ public partial class MainWindow
             };
             var rows = new List<MaterialsPrototypeRow> { new(source, "1", ["1"], ["1"], () => true) };
             var accepted = false;
-            var view = new MaterialsRenderingPrototypeView(columns, rows, _ => accepted, _ => { },
+            var attempts = 0;
+            var view = new MaterialsRenderingPrototypeView(columns, rows, _ => { attempts++; return accepted; }, _ => { },
                 _ => rows, _ => { }, directCanonicalEditing: true, flexibleNavigation: true,
                 cellText: (_, _) => "1", showStatus: false);
             var editor = new TextBox
@@ -980,21 +1086,24 @@ public partial class MainWindow
             };
             view._activeEditor = editor;
             view._editorLayer.Children.Add(editor);
+            view.ScrollViewer_ScrollChanged(view._scrollViewer, ScrollEvent(new(20, 40), new(20, 40), new()));
+            view.ScrollViewer_ScrollChanged(view._scrollViewer, ScrollEvent(new(35, 60), new(15, 20), new()));
+            view.ScrollViewer_ScrollChanged(view._scrollViewer, ScrollEvent(new(), new(-35, -60), new()));
+            if (attempts != 1 || !ReferenceEquals(view._activeEditor, editor) ||
+                view._surface.ViewportOffset != new Vector() || rows[0].Cells[0] != "1") return false;
             if (view.TryCommitActiveEditor() || !ReferenceEquals(view._activeEditor, editor) ||
                 editor.Text != "invalid" || rows[0].Cells[0] != "1" ||
                 view.SynchronizeFromCanonical("rejection test")) return false;
             accepted = true;
             editor.Text = "2";
-            if (!view.TryCommitActiveEditor() || view.HasActiveEditor) return false;
+            var beforeCorrection = attempts;
+            view.ScrollViewer_ScrollChanged(view._scrollViewer, ScrollEvent(new(0, 10), new(0, 10), new()));
+            if (view.HasActiveEditor || attempts != beforeCorrection + 1) return false;
             view.SelectCanonicalSource(source);
             var activation = new MaterialsPrototypeCellEventArgs(0, 0, new Rect(0, 32, 100, 25), false);
             view.Surface_CellActivated(null, activation);
             var active = view._activeEditor;
             // Opening an editor changes layout/extent without the user scrolling. It must stay open.
-            ScrollChangedEventArgs ScrollEvent(Vector offset, Vector change, Vector extentChange) =>
-                (ScrollChangedEventArgs)Activator.CreateInstance(typeof(ScrollChangedEventArgs),
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
-                    null, [offset, change, new Size(100, 100), extentChange, new Size(100, 100), new Vector()], null)!;
             view.ScrollViewer_ScrollChanged(view._scrollViewer,
                 ScrollEvent(new Vector(), new Vector(), new Vector(10, 10)));
             if (active is not TextBox || !ReferenceEquals(active, view._activeEditor)) return false;
@@ -1117,14 +1226,22 @@ public partial class MainWindow
 
         private void ScrollViewer_ScrollChanged(object sender, ScrollChangedEventArgs e)
         {
-            if (_activeEditor is not null && (!_flexibleNavigation ||
-                Math.Abs(e.HorizontalChange) > 0.01 || Math.Abs(e.VerticalChange) > 0.01))
+            var moved = Math.Abs(e.HorizontalChange) > 0.01 || Math.Abs(e.VerticalChange) > 0.01;
+            if (moved && _scrollStarted == 0) _scrollStarted = Stopwatch.GetTimestamp();
+            if (moved && _activeEditor is { } editor)
             {
-                CloseEditor(commit: true);
-            }
-            if (Math.Abs(e.HorizontalChange) > 0.01 || Math.Abs(e.VerticalChange) > 0.01)
-            {
-                _scrollStarted = Stopwatch.GetTimestamp();
+                // The editor is on a stationary overlay. Keep a rejected value over its own
+                // cell and avoid submitting it again on every thumb or rollback event.
+                if (_rejectedScrollValue == EditorValue(editor) || !CloseEditor(commit: true))
+                {
+                    var offset = _surface.ViewportOffset;
+                    if (Math.Abs(e.HorizontalOffset - offset.X) > 0.01)
+                        _scrollViewer.ScrollToHorizontalOffset(offset.X);
+                    if (Math.Abs(e.VerticalOffset - offset.Y) > 0.01)
+                        _scrollViewer.ScrollToVerticalOffset(offset.Y);
+                    _scrollStarted = 0;
+                    return;
+                }
             }
 
             _surface.SetViewport(
@@ -1357,21 +1474,25 @@ public partial class MainWindow
             }
         }
 
+        private static string EditorValue(Control editor) => editor switch
+        {
+            TextBox textBox => textBox.Text,
+            ComboBox comboBox => comboBox.SelectedItem?.ToString() ?? comboBox.Text,
+            _ => string.Empty
+        };
+
         private bool CloseEditor(bool commit)
         {
             if (_activeEditor is null) return true;
             var editor = _activeEditor;
             _activeEditor = null;
+            _rejectedScrollValue = null;
             if (commit && editor.Tag is MaterialsPrototypeCellEventArgs cell)
             {
                 var untouchedRawEditor = editor is TextBox rawText && _rawEditorStates.TryGetValue(editor, out var rawState) &&
                     !rawState.Modified && string.Equals(rawText.Text, rawState.InitialText, StringComparison.Ordinal);
-                if (!untouchedRawEditor) _rows[cell.RowIndex].Cells[cell.ColumnIndex] = editor switch
-                {
-                    TextBox textBox => textBox.Text,
-                    ComboBox comboBox => comboBox.SelectedItem?.ToString() ?? comboBox.Text,
-                    _ => _rows[cell.RowIndex].Cells[cell.ColumnIndex]
-                };
+                if (!untouchedRawEditor && editor is TextBox or ComboBox)
+                    _rows[cell.RowIndex].Cells[cell.ColumnIndex] = EditorValue(editor);
                 if (editor is TextBox && _rawEditorStates.TryGetValue(editor, out var changedRawState) && changedRawState.Modified)
                     _explicitSameValueCommits.Add((cell.RowIndex, cell.ColumnIndex));
                 if (editor is ComboBox &&
@@ -1389,6 +1510,7 @@ public partial class MainWindow
             {
                 // Keep the rejected input available for correction; never navigate to a different owner.
                 _activeEditor = editor;
+                _rejectedScrollValue = EditorValue(editor);
                 if (!_editorLayer.Children.Contains(editor)) _editorLayer.Children.Add(editor);
                 editor.Visibility = Visibility.Visible;
                 editor.Focus();
@@ -1402,7 +1524,15 @@ public partial class MainWindow
                 return false;
             }
             _rawEditorStates.Remove(editor);
+            // Tab opens its destination at ContextIdle. Wait until after that callback.
+            if (_pendingRefresh is not null)
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, ApplyPendingRefresh);
             return true;
+        }
+
+        private void ApplyPendingRefresh()
+        {
+            if (_activeEditor is null) _pendingRefresh?.Invoke();
         }
 
         private void CloseEditorFromEvent(object? eventSource, bool commit)
@@ -1728,17 +1858,21 @@ public partial class MainWindow
             string reason,
             object? preferredSelection = null,
             bool resetVerticalOffset = false,
-            bool preserveActiveEditor = false)
+            bool preserveActiveEditor = false,
+            bool preserveViewport = false)
         {
             if (ShouldDeferCanonicalSynchronization(
                     preserveActiveEditor,
                     _activeEditor))
             {
-                _status.Text =
-                    "Canonical refresh queued while the active Materials editor retains focus.";
+                // Read the latest rows and selection at execution time, never an old edit snapshot.
+                _pendingRefresh = () => SynchronizeFromCanonical(reason, resetVerticalOffset: resetVerticalOffset,
+                    preserveActiveEditor: true, preserveViewport: true);
+                _status.Text = "Refresh queued while the active editor retains focus.";
                 return true;
             }
 
+            _pendingRefresh = null;
             if (!CloseEditor(commit: true)) return false;
             var changes = GetChanges();
             if (changes.Count > 0)
@@ -1765,7 +1899,7 @@ public partial class MainWindow
                 existingSources.All(reloadedBySource.ContainsKey))
             {
                 RefreshCurrentRowsFromSources();
-                _surface.SelectSource(selectedSource);
+                _surface.SelectSource(selectedSource, ensureVisible: !preserveViewport);
                 UpdateApplyState();
                 _status.Text = $"Refreshed {_rows.Count:N0} row(s) from {reason}.";
                 return true;
@@ -1790,18 +1924,15 @@ public partial class MainWindow
         private List<MaterialsPrototypeChange> GetChanges()
         {
             var changes = new List<MaterialsPrototypeChange>();
-            foreach (var row in _rows)
+            for (var rowIndex = 0; rowIndex < _rows.Count; rowIndex++)
             {
+                var row = _rows[rowIndex];
                 for (var columnIndex = 0; columnIndex < _columns.Count; columnIndex++)
                 {
                     var column = _columns[columnIndex];
-                    var rowIndex = _rows.IndexOf(row);
-                    var explicitSameValueCommit =
-                        _explicitSameValueCommits.Contains((rowIndex, columnIndex));
-                    if (column.IsReadOnly ||
-                        string.IsNullOrWhiteSpace(column.PropertyName) ||
-                        (!explicitSameValueCommit &&
-                         string.Equals(row.Cells[columnIndex], row.OriginalCells[columnIndex], StringComparison.Ordinal)))
+                    if (column.IsReadOnly || string.IsNullOrWhiteSpace(column.PropertyName) ||
+                        (string.Equals(row.Cells[columnIndex], row.OriginalCells[columnIndex], StringComparison.Ordinal) &&
+                         !_explicitSameValueCommits.Contains((rowIndex, columnIndex))))
                     {
                         continue;
                     }
@@ -1841,6 +1972,14 @@ public partial class MainWindow
         private int _headerToolTipColumn = -1;
         private readonly int _frozenColumnCount;
         private const double CellPadding = 5;
+        private const int TextCacheCapacity = 2048;
+        private readonly record struct TextKey(string Text, double Width, double Height, double Dpi,
+            Typeface Typeface, Color Color, CultureInfo Culture);
+        private readonly Dictionary<TextKey, DrawingGroup> _textDrawings = new();
+        private readonly Queue<TextKey> _textOrder = new();
+        private static readonly Typeface BodyTypeface = new("Segoe UI");
+        private static readonly Typeface HeaderTypeface = new(new FontFamily("Segoe UI"), FontStyles.Normal,
+            FontWeights.SemiBold, FontStretches.Normal);
         private readonly TensileSampleValueBrushConverter _tensileBrushConverter = new();
         private readonly ImpactSampleValueBrushConverter _impactBrushConverter = new();
         private readonly List<MaterialsPrototypeColumn> _columns;
@@ -1884,6 +2023,12 @@ public partial class MainWindow
             Func<object, string?, string?>? cellToolTip = null,
             bool headerOnlyToolTips = false)
         {
+            // Inactive tabs keep their row models, but do not need to retain glyph drawings.
+            Unloaded += (_, _) =>
+            {
+                _textDrawings.Clear();
+                _textOrder.Clear();
+            };
             _flexibleNavigation = flexibleNavigation;
             _canEditCell = canEditCell;
             _canNavigateToCell = canNavigateToCell;
@@ -1987,6 +2132,8 @@ public partial class MainWindow
                 _columnOffsets[index + 1] = _columnOffsets[index] + _columnWidths[index];
             }
         }
+
+        public Vector ViewportOffset => new(_horizontalOffset, _verticalOffset);
 
         public void SetViewport(double horizontalOffset, double verticalOffset, double viewportWidth, double viewportHeight)
         {
@@ -2830,8 +2977,6 @@ public partial class MainWindow
             var firstRow = Math.Clamp((int)Math.Floor(Math.Max(0, _verticalOffset - HeaderHeight) / RowHeight), 0, Math.Max(0, _rows.Count - 1));
             var lastRow = Math.Clamp((int)Math.Ceiling(Math.Max(0, _verticalOffset + _viewportHeight - HeaderHeight) / RowHeight), 0, _rows.Count);
             var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-            var typeface = new Typeface("Segoe UI");
-            var headerTypeface = new Typeface(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
             var gridPen = new Pen(new SolidColorBrush(Color.FromRgb(209, 213, 219)), 1);
             var headerBrush = new LinearGradientBrush(new GradientStopCollection
                 { new(Color.FromRgb(255, 255, 255), 0), new(Color.FromRgb(248, 248, 248), 0.55), new(Color.FromRgb(229, 231, 235), 1) }, new Point(0, 0), new Point(0, 1));
@@ -2846,13 +2991,15 @@ public partial class MainWindow
                 for (var rowIndex = firstRow; rowIndex < lastRow; rowIndex++)
                 {
                     var y = HeaderHeight + rowIndex * RowHeight;
-                    var rowBrush = rowIndex == _selectedRow ? selectedBrush : !_rows[rowIndex].IsValid() ? invalidBrush
+                    var selected = rowIndex == _selectedRow;
+                    var invalid = !selected && !_rows[rowIndex].IsValid();
+                    var rowBrush = selected ? selectedBrush : invalid ? invalidBrush
                         : rowIndex % 2 == 0 ? Brushes.White : new SolidColorBrush(Color.FromRgb(248, 250, 252));
                     for (var columnIndex = first; columnIndex <= last && columnIndex < _columns.Count; columnIndex++)
                     {
                         var x = ColumnDisplayX(columnIndex);
                         var width = _columnWidths[columnIndex];
-                        var cellBrush = rowIndex == _selectedRow || !_rows[rowIndex].IsValid() ? rowBrush
+                        var cellBrush = selected || invalid ? rowBrush
                             : _columns[columnIndex].CellKind switch
                             {
                                 FastGridCellKind.TensileSample => (Brush)_tensileBrushConverter.Convert(_rows[rowIndex].Cells[columnIndex], typeof(Brush), null!, CultureInfo.CurrentCulture),
@@ -2866,7 +3013,7 @@ public partial class MainWindow
                         drawingContext.DrawRectangle(cellBrush, gridPen, new Rect(x, y, width, RowHeight));
                         if (_columns[columnIndex].EditorKind == MaterialsPrototypeEditorKind.CheckBox)
                             DrawCheckBox(drawingContext, _rows[rowIndex].Cells[columnIndex] == "✓", x, y, width, RowHeight, conditionallyReadOnly ? Brushes.DimGray : textBrush);
-                        else DrawText(drawingContext, _rows[rowIndex].Cells[columnIndex], x, y, width, RowHeight, typeface, conditionallyReadOnly ? Brushes.DimGray : textBrush, dpi);
+                        else DrawText(drawingContext, _rows[rowIndex].Cells[columnIndex], x, y, width, RowHeight, BodyTypeface, conditionallyReadOnly ? Brushes.DimGray : textBrush, dpi);
                         if (rowIndex == _selectedRow && columnIndex == _selectedColumn)
                             drawingContext.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(37, 99, 235)), 2), new Rect(x + 1, y + 1, Math.Max(1, width - 2), RowHeight - 2));
                         drawnCells++;
@@ -2878,7 +3025,7 @@ public partial class MainWindow
                     var x = ColumnDisplayX(columnIndex); var width = _columnWidths[columnIndex];
                     drawingContext.DrawRectangle(headerBrush, gridPen, new Rect(x, _verticalOffset, width, HeaderHeight));
                     var header = _columns[columnIndex].Header + (columnIndex == _sortColumn ? (_sortAscending ? " ▲" : " ▼") : string.Empty);
-                    DrawText(drawingContext, header, x, _verticalOffset, width, HeaderHeight, headerTypeface, textBrush, dpi);
+                    DrawText(drawingContext, header, x, _verticalOffset, width, HeaderHeight, HeaderTypeface, textBrush, dpi);
                 }
                 drawingContext.Pop();
             }
@@ -2933,7 +3080,7 @@ public partial class MainWindow
             return Math.Max(0, _columns.Count - 1);
         }
 
-        private static void DrawText(
+        private void DrawText(
             DrawingContext drawingContext,
             string value,
             double x,
@@ -2941,30 +3088,57 @@ public partial class MainWindow
             double width,
             double height,
             Typeface typeface,
-            Brush brush,
+            SolidColorBrush brush,
             double pixelsPerDip)
         {
+            if (string.IsNullOrEmpty(value)) return;
             var safePixelsPerDip = double.IsFinite(pixelsPerDip) && pixelsPerDip > 0
                 ? pixelsPerDip
                 : 1d;
             var safeWidth = double.IsFinite(width) && width > 0 ? width : 1d;
             var safeHeight = double.IsFinite(height) && height > 0 ? height : RowHeight;
-            var text = new FormattedText(
-                value ?? string.Empty,
-                CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight,
-                typeface,
-                12,
-                brush,
-                safePixelsPerDip)
-            {
-                MaxTextWidth = Math.Max(1, safeWidth - CellPadding * 2),
-                MaxTextHeight = Math.Max(1, safeHeight - 4),
-                Trimming = TextTrimming.CharacterEllipsis
-            };
             var safeX = double.IsFinite(x) ? x : 0;
             var safeY = double.IsFinite(y) ? y : 0;
-            drawingContext.DrawText(text, new Point(safeX + CellPadding, safeY + Math.Max(2, (safeHeight - text.Height) / 2)));
+            // Store text only, at a local origin. Selection, validation, focus and borders are drawn live.
+            // Avoid retaining long notes and evict incrementally during long one-way drags.
+            if (value.Length <= 256)
+            {
+                var key = new TextKey(value, safeWidth, safeHeight, safePixelsPerDip, typeface, brush.Color, CultureInfo.CurrentCulture);
+                if (!_textDrawings.TryGetValue(key, out var drawing))
+                {
+                    drawing = new DrawingGroup();
+                    using (var context = drawing.Open())
+                        DrawFormattedText(context, 0, 0);
+                    drawing.Freeze();
+                    if (_textDrawings.Count == TextCacheCapacity)
+                        _textDrawings.Remove(_textOrder.Dequeue());
+                    _textDrawings.Add(key, drawing);
+                    _textOrder.Enqueue(key);
+                }
+                drawingContext.PushTransform(new TranslateTransform(safeX, safeY));
+                drawingContext.DrawDrawing(drawing);
+                drawingContext.Pop();
+                return;
+            }
+            DrawFormattedText(drawingContext, safeX, safeY);
+
+            void DrawFormattedText(DrawingContext context, double left, double top)
+            {
+                var text = new FormattedText(
+                    value,
+                    CultureInfo.CurrentCulture,
+                    FlowDirection.LeftToRight,
+                    typeface,
+                    12,
+                    brush,
+                    safePixelsPerDip)
+                {
+                    MaxTextWidth = Math.Max(1, safeWidth - CellPadding * 2),
+                    MaxTextHeight = Math.Max(1, safeHeight - 4),
+                    Trimming = TextTrimming.CharacterEllipsis
+                };
+                context.DrawText(text, new Point(left + CellPadding, top + Math.Max(2, (safeHeight - text.Height) / 2)));
+            }
         }
 
         private static void DrawCheckBox(

@@ -2,13 +2,38 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-FLEXURAL-PREVIEW — completed-maximum input and gray sample boundaries, 2026-12-12**
+Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Materials test status filters, 2026-12-21**
 
-Current normal application runtime: **71.0.35-FLEXURAL-PREVIEW — exact owner-accepted54-file runtime promoted2026-12-12; major identity/distribution closure remains separate**
+Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-21, all 54 files verified. Public distribution unchanged.**
 
-Current roadmap increment: **Flexural completed-maximum entry and sample boundaries — owner accepted and normal Release delivered2026-12-12**
+Current roadmap increment: **Materials → Filters → Test status accepted and promoted locally on 2026-12-21.** Further cleanup remains paused by the owner.
 
-Current acceptance note: owner accepted no-checkbox Flexural input and gray sample boundaries, then explicitly authorized normal Release/commit/push2026-12-12. Exact retained files promoted with backup/hash parity; Debug/Release,515/515 Full Verification and guarded CRUD/recovery PASS. See Docs/FLEXURAL_COMPLETED_MAXIMUM_ACCEPTANCE.md. Latest website delivery remains the separately authorized Shrinkage snapshot2026-12-11; earlier major Help and installer/update distribution closure remains separate.
+### Materials test status filter · 2026-12-21
+
+**Owner accepted and promoted locally.** Test status now supports multiple
+choices, overall status and ten Tested / Not tested pairs. It counts matches
+under the other filters, remembers selections locally and supports both Clear
+and Clear All Filters. Measurement entry, completion and publication rules are
+unchanged. Both builds, Help coverage, menu and restart tests, guarded CRUD
+and 518/518 checks passed. Separate Help readability feedback was not recorded.
+The owner requested the complete local Release source on GitHub, including the
+existing 1000 N Tensile, 10 N·m Torsion and 20 mm Flexural displacement limits.
+See [test status evidence](../MATERIALS_TEST_STATUS_ACCEPTANCE.md).
+
+### Materials performance and project cleanup — owner-approved sequence, 2026-12-18
+
+1. **Accepted · Materials scrolling.** The first preview kept other grids' scrolling policies. Isolated comparison, Debug/Release, Full Data Verification (516/516), guarded CRUD and Help coverage passed. The owner reported a substantial improvement and requested the extension below. The owner approved the combined build for local Release. See [Materials scrolling evidence](../MATERIALS_SCROLL_ACCEPTANCE.md).
+   - **Verification prerequisite · Passed.** Aligned the disposable Torsion CRUD fixture with the existing 10 N·m entry limit uncovered on the first run. The valid boundary persisted, an over-limit edit left data unchanged, statistics and restart checks passed and the disposable baseline recovered exactly. No change to production measurement rules.
+   - **1b · Accepted and promoted · Other workspace tabs.** Live dragging and bounded drawing reuse cover all 18 shared tables. The 13 standard grids using the virtualized style also follow the thumb. Preserve validation, focus, save rules, frozen columns, intentional navigation and virtualization. Isolated comparisons, Debug/Release, Help, Full Data Verification (517/517), CRUD and Heat passed. The owner approved the [combined runtime](../WORKSPACE_SCROLL_ACCEPTANCE.md) on 2026-12-18.
+   - **1b verification prerequisite · Passed.** After two isolated Heat timeouts, the tester retries only the transient Verification Center lookup within the existing deadline. The same process, AutomationId, dialog checks, mandatory evidence, thermal restart and recovery passed on the exact CRUD-tested app.
+2. **Planned · Retire inactive code and redundant work.** Trace the retired snapshot controls, duplicate refresh work and four apparently unused helpers. Retain supported callers and data compatibility. Complete after a bounded retirement review, relevant gates, Full Data Verification and owner runtime acceptance.
+   - Review the three calls to BuildVerificationProfile for one Verification Center report, status and color. If consolidated, keep all checks, obtain a fresh result for each refresh or recalculation, and verify that report, status, color and exported evidence agree.
+3. **Planned · Generated files, tester and documentation.** Review reproducible Debug/obj output, root tmp exclusions, thermal tester retention and conflicting release descriptions. Complete after safe scope and retention checks, applicable tests, documentation checks and acceptance. Preserve Release, WebView2 profiles, backups and pending evidence.
+4. **Planned · Historical storage.** Map retained candidates and backups to evidence, rollback and active consumers. Complete with an owner-reviewed retention plan and verified recovery for any proposed archival move. No bulk deletion or changes to retained originals are authorized by this plan.
+
+Keep distribution and prior acceptance records separate. This sequence is open until all four steps have an accepted outcome or an explicit owner decision.
+
+Previous acceptance note: owner accepted no-checkbox Flexural input and gray sample boundaries, then explicitly authorized normal Release/commit/push2026-12-12. Exact retained files promoted with backup/hash parity; Debug/Release,515/515 Full Verification and guarded CRUD/recovery PASS. See Docs/FLEXURAL_COMPLETED_MAXIMUM_ACCEPTANCE.md. Latest website delivery remains the separately authorized Shrinkage snapshot2026-12-11; earlier major Help and installer/update distribution closure remains separate.
 
 Footer correction accepted 2026-10-11: measured Tensile/Impact/Stiffness material counts; owner acceptance, Debug/Release, Help/docs and Full Verification 483/483 PASS. Evidence: Docs/MEASUREMENT_FOOTER_COUNTS_ACCEPTANCE.md.
 Next note: v70.0.0 replaces cohort-relative impact scoring with versioned references and explicit coverage.

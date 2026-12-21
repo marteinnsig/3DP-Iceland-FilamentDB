@@ -155,7 +155,8 @@ public partial class MainWindow
             (expected ? score != result?.Score : score is not null) ||
             material.TestedStatus != expectedStatus)
             throw new InvalidOperationException("Pendulum membership, shared summary, radar score or seven-test status drifted for " + method);
-        if (NativeMaterialMatchesTestedFilter(material, method) != expected)
+        var keys = MaterialTestStatusKeys(material);
+        if (keys.Contains(method) != expected || keys.Contains($"missing-{method}") == expected)
             throw new InvalidOperationException("Pendulum Materials test filter disagrees with canonical membership.");
     }
 }

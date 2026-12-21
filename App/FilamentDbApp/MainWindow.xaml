@@ -79,10 +79,11 @@
             <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
             <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
             <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
-            <Setter Property="VirtualizingPanel.CacheLength" Value="1,1" />
-            <Setter Property="VirtualizingPanel.CacheLengthUnit" Value="Page" />
+            <!-- Keep nearby rows ready without building two extra pages on every long jump. -->
+            <Setter Property="VirtualizingPanel.CacheLength" Value="4,4" />
+            <Setter Property="VirtualizingPanel.CacheLengthUnit" Value="Item" />
             <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
-            <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="True" />
+            <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="False" />
         </Style>
         <Style TargetType="StatusBarItem">
             <Setter Property="Padding" Value="6,2" />
@@ -530,11 +531,12 @@
                                   AutomationProperties.AutomationId="NativeMaterialCategoryFilter"
                                   SelectionChanged="NativeMaterialFilter_Changed" Margin="0,0,12,8"
 />
-                        <TextBlock Text="Test status" VerticalAlignment="Center" Margin="0,0,4,8"/>
-                        <ComboBox Name="NativeMaterialTestedFilter" Width="135" TabIndex="8"
-                                  AutomationProperties.AutomationId="NativeMaterialTestedFilter"
-                                  SelectionChanged="NativeMaterialFilter_Changed" Margin="0,0,12,8"
-/>
+                        <controls:MaterialFacetFilterControl
+                            x:Name="NativeMaterialTestedFilter" FilterLabel="Test status"
+                            Width="240" TabIndex="8" Margin="0,0,12,8"
+                            AutomationProperties.AutomationId="NativeMaterialTestedFilter"
+                            ToolTip="Select any number of statuses. A material appears if it matches at least one."
+                            SelectionChanged="NativeMaterialFacetFilter_Changed"/>
                         <Button Click="ClearNativeMaterialFilters_Click" TabIndex="9"
                                 AutomationProperties.AutomationId="ClearNativeMaterialFilters"
                                 Style="{StaticResource IconActionButton}" Margin="0,0,8,8">

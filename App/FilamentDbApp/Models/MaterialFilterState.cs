@@ -9,7 +9,8 @@ public enum MaterialFilterFacet
     VariantFinish,
     Reinforcement,
     Color,
-    ProductLine
+    ProductLine,
+    TestStatus
 }
 
 public sealed record MaterialFacetSelection(string Key, string Label);
@@ -23,6 +24,7 @@ public sealed class MaterialFilterState
     public List<MaterialFacetSelection> Reinforcements { get; set; } = new();
     public List<MaterialFacetSelection> Colors { get; set; } = new();
     public List<MaterialFacetSelection> ProductLines { get; set; } = new();
+    public List<MaterialFacetSelection> TestStatuses { get; set; } = new();
 
     public IReadOnlyList<MaterialFacetSelection> GetSelections(MaterialFilterFacet facet) =>
         facet switch
@@ -33,6 +35,7 @@ public sealed class MaterialFilterState
             MaterialFilterFacet.Reinforcement => Reinforcements,
             MaterialFilterFacet.Color => Colors,
             MaterialFilterFacet.ProductLine => ProductLines,
+            MaterialFilterFacet.TestStatus => TestStatuses,
             _ => Array.Empty<MaterialFacetSelection>()
         };
 
@@ -60,6 +63,9 @@ public sealed class MaterialFilterState
                 break;
             case MaterialFilterFacet.ProductLine:
                 ProductLines = normalized;
+                break;
+            case MaterialFilterFacet.TestStatus:
+                TestStatuses = normalized;
                 break;
         }
     }
@@ -96,7 +102,8 @@ public sealed class MaterialFilterState
             VariantFinishes = VariantFinishes?.ToList() ?? new(),
             Reinforcements = Reinforcements?.ToList() ?? new(),
             Colors = Colors?.ToList() ?? new(),
-            ProductLines = ProductLines?.ToList() ?? new()
+            ProductLines = ProductLines?.ToList() ?? new(),
+            TestStatuses = TestStatuses?.ToList() ?? new()
         }.Normalize();
 }
 
@@ -104,7 +111,8 @@ public sealed record MaterialFilterCandidate(
     string MaterialId,
     bool IsArchived,
     string SearchText,
-    IReadOnlyDictionary<MaterialFilterFacet, string> FacetKeys);
+    IReadOnlyDictionary<MaterialFilterFacet, string> FacetKeys,
+    IReadOnlySet<string>? TestStatusKeys = null);
 
 public sealed record VisibleMaterialScopeSnapshot(
     IReadOnlyList<string> MaterialIds,
@@ -148,6 +156,7 @@ public static class MaterialFilterProjectionService
 
         var normalizedState = state.Clone();
         var selectedKeys = Enum.GetValues<MaterialFilterFacet>()
+            .Where(facet => normalizedState.GetSelections(facet).Count > 0)
             .ToDictionary(
                 facet => facet,
                 facet => normalizedState.GetSelections(facet)
@@ -159,10 +168,10 @@ public static class MaterialFilterProjectionService
                 !string.IsNullOrWhiteSpace(candidate.MaterialId) &&
                 (includeArchived || !candidate.IsArchived) &&
                 MatchesSearch(candidate, normalizedState.SearchText) &&
-                Enum.GetValues<MaterialFilterFacet>().All(facet =>
-                    selectedKeys[facet].Count == 0 ||
-                    candidate.FacetKeys.TryGetValue(facet, out var candidateKey) &&
-                    selectedKeys[facet].Contains(candidateKey)))
+                selectedKeys.All(selection => selection.Key == MaterialFilterFacet.TestStatus
+                    ? candidate.TestStatusKeys?.Overlaps(selection.Value) == true
+                    : candidate.FacetKeys.TryGetValue(selection.Key, out var candidateKey) &&
+                      selection.Value.Contains(candidateKey)))
             .Select(candidate => candidate.MaterialId.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(materialId => materialId, StringComparer.OrdinalIgnoreCase)

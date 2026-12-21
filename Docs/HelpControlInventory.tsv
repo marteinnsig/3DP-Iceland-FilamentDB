@@ -533,7 +533,13 @@ xaml.materials.button.resetfastmaterialscolumns-click	Materials	Button	ResetFast
 xaml.materials.button.savenativematerialsbutton	Materials	Button	SaveNativeMaterialsButton	action	v50.4.1	materials.controls-fields	covered
 xaml.materials.button.unarchivenativematerial-click	Materials	Button	UnarchiveNativeMaterial_Click	action	v50.4.1	materials.controls-fields	covered
 xaml.materials.combobox.nativematerialcategoryfilter	Materials	ComboBox	NativeMaterialCategoryFilter	choice	v50.4.1	materials.controls-fields	covered
-xaml.materials.combobox.nativematerialtestedfilter	Materials	ComboBox	NativeMaterialTestedFilter	choice	v50.4.1	materials.controls-fields	covered
+xaml.materials.materialfacetfiltercontrol.nativematerialbasematerialmultifilter	Materials	MaterialFacetFilterControl	NativeMaterialBaseMaterialMultiFilter	choice	v54.0.5	materials.controls-fields	covered
+xaml.materials.materialfacetfiltercontrol.nativematerialcolormultifilter	Materials	MaterialFacetFilterControl	NativeMaterialColorMultiFilter	choice	v54.0.5	materials.controls-fields	covered
+xaml.materials.materialfacetfiltercontrol.nativematerialmanufacturermultifilter	Materials	MaterialFacetFilterControl	NativeMaterialManufacturerMultiFilter	choice	v54.0.5	materials.controls-fields	covered
+xaml.materials.materialfacetfiltercontrol.nativematerialproductlinemultifilter	Materials	MaterialFacetFilterControl	NativeMaterialProductLineMultiFilter	choice	v54.0.5	materials.controls-fields	covered
+xaml.materials.materialfacetfiltercontrol.nativematerialreinforcementmultifilter	Materials	MaterialFacetFilterControl	NativeMaterialReinforcementMultiFilter	choice	v54.0.5	materials.controls-fields	covered
+xaml.materials.materialfacetfiltercontrol.nativematerialtestedfilter	Materials	MaterialFacetFilterControl	NativeMaterialTestedFilter	choice	materials-test-status	materials.controls-fields	covered
+xaml.materials.materialfacetfiltercontrol.nativematerialvariantfinishmultifilter	Materials	MaterialFacetFilterControl	NativeMaterialVariantFinishMultiFilter	choice	v54.0.5	materials.controls-fields	covered
 xaml.materials.textbox.nativematerialsearch	Materials	TextBox	NativeMaterialSearch	input-candidate	v50.4.1	materials.controls-fields	covered
 xaml.print-job-quotes.button.deleteprintjobquote	Print Job Quotes	Button	DeletePrintJobQuote	action	v50.4.1	print-job-quotes.controls-fields	covered
 xaml.print-job-quotes.button.exportprintjobquote	Print Job Quotes	Button	ExportPrintJobQuote	action	v50.4.1	print-job-quotes.controls-fields	covered

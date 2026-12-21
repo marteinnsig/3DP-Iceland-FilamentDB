@@ -34,6 +34,7 @@ $xaml = [xml]([IO.File]::ReadAllText($xamlPath, [Text.Encoding]::UTF8))
 $namespaces = [Xml.XmlNamespaceManager]::new($xaml.NameTable)
 $namespaces.AddNamespace("w", "http://schemas.microsoft.com/winfx/2006/xaml/presentation")
 $namespaces.AddNamespace("x", "http://schemas.microsoft.com/winfx/2006/xaml")
+$namespaces.AddNamespace("controls", "clr-namespace:FilamentDbApp.Controls")
 
 $failures = [Collections.Generic.List[string]]::new()
 $summaries = [Collections.Generic.List[string]]::new()
@@ -43,11 +44,17 @@ $controlTypes = @(
     "TextBox",
     "PasswordBox",
     "ComboBox",
+    "MaterialFacetFilterControl",
     "CheckBox",
     "RadioButton",
     "DatePicker",
     "DataGrid"
 )
+
+function Get-XamlControls([string]$TypeName) {
+    $prefix = if ($TypeName -eq "MaterialFacetFilterControl") { "controls" } else { "w" }
+    $xaml.SelectNodes("//${prefix}:$TypeName", $namespaces)
+}
 
 function ConvertTo-KeyPart([string]$Value) {
     $part = $Value.Trim().ToLowerInvariant()
@@ -98,6 +105,8 @@ function Get-TopSurface([string]$SurfacePath) {
 }
 
 function Get-OwnerIncrement([string]$SurfacePath, [string]$Identity) {
+    if ($Identity -eq "NativeMaterialTestedFilter") { return "materials-test-status" }
+    if ($Identity -match "^NativeMaterial.+MultiFilter$") { return "v54.0.5" }
     if ($SurfacePath -eq "Material Detail > Analytics" -and $Identity -eq "Torsion") { return "v71.0.1" }
     if ($SurfacePath -eq "Shrinkage Measurements" -or $Identity -eq "NavigateShrinkageMeasurementsTab" -or $Identity -eq "Shrinkage") { return "shrinkage-foundation" }
     if ($SurfacePath -eq "Torsion Measurements" -or $Identity -eq "NavigateTorsionMeasurementsTab") { return "v71.0.0" }
@@ -210,7 +219,7 @@ function Get-ControlClassification([string]$TypeName, [Xml.XmlElement]$Element) 
     if ($TypeName -in @("Button", "MenuItem")) {
         return "action"
     }
-    if ($TypeName -in @("ComboBox", "CheckBox", "RadioButton")) {
+    if ($TypeName -in @("ComboBox", "CheckBox", "RadioButton", "MaterialFacetFilterControl")) {
         return "choice"
     }
     if ($TypeName -in @("TextBox", "PasswordBox", "DatePicker")) {
@@ -273,7 +282,7 @@ function New-InventoryRows {
             ForEach-Object { [string]$_ }
     )
     foreach ($typeName in $inventoryTypes) {
-        foreach ($element in @($xaml.SelectNodes("//w:$typeName", $namespaces))) {
+        foreach ($element in @(Get-XamlControls $typeName)) {
             $surface = Get-SurfacePath $element
             $identity = Get-ControlIdentity $typeName $element
             $baseKey = "xaml.$(ConvertTo-KeyPart $surface).$(ConvertTo-KeyPart $typeName).$(ConvertTo-KeyPart $identity)"
@@ -330,7 +339,7 @@ if ([string]$registry.Schema -ne "3dpiceland.help-control-coverage.v1") {
 }
 
 foreach ($controlType in $controlTypes) {
-    $actual = @($xaml.SelectNodes("//w:$controlType", $namespaces)).Count
+    $actual = @(Get-XamlControls $controlType).Count
     $expected = [int]$registry.XamlCounts.$controlType
     $summaries.Add("$controlType $actual/$expected")
     if ($actual -ne $expected) {

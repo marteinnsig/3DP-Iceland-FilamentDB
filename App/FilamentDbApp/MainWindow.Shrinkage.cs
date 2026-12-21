@@ -169,7 +169,8 @@ public partial class MainWindow
         catch (Exception ex) { _shrinkageStatus.Text = "Save failed; original data retained: " + ex.Message; return false; }
     }
 
-    private void RefreshShrinkageMeasurements() => _shrinkageView?.SynchronizeFromCanonical("material filters", preserveActiveEditor: true);
+    private void RefreshShrinkageMeasurements() => _shrinkageView?.SynchronizeFromCanonical(
+        "material filters", preserveActiveEditor: true, preserveViewport: true);
 
     private void RefreshShrinkageSummary()
     {

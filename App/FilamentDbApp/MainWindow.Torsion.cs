@@ -142,8 +142,8 @@ public partial class MainWindow
                 var upright = property.StartsWith("Upright", StringComparison.Ordinal);
                 var prefix = upright ? "Upright" : "Flat";
                 if (!property.StartsWith(prefix, StringComparison.Ordinal) || !int.TryParse(property[prefix.Length..], out var index) || index is < 1 or > 5) return false;
-                if (raw.Length > 0 && !TorsionStatistics.TryParse(raw, out _))
-                { _torsionStatus.Text = "Enter a finite non-negative peak torque in N·m, or clear the cell. Correct the input or press Escape."; return false; }
+                if (raw.Length > 0 && !IsValidTorqueInput(raw))
+                { _torsionStatus.Text = "Enter a peak torque from 0 to 10 N·m inclusive, or clear the cell. Correct the input or press Escape."; return false; }
                 (upright ? candidate.UprightSamples : candidate.FlatSamples)[index - 1] = raw;
                 if (raw.Length > 0 && string.IsNullOrEmpty(candidate.MeasuredDate)) candidate.MeasuredDate = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             }
@@ -161,7 +161,11 @@ public partial class MainWindow
         catch (Exception ex) { _torsionStatus.Text = "Save failed; original data retained: " + ex.Message; return false; }
     }
 
-    private void RefreshTorsionMeasurements() => _torsionView?.SynchronizeFromCanonical("material filters", preserveActiveEditor: true);
+    private void RefreshTorsionMeasurements() => _torsionView?.SynchronizeFromCanonical(
+        "material filters", preserveActiveEditor: true, preserveViewport: true);
+
+    private static bool IsValidTorqueInput(string raw) =>
+        TorsionStatistics.TryParse(raw, out var torque) && torque <= 10;
 
     private bool VerifyTorsionInputContract()
     {
@@ -172,6 +176,7 @@ public partial class MainWindow
             _torsionView is not null && AutomationProperties.GetAutomationId(_torsionView) == "TorsionMeasurementsGrid" &&
             MaterialsRenderingPrototypeView.RunEditorFocusContractVerification() &&
             MaterialsRenderingPrototypeView.RunFlexibleNavigationContractVerification() && TorsionStatistics.Verify() &&
+            IsValidTorqueInput("10") && !IsValidTorqueInput("10,01") &&
             Services.TorsionShearStressVerification.Verify();
     }
 }

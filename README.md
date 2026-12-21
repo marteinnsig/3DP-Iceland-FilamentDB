@@ -1,16 +1,20 @@
 # 3DPIceland Engineering Platform
 
+v71.0.35 nominal torsion shear stress is owner accepted, promoted to normal Windows Release and published on the live website. Settings-controlled diameter, MPa results and matching methodology/whitepaper are available.
+
 An independent, data-driven platform for testing, comparing and publishing engineering information about FDM/FFF filament materials.
 
 Private Windows deployment supports a per-user Setup EXE and a portable ZIP built from the same production-signed governed package used by the transactional updater. Installer/uninstall never owns SQLite data, backups, configured storage or update evidence. Authenticode signing is deferred while distribution remains private, so Windows may show an Unknown publisher warning.
 
-- **Current runtime-accepted release:** v70.0.5 — Izod and Charpy Website Details
-- **Live engineering database:** [iskort.is/3dp](https://iskort.is/3dp/)
-- **Current development focus:** v70.0.5 accepted: Izod/Charpy measurement details in per-material chart tooltips; normal Release updated.
+- **Current normal Windows Release:** v71.0.35-TEST-STATUS-PREVIEW — [Materials test status filters](Docs/MATERIALS_TEST_STATUS_ACCEPTANCE.md) and live workspace scrolling (local Windows runtime, 2026-12-21)
+- **Live engineering database:** [3dpiceland.is](https://3dpiceland.is/)
+- **Current development focus:** Materials → Filters → Test status now finds missing measurements across ten tests. Multiple selections match any checked status. The local Windows update leaves the live website, installer and updater unchanged. Earlier major Help closure and Windows distribution remain separately governed.
+- **Published torsion results:** Accepted v71.0.35 adds nominal shear stress in MPa using the saved specimen diameter (default 6 mm), alongside raw N·m, independent Flat/Upright statistics, radar and methodology/whitepaper. The published snapshot recorded 275 active materials, 220 Izod, 220 Charpy and 9 measured torsion materials.
 - **Windows downloads:** [Installer](https://www.iskort.is/3dp/downloads/3DPIceland-Setup-x64.exe)
   | [Portable ZIP](https://www.iskort.is/3dp/downloads/3DPIceland-Portable-x64.zip)
 
 Izod and Charpy each show automatic material rows with ten direct kJ/m² readings and sample statistics.
+Torsion has five Flat and five Upright peak-torque readings in N·m, independent statistics and a fixed 2 N·m = 100 radar reference. It remains outside Overall/Consistency. [Torsion scope and evidence](Docs/V71_TORSION_ANALYSIS_ACCEPTANCE.md).
 Legacy Impact uses the accepted energy/net-area correction and remains historical reference evidence. The accepted scoring implementation
 keeps raw values visible, shows legacy Impact as a separate percentage of its rig ceiling, excludes it from modern Overall,
 and uses the owner-approved fixed 80 kJ/m² reference for each Izod/Charpy score. The visual rig reference is not a standardized material score.

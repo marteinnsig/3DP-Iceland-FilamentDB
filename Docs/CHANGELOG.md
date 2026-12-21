@@ -1,3 +1,57 @@
+## Normal Windows Release — Materials test status filters · 2026-12-21
+
+Open **Materials → Filters → Test status** to select one or more measurements.
+Choose **Tensile – Not tested** and **Flexural – Not tested** to see materials
+missing either or both. Counts reflect the other filters. Clear resets only
+Test status. Selections persist locally. Overall Tested and Not tested remain
+available alongside all ten measurement pairs.
+
+The shared selector replaces the single-choice list. Help, control discovery,
+the smoke test and mandatory Full Data Verification now cover the new filter.
+Measurement entry, completion rules, database schema and publishing are unchanged.
+Debug, Release, Help, 518/518 checks, the menu and restart tests and guarded CRUD
+passed. The owner accepted the filters and approved local Release on 2026-12-21.
+All 54 files match the tested build. See [release evidence](MATERIALS_TEST_STATUS_ACCEPTANCE.md).
+
+## Normal Windows Release — Live scrolling across workspace tabs · 2026-12-18
+
+WORKSPACE-SCROLL-PREVIEW extends the Materials behavior to the shared measurement,
+Flexible, Base Materials and Settings tables. The remaining 13 standard grids
+using the virtualized style also follow a drag. The shared renderer clears cached
+drawings when unloaded. A retained invalid editor stays over its own cell until
+corrected or cancelled. A pending filter can finish after editing. Heat Deflection
+retains row identity on refresh and rejects invalid dates before changing a row.
+The existing runner requires a second mandatory scrolling result and retries a
+transient Verification Center read timeout within its current deadline. Help and its
+coverage records follow the new scope. Both guarded CRUD and Heat passed
+517/517 checks with exact business-state recovery. Large maximized tables can
+still take longer to redraw. Owner accepted and promoted locally on 2026-12-18. See the
+[performance comparison and owner checklist](WORKSPACE_SCROLL_ACCEPTANCE.md).
+
+## First preview — Materials live scrolling · 2026-12-18
+
+The separate MATERIALS-SCROLL-PREVIEW follows the scrollbar during a drag in Materials.
+The view reuses text drawings within a bounded cache. Automatic validation and the
+post-edit filter refresh preserve the viewport for unchanged rows. The shared change
+scan uses row indices directly and keeps explicit catalog confirmations. The scroll
+timer starts before closing an active editor. Existing selection, save timing and
+column preferences remain in effect.
+
+The Help topic and coverage records explain the new behavior. The existing tester
+requires a mandatory Verification result for scrolling and editor ownership. No new
+scenario, profile authorization, AutomationId, schema or seed is needed. Owner
+runtime and Help acceptance remain pending. See `Docs/MATERIALS_SCROLL_ACCEPTANCE.md`.
+The disposable Torsion CRUD fixture now exercises valid Flat readings through
+10 N·m and confirms rejection above the existing limit without a data change.
+The corrected candidate passed 516/516 Full Data Verification checks and all
+54 guarded CRUD steps with exact business-state recovery.
+
+## Normal Windows Release — Measurement entry limits · 2026-12-21
+
+Tensile samples accept up to 1000 N, Torsion samples up to 10 N·m and Flexural Max D and Break D up to 20 mm, including each endpoint. Existing Flexural force and specimen consistency rules still apply. No stored readings are rewritten.
+
+The existing Full Data Verification input checks cover the boundaries. The same grids, Help destinations and automation identifiers remain in use. No additional runner privileges or scenarios are needed. The owner requested the complete local Release on GitHub, including these limits. Separate manual testing of each boundary was not reported.
+
 ## v71.0.35 — Accepted torsion nominal shear stress (2026-12-08)
 Delivery complete2026-12-08: owner-accepted exact54-file v71.0.35 is in normal Release; native full current Production/report package published with verified backup,1script/0style CSP hashes and root-last activation.5093files evaluated,3394changed,1699skipped; independent HTTPS/root-CSP/PDF and live browser checks PASS. Current site275active,220Izod,220Charpy,9torsion,6mm nominal diameter. Full evidence: Docs/V71_TORSION_SHEAR_ACCEPTANCE.md. Earlier owner runtime pending wording in the candidate record is superseded by this explicit acceptance/delivery; parent major Help and installer/update publication remain separate.
 

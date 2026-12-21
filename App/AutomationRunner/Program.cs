@@ -155,7 +155,8 @@ internal static class Program
                 "NativeMaterialVariantFinishMultiFilter",
                 "NativeMaterialReinforcementMultiFilter",
                 "NativeMaterialColorMultiFilter",
-                "NativeMaterialProductLineMultiFilter"
+                "NativeMaterialProductLineMultiFilter",
+                "NativeMaterialTestedFilter"
             };
             foreach (var facetId in materialFacetIds)
             {
@@ -171,6 +172,12 @@ internal static class Program
             }
             FindById(main, "NativeMaterialSearch");
             FindById(main, "ClearNativeMaterialFilters");
+            if (options.Scenario == "smoke")
+            {
+                VerifyTestStatusMenu(main, application.Id, root);
+                Record("materials-test-status-menu", true,
+                    "Selected missing Tensile and Flexural together in the open menu and cleared both.");
+            }
             if (string.Equals(options.Scenario, "demo", StringComparison.Ordinal))
             {
                 var search = FindById(main, "NativeMaterialSearch");
@@ -210,7 +217,7 @@ internal static class Program
             Record(
                 "materials-multi-select-discovery",
                 true,
-                "Six no-modifier facets expose open, selection summary and per-filter Clear controls; global Clear is stable");
+                "Seven multi-select filters expose Open, selection summary and Clear. Global Clear is stable.");
 
             SelectTab(main, "ExperimentalTestingTab", application.Id);
             var experimentalNestedTabIds = new[]
@@ -818,7 +825,7 @@ internal static class Program
                 new AndCondition(
                     new PropertyCondition(AutomationElement.ProcessIdProperty, application.Id),
                     new PropertyCondition(AutomationElement.AutomationIdProperty, "VerificationCenterWindow")),
-                "Verification Center");
+                "Verification Center", retryProviderTimeout: true);
             AssertNoUnexpectedWindows(application.Id, "MainWindow", "VerificationCenterWindow");
             Record("verification-window", true, "Verification Center opened");
             Require(
@@ -850,6 +857,24 @@ internal static class Program
                 verificationRoot.GetProperty("MandatoryEvidenceFailedCount").GetInt32() == 0,
                 "Verification converted mandatory evidence to N/A or reported a mandatory evidence failure.");
             var classifiedChecks = verificationRoot.GetProperty("checks").EnumerateArray().ToList();
+            Require(classifiedChecks.Any(check =>
+                    check.GetProperty("Name").GetString() == "Materials test status multi-select and missing measurements" &&
+                    check.GetProperty("applicability").GetString() == "Mandatory" &&
+                    check.GetProperty("status").GetString() == "Pass"),
+                "Missing mandatory Materials test status filter evidence.");
+            Record("materials-test-status", true, "Ten measurement pairs, multi-select, counts, other filters and clearing");
+            Require(classifiedChecks.Any(check =>
+                    check.GetProperty("Name").GetString() == "Materials live scrolling and passive viewport retention" &&
+                    check.GetProperty("applicability").GetString() == "Mandatory" &&
+                    check.GetProperty("status").GetString() == "Pass"),
+                "Missing mandatory Materials scrolling, editor and viewport evidence.");
+            Record("materials-live-scrolling", true, "Live Materials, one commit and passive viewport retention");
+            Require(classifiedChecks.Any(check =>
+                    check.GetProperty("Name").GetString() == "Workspace live scrolling and virtualized grids" &&
+                    check.GetProperty("applicability").GetString() == "Mandatory" &&
+                    check.GetProperty("status").GetString() == "Pass"),
+                "Missing mandatory workspace scrolling and virtualization evidence.");
+            Record("workspace-live-scrolling", true, "Shared measurement, setup, Flexible and 13 virtualized WPF grids");
             Require(
                 classifiedChecks.Count > 0 &&
                 classifiedChecks.All(check =>
@@ -2009,13 +2034,24 @@ internal static class Program
         return (restarted, main);
     }
 
-    private static AutomationElement WaitForElement(AutomationElement root, Condition condition, string label)
+    private static AutomationElement WaitForElement(
+        AutomationElement root, Condition condition, string label, bool retryProviderTimeout = false)
     {
         var timer = Stopwatch.StartNew();
         while (timer.Elapsed < ElementTimeout)
         {
-            var element = root.FindFirst(TreeScope.Descendants | TreeScope.Children, condition);
-            if (element is not null) return element;
+            try
+            {
+                var element = root.FindFirst(TreeScope.Descendants | TreeScope.Children, condition);
+                if (element is not null) return element;
+            }
+            catch (System.Runtime.InteropServices.COMException ex) when (
+                retryProviderTimeout && ex.HResult == unchecked((int)0x80131505) && timer.Elapsed < ElementTimeout)
+            {
+                // Verification builds the report before showing its window. Only repeat
+                // the read, never the command that opened it or the deadline.
+                Console.WriteLine($"Transient UI Automation lookup timeout for {label} after {timer.Elapsed.TotalSeconds:F1}s.");
+            }
             Thread.Sleep(150);
         }
         throw new TimeoutException($"Timed out waiting for {label}.");
@@ -2029,6 +2065,36 @@ internal static class Program
             throw new InvalidOperationException($"{automationId} does not expose SelectionItemPattern.");
         ((SelectionItemPattern)pattern).Select();
         Thread.Sleep(100);
+        AssertNoUnexpectedWindows(processId, "MainWindow");
+    }
+
+    private static void VerifyTestStatusMenu(AutomationElement main, int processId, string root)
+    {
+        const string id = "NativeMaterialTestedFilter";
+        AssertNoUnexpectedWindows(processId, "MainWindow");
+        var summary = FindById(main, id + "SelectionSummary");
+        DemandOwned(summary, processId);
+        var initial = summary.Current.Name;
+        Invoke(FindById(main, id + "Open"), processId);
+        var menu = WaitForElement(AutomationElement.RootElement,
+            new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty, processId),
+                new PropertyCondition(AutomationElement.AutomationIdProperty, id + "Menu")),
+            "Materials Test status menu");
+        DemandOwned(menu, processId);
+        foreach (var method in new[] { "tensile", "flexural" })
+        {
+            var option = FindById(menu, "MaterialFacetOption_missing_" + method);
+            Invoke(option, processId);
+            Require(SpinWait.SpinUntil(() => summary.Current.Name.Contains(method + " – Not tested",
+                    StringComparison.OrdinalIgnoreCase), ElementTimeout),
+                $"The missing {method} selection did not reach the Materials filter.");
+        }
+        Require(summary.Current.Name.Contains("Tensile – Not tested", StringComparison.Ordinal),
+            "Selecting Flexural dropped the Tensile filter.");
+        CaptureWindow(menu, IOPath.Combine(root, "evidence", "materials-test-status.png"));
+        Invoke(FindById(main, id + "Clear"), processId);
+        Require(SpinWait.SpinUntil(() => summary.Current.Name == initial, ElementTimeout),
+            "Clear did not reset Test status.");
         AssertNoUnexpectedWindows(processId, "MainWindow");
     }
 

@@ -17,7 +17,7 @@ public partial class MainWindow
             throw new InvalidOperationException("Torsion CRUD refuses existing measurements for the disposable MaterialID.");
         ApplyAuthorizedTorsionFields(materialId,
             ("Upright1", "1"), ("Upright2", "2"), ("Upright3", "3"), ("Upright4", "4"), ("Upright5", "5"),
-            ("Flat1", "10"), ("Flat2", "20"), ("Flat3", "30"), ("Flat4", "40"), ("Flat5", "50"),
+            ("Flat1", "2"), ("Flat2", "4"), ("Flat3", "6"), ("Flat4", "8"), ("Flat5", "10"),
             ("MeasuredDateText", new DateTime(2026, 12, 5).ToString("d", System.Globalization.CultureInfo.CurrentCulture)),
             ("TestNotes", TorsionAutomationNotes));
         VerifyAuthorizedTorsionRestartState(materialId, edited: false);
@@ -83,7 +83,7 @@ public partial class MainWindow
             throw new InvalidOperationException("Torsion grid commit rejected: " + _torsionStatus.Text);
         var persistedBefore = JsonSerializer.Serialize(_database.LoadTorsionMeasurements());
         var canonicalBefore = JsonSerializer.Serialize(_torsionMeasurements.OrderBy(item => item.Key, StringComparer.Ordinal));
-        foreach (var invalid in new[] { "-1", "NaN", "Infinity", "abc" })
+        foreach (var invalid in new[] { "-1", "10,01", "NaN", "Infinity", "abc" })
         {
             if (commit([Change("Upright1", invalid)]) ||
                 persistedBefore != JsonSerializer.Serialize(_database.LoadTorsionMeasurements()) ||
@@ -101,7 +101,7 @@ public partial class MainWindow
         if (!_torsionMeasurements.TryGetValue(materialId, out var canonical) || JsonSerializer.Serialize(saved) != JsonSerializer.Serialize(canonical) ||
             saved.TestNotes != TorsionAutomationNotes || saved.MeasuredDate != "2026-12-05" ||
             !saved.UprightSamples.SequenceEqual(edited ? ["0", "0", "", "", ""] : ["1", "2", "3", "4", "5"]) ||
-            !saved.FlatSamples.SequenceEqual(edited ? ["2,5", "", "", "", ""] : ["10", "20", "30", "40", "50"]))
+            !saved.FlatSamples.SequenceEqual(edited ? ["2,5", "", "", "", ""] : ["2", "4", "6", "8", "10"]))
             throw new InvalidOperationException("Torsion raw values, orientation, date or notes failed SQLite/restart recovery.");
         var upright = TorsionStatistics.Summarize(saved.UprightSamples);
         var flat = TorsionStatistics.Summarize(saved.FlatSamples);
@@ -122,9 +122,9 @@ public partial class MainWindow
                 flat.SampleCount != 1 || flat.Average != 2.5 || flat.StandardDeviationSample is not null || flat.CoefficientOfVariation is not null)
                 throw new InvalidOperationException("Torsion zero, blank and singleton statistics failed after reload.");
         }
-        else if (upright.SampleCount != 5 || flat.SampleCount != 5 || upright.Average != 3 || flat.Average != 30 ||
-            !Near(upright.StandardDeviationSample, Math.Sqrt(2.5)) || !Near(flat.StandardDeviationSample, Math.Sqrt(250)) ||
-            !Near(upright.CoefficientOfVariation, Math.Sqrt(2.5) / 3 * 100) || !Near(flat.CoefficientOfVariation, Math.Sqrt(250) / 30 * 100))
+        else if (upright.SampleCount != 5 || flat.SampleCount != 5 || upright.Average != 3 || flat.Average != 6 ||
+            !Near(upright.StandardDeviationSample, Math.Sqrt(2.5)) || !Near(flat.StandardDeviationSample, Math.Sqrt(10)) ||
+            !Near(upright.CoefficientOfVariation, Math.Sqrt(2.5) / 3 * 100) || !Near(flat.CoefficientOfVariation, Math.Sqrt(10) / 6 * 100))
             throw new InvalidOperationException("Torsion per-orientation sample statistics failed after reload.");
     }
 }

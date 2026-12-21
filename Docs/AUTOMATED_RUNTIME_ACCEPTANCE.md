@@ -1,3 +1,60 @@
+## Materials test status filter · 2026-12-21
+
+The runner discovers seven multi-select filters and requires the mandatory
+**Materials test status multi-select and missing measurements** result in
+Full Data Verification. The existing smoke scenario opens the owned Test
+status menu, selects two missing measurements together and clears them.
+The existing CRUD checks also compare both filter directions with saved
+pendulum, torsion, flexural and shrinkage results. No new scenario, seed or
+authorization is required. Profile `20261221170225-84ff460b` passed all 31 smoke
+steps, 518/518 checks and exact business-state recovery.
+Profile `20261221170457-7ca64890` passed 56 CRUD steps, 518/518 checks
+and exact business-state recovery on the same candidate.
+See [test status evidence](MATERIALS_TEST_STATUS_ACCEPTANCE.md).
+
+## Workspace live scrolling · 2026-12-18
+
+The runner now also requires `Workspace live scrolling and virtualized grids`
+to pass as Mandatory. Verification checks the shared measurement, Flexible and
+setup views plus all 13 ordinary workspace grids using HighPerformanceDataGrid.
+Their scrollbar, pixel scrolling, row and column virtualization and recycling
+must agree. Setup uses the actual factories if the tabs have yet to open.
+Detached checks cover a rejected drag, repeated offsets, correction, a pending
+filter through editor re-entry and cancellation. Existing guarded input, save,
+recovery and profile boundaries still apply. No new scenario or AutomationId.
+Manual assessment covers physical drag latency and Help navigation. See
+[workspace evidence](WORKSPACE_SCROLL_ACCEPTANCE.md).
+
+Verification Center discovery alone tolerates a transient COM provider timeout
+with HRESULT `0x80131505` during FindFirst. The runner keeps the original
+45-second budget, process ID and AutomationId, logs the retry and never repeats
+Open, export or an input action. All other lookup errors propagate. Two isolated
+Heat profiles demonstrated the failure before any thermal write.
+Final CRUD profile `20261218005734-cb9b030b` passed 55 steps. Heat profile
+`20261218010634-776552c8` passed 36 steps with the updated runner on the same
+app. Both passed 517/517 checks, recovered the original business state and
+preserved the seed.
+
+## First Materials live scrolling preview · 2026-12-18
+
+The existing runner requires a passing Mandatory check named
+`Materials live scrolling and passive viewport retention` in the exported
+Verification JSON. It checks actual Materials and Tensile scrollbar policies,
+then uses detached synthetic Materials rows to exercise layout-only events, a
+single commit during successive scroll events, explicit same-value binding after
+reordering, passive refresh, intentional selection reveal and an empty result.
+The existing smoke and CRUD scenarios retain their safety boundaries and business
+state checks. No input is sent into an owner's grid. Visual continuity during a
+physical drag, focus and Help readability require owner review. See
+`Docs/MATERIALS_SCROLL_ACCEPTANCE.md` for the separate performance comparison.
+The Torsion fixture now exercises 2, 4, 6, 8 and 10 N·m and rejects 10.01 N·m
+without changing either stored or in-memory readings. This reconciles the
+pre-existing input limit with CRUD creation and restart assertions.
+Guarded CRUD profile `20261218003622-6cb0f5d5` passed all 54 steps and
+516/516 Full Data Verification checks with exact business-state recovery
+and an unchanged seed. Earlier failed attempts are recorded in the same
+Materials evidence document.
+
 ## v71.0.35 — Torsion nominal shear stress candidate (2026-12-08)
 Delivery complete2026-12-08: owner-accepted exact54-file v71.0.35 is in normal Release; native full current Production/report package published with verified backup,1script/0style CSP hashes and root-last activation.5093files evaluated,3394changed,1699skipped; independent HTTPS/root-CSP/PDF and live browser checks PASS. Current site275active,220Izod,220Charpy,9torsion,6mm nominal diameter. Full evidence: Docs/V71_TORSION_SHEAR_ACCEPTANCE.md. Earlier owner runtime pending wording in the candidate record is superseded by this explicit acceptance/delivery; parent major Help and installer/update publication remain separate.
 

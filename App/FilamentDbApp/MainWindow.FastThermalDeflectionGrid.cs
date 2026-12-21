@@ -98,18 +98,20 @@ public partial class MainWindow
             }
         }
 
+        // Validate before applying. Reloading while a scroll is committing would re-enter
+        // the same editor and could replace its source row beneath the overlay.
+        if (changes.Any(change => change.Column.PropertyName == nameof(NativeThermalDeflectionRow.MeasuredDateText) &&
+            !string.IsNullOrWhiteSpace(change.NewValue) && !TryParseDisplayedMeasuredDate(change.NewValue, out _)))
+        {
+            MessageBox.Show(this, "Measured date is incomplete or invalid.", "Heat Deflection Input",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
         foreach (var change in changes)
             SetPropertyValue(change.Row.Source, change.Column.PropertyName!, change.NewValue);
 
         foreach (var row in changes.Select(change => (NativeThermalDeflectionRow)change.Row.Source).Distinct())
         {
-            if (!string.IsNullOrWhiteSpace(row.MeasuredDateText) && row.MeasuredDate is null)
-            {
-                MessageBox.Show(this, "Measured date is incomplete or invalid.", "Heat Deflection Input",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                ReloadNativeThermalDeflectionRows();
-                return false;
-            }
             var hasResult = TryParseMeasurement(row.ResultTemperatureC, out var value);
             if (hasResult && row.MeasuredDate is null) row.MeasuredDate = DateTime.Today;
             _database.SaveManualThermalDeflectionMeasurement(row.MaterialID,
@@ -123,17 +125,24 @@ public partial class MainWindow
         return true;
     }
 
-    private void ReloadNativeThermalDeflectionRows()
+    private void ReloadNativeThermalDeflectionRows(bool refreshView = true)
     {
         var saved = _database.GetThermalDeflectionMeasurements()
             .ToDictionary(row => row.MaterialId, StringComparer.OrdinalIgnoreCase);
+        // A Materials refresh must preserve the row objects used for selection and editing.
+        var previous = new Dictionary<string, NativeThermalDeflectionRow>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in _nativeThermalDeflectionRows) previous.TryAdd(row.MaterialID, row);
         _nativeThermalDeflectionRows.Clear();
         foreach (var material in _nativeMaterialRows.Where(row => !string.IsNullOrWhiteSpace(row.MaterialID)))
         {
             saved.TryGetValue(material.MaterialID, out var measurement);
-            _nativeThermalDeflectionRows.Add(NativeThermalDeflectionRow.From(material, measurement));
+            if (!previous.Remove(material.MaterialID, out var row)) row = new NativeThermalDeflectionRow();
+            row.RefreshFrom(material, measurement);
+            _nativeThermalDeflectionRows.Add(row);
         }
-        _embeddedFastThermalDeflectionView?.ReloadFromCanonical("canonical Heat Deflection storage");
+        if (refreshView)
+            _embeddedFastThermalDeflectionView?.SynchronizeFromCanonical("canonical Heat Deflection storage",
+                resetVerticalOffset: true, preserveActiveEditor: true, preserveViewport: true);
         RefreshNativeThermalDeflectionSummary();
     }
 
@@ -172,17 +181,21 @@ public partial class MainWindow
         public event PropertyChangedEventHandler? PropertyChanged;
         private void OnPropertyChanged(string propertyName) => PropertyChanged?.Invoke(this, new(propertyName));
 
-        public static NativeThermalDeflectionRow From(NativeMaterialRow material,
-            LocalDatabase.ThermalDeflectionMeasurementRecord? measurement) => new()
+        public void RefreshFrom(NativeMaterialRow material, LocalDatabase.ThermalDeflectionMeasurementRecord? measurement)
         {
-            MaterialID = material.MaterialID, Manufacturer = material.Manufacturer,
-            ProductLine = material.ProductLine, MarketingName = material.MarketingName,
-            BaseMaterial = material.BaseMaterial, MaterialCategory = material.MaterialCategory,
-            VariantFinish = material.VariantFinish, Reinforcement = material.Reinforcement,
-            Color = material.Color,
-            ResultTemperatureC = measurement is null ? "" : measurement.ResultTemperatureC.ToString("0.####", CultureInfo.InvariantCulture),
-            MeasuredDate = ParseIsoMeasuredDate(measurement?.MeasuredDate ?? ""),
-            TestNotes = measurement?.TestNotes ?? "", MethodVersion = measurement?.MethodVersion ?? ""
-        };
+            MaterialID = material.MaterialID;
+            Manufacturer = material.Manufacturer;
+            ProductLine = material.ProductLine;
+            MarketingName = material.MarketingName;
+            BaseMaterial = material.BaseMaterial;
+            MaterialCategory = material.MaterialCategory;
+            VariantFinish = material.VariantFinish;
+            Reinforcement = material.Reinforcement;
+            Color = material.Color;
+            ResultTemperatureC = measurement is null ? "" : measurement.ResultTemperatureC.ToString("0.####", CultureInfo.InvariantCulture);
+            MeasuredDate = ParseIsoMeasuredDate(measurement?.MeasuredDate ?? "");
+            TestNotes = measurement?.TestNotes ?? "";
+            MethodVersion = measurement?.MethodVersion ?? "";
+        }
     }
 }

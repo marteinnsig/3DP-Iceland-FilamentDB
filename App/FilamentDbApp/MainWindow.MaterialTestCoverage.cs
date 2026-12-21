@@ -1,3 +1,4 @@
+using FilamentDbApp.Models;
 using FilamentDbApp.Services;
 using FilamentDbApp.Services.Calculations;
 
@@ -5,6 +6,71 @@ namespace FilamentDbApp;
 
 public partial class MainWindow
 {
+    private bool VerifyMaterialTestFilters()
+    {
+        var columns = BuildFastMaterialsColumns()
+            .Where(column => column.IsReadOnly && column.Header.StartsWith("In ", StringComparison.Ordinal))
+            .ToList();
+        if (columns.Count != 10 || MaterialTestChoices.Length != 2 + 2 * columns.Count ||
+            MaterialTestChoices.Select(choice => choice.Key).Distinct().Count() != MaterialTestChoices.Length) return false;
+
+        // An isolated Yes in any one column must only change that measurement's pair.
+        foreach (var column in columns)
+        {
+            var row = new NativeMaterialRow { TestedStatus = "Partially tested" };
+            typeof(NativeMaterialRow).GetProperty(column.PropertyName!)!.SetValue(row, "Yes");
+            var keys = MaterialTestStatusKeys(row);
+            foreach (var other in columns)
+            {
+                var key = other.Header[3..].ToLowerInvariant();
+                if (keys.Contains(key) != (column == other) || keys.Contains("missing-" + key) == (column == other) ||
+                    !MaterialTestChoices.Any(choice => choice.Key == key) ||
+                    !MaterialTestChoices.Any(choice => choice.Key == "missing-" + key)) return false;
+            }
+        }
+
+        static MaterialFilterCandidate Sample(string id, string color, string tensile, string flexural, string status) =>
+            BuildMaterialFilterCandidate(new NativeMaterialRow
+            {
+                MaterialID = id, Color = color, InTensile = tensile, InFlexural = flexural, TestedStatus = status
+            }, includeTestStatuses: true);
+        var candidates = new[]
+        {
+            Sample("A", "Red", "No", "Yes", "Partially tested"),
+            Sample("B", "Red", "Yes", "No", "Partially tested"),
+            Sample("C", "Blue", "No", "No", "Not tested"),
+            Sample("D-BOTH", "Red", "Yes", "Yes", "Partially tested")
+        };
+        var state = new MaterialFilterState();
+        IReadOnlyList<string> Visible() =>
+            MaterialFilterProjectionService.ProjectMaterialIds(candidates, state, includeArchived: true);
+        void Select(params string[] keys) => state.SetSelections(MaterialFilterFacet.TestStatus,
+            MaterialTestChoices.Where(choice => keys.Contains(choice.Key)));
+        Select("tested");
+        if (!Visible().SequenceEqual(["A", "B", "D-BOTH"])) return false;
+        Select("not-tested");
+        if (!Visible().SequenceEqual(["C"])) return false;
+        Select("missing-tensile");
+        if (!Visible().SequenceEqual(["A", "C"])) return false;
+        Select("missing-tensile", "missing-flexural");
+        if (!Visible().SequenceEqual(["A", "B", "C"])) return false;
+        state.SetSelections(MaterialFilterFacet.Color, [new("value:red", "Red")]);
+        if (!Visible().SequenceEqual(["A", "B"])) return false;
+        state.SearchText = "D-BOTH";
+        if (Visible().Count != 0) return false;
+        state.SearchText = "";
+        state.Clear(MaterialFilterFacet.TestStatus);
+        if (!Visible().SequenceEqual(["A", "B", "D-BOTH"])) return false;
+        var counts = BuildTestStatusOptions(candidates, Visible().ToHashSet(StringComparer.OrdinalIgnoreCase))
+            .ToDictionary(option => option.Key, option => option.Count);
+        if (counts["missing-tensile"] != 1 || counts["tensile"] != 2 ||
+            counts["missing-flexural"] != 1 || counts["not-tested"] != 0) return false;
+        Select("tensile", "missing-tensile");
+        if (!Visible().SequenceEqual(["A", "B", "D-BOTH"])) return false;
+        state.ClearAll();
+        return state.TestStatuses.Count == 0 && Visible().Count == 4;
+    }
+
     private bool VerifyMaterialsTorsionFlexuralCoverage()
     {
         var columns = BuildFastMaterialsColumns();
@@ -29,8 +95,8 @@ public partial class MainWindow
         fixture.InFlexural = "Yes";
         if (BuildNativeMaterialTestedStatus(fixture) != "Partially tested") return false;
         fixture.InShrinkage = "Yes";
-        if (BuildNativeMaterialTestedStatus(fixture) != "Fully tested" || !NativeMaterialMatchesTestedFilter(fixture, "Torsion") ||
-            !NativeMaterialMatchesTestedFilter(fixture, "Flexural") || !NativeMaterialMatchesTestedFilter(fixture, "Shrinkage")) return false;
+        if (BuildNativeMaterialTestedStatus(fixture) != "Fully tested" ||
+            !MaterialTestStatusKeys(fixture).IsSupersetOf(["torsion", "flexural", "shrinkage"])) return false;
         var detail = BuildNativeMaterialDataRow(fixture);
         if (detail["In Torsion"].ToString() != "Yes" || detail["In Flexural"].ToString() != "Yes" || detail["In Shrinkage"].ToString() != "Yes") return false;
         var rows = _nativeMaterialRows.Where(row => !string.IsNullOrWhiteSpace(row.MaterialID)).ToList();
@@ -85,10 +151,11 @@ public partial class MainWindow
         var expectedShrinkage = summary.HasShrinkageResults ? "Yes" : "No";
         var expectedStatus = summary.TestedStatus;
         var detail = BuildNativeMaterialDataRow(row);
+        var keys = MaterialTestStatusKeys(row);
         if (row.InTorsion != expectedTorsion || row.InFlexural != expectedFlexural || row.InShrinkage != expectedShrinkage || row.TestedStatus != expectedStatus ||
-            NativeMaterialMatchesTestedFilter(row, "Torsion") != summary.HasTorsionResults ||
-            NativeMaterialMatchesTestedFilter(row, "Flexural") != summary.HasFlexuralResults ||
-            NativeMaterialMatchesTestedFilter(row, "Shrinkage") != summary.HasShrinkageResults ||
+            keys.Contains("torsion") != summary.HasTorsionResults || keys.Contains("missing-torsion") == summary.HasTorsionResults ||
+            keys.Contains("flexural") != summary.HasFlexuralResults || keys.Contains("missing-flexural") == summary.HasFlexuralResults ||
+            keys.Contains("shrinkage") != summary.HasShrinkageResults || keys.Contains("missing-shrinkage") == summary.HasShrinkageResults ||
             detail["In Torsion"].ToString() != expectedTorsion || detail["In Flexural"].ToString() != expectedFlexural || detail["In Shrinkage"].ToString() != expectedShrinkage)
             throw new InvalidOperationException("Materials flags, filters, details or eight-test Tested Status disagree with saved/restarted results.");
     }

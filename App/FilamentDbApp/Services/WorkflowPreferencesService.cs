@@ -114,6 +114,8 @@ public sealed class WorkflowPreferencesService
         state.SetSelections(
             MaterialFilterFacet.Color,
             new[] { new MaterialFacetSelection("value:blue", "Blue") });
+        state.SetSelections(MaterialFilterFacet.TestStatus,
+            [new("missing-tensile", "Tensile – Not tested"), new("flexural", "Flexural – Tested")]);
 
         var preferences = new WorkflowPreferences
         {
@@ -132,7 +134,8 @@ public sealed class WorkflowPreferencesService
                                       """
                                       {
                                         "MaterialFilterState": {
-                                          "Manufacturers": null
+                                          "Manufacturers": null,
+                                          "TestStatuses": null
                                         }
                                       }
                                       """) ??
@@ -146,8 +149,11 @@ public sealed class WorkflowPreferencesService
             restoredState.Manufacturers.Select(item => item.Key)
                 .SequenceEqual(new[] { "id:1", "id:2" }) &&
             restoredState.Colors.Single().Key == "value:BLUE" &&
+            restoredState.TestStatuses.SequenceEqual(state.TestStatuses) &&
+            restoredState.TestStatuses.Count == 2 &&
             string.IsNullOrEmpty(legacyState.SearchText) &&
             nullListState.Manufacturers.Count == 0 &&
+            nullListState.TestStatuses.Count == 0 &&
             Enum.GetValues<MaterialFilterFacet>()
                 .All(facet => legacyState.GetSelections(facet).Count == 0);
         return new MaterialFilterContractVerificationResult(
