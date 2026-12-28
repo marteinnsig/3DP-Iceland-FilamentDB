@@ -2239,12 +2239,17 @@ internal static class HelpContentCatalog
             Experimental score bars retain best-result and baseline highlights. Line, scatter and radar charts keep their axes.
 
             In the Filament Database tab, Flexural Performance contains five bar charts. Extended Flexural Analysis provides
-            one metric selector, followed by one Flexural Behavior Explorer. Select at most five products for Force–Deflection or nominal Stress–Strain.
-            All Samples inspects one product. Bars use independently exported valid n and sample SD; SD whiskers need n ≥ 2.
+            one metric selector, followed by the Flexural Behavior Explorer. Open Filaments to search the main filter results.
+            Up to five compatible filaments are preselected. Deselect one or use Clear selection to start over, then check
+            the filaments you want and choose Done. Filaments without paired readings or with incompatible test settings
+            are disabled. Changing the main filters removes hidden choices. Selections last only on this page.
+            Plot switches between Force–Deflection and Stress–Strain (nominal). View region zooms in on the modulus or reference.
+            Each point averages both coordinates for the same valid specimens at one test stage. Hover, tap or focus a point
+            for its means and sample count. Expand Average values by filament for all stages or Recorded observations for
+            individual readings. Missing force or position excludes the pair. Bars have independent counts and need at least two samples for SD.
             Generate Preview automatically includes the latest saved non-development Flexural measurements and numeric specimen points
             for each active material. Preview matches the public presentation without warning banners. Hidden export metadata identifies Preview data; the app output mode and index-test.html filename distinguish it from Production.
-            Straight lines guide the eye between recorded points of each sample,
-            without bridging missing readings or inventing a smooth measured curve. Graph labels show product names; sample counts stay in tooltips.
+            Straight lines link adjacent averages that share at least one specimen. They do not represent continuous measurements.
             Configured-limit comparisons automatically use compatible test settings. The Flexural Modulus radar axis is always present,
             Engineering Comparison and Performance vs Price reuse exported results without changing Overall scores.
             There is no separate Flexural series-selection or approval step. Generate Production and public Test generation ask you

@@ -25,7 +25,8 @@ public static class FlexuralPostPeakMethodologyVerification
             "General Final", "last recorded loading point StopD/StopF", "paired", "post-reference increase",
             "numerator", "evaluated denominator", "indeterminate count", "valid prior Final at target",
             "non-continuous observations", "ISO-inspired", "not ISO-compliant certification",
-            "regardless of the 3.5% reference strain", "no JavaScript calculation engine" };
+            "regardless of the 3.5% reference strain", "no JavaScript calculation engine",
+            "mean of paired readings", "up to five filaments from the main filters" };
         foreach (var marker in markers)
         {
             if (!text.Contains(marker, StringComparison.OrdinalIgnoreCase)) failures.Add("Post-peak whitepaper marker missing: " + marker);

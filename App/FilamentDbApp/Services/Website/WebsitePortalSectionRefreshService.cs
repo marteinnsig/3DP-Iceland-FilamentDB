@@ -2,16 +2,20 @@ using System.Text.RegularExpressions;
 
 namespace FilamentDbApp.Services.Website;
 
-/// <summary>Refreshes the three owned Flexible fragments in a reused generated portal.</summary>
+/// <summary>Refreshes owned fragments in a reused generated portal.</summary>
 public static class WebsitePortalSectionRefreshService
 {
     private readonly record struct Fragment(int Start, int Length);
 
-    public static string RefreshTorsionMethodology(string html, string freshMethodology)
+    public static string RefreshMethodology(string html, string freshMethodology)
     {
-        var old = Element(html, "article", "methodology-torsion");
-        var next = Element(freshMethodology, "article", "methodology-torsion");
-        return html.Remove(old.Start, old.Length).Insert(old.Start, freshMethodology.Substring(next.Start, next.Length));
+        foreach (var id in new[] { "methodology-torsion", "methodology-flexural" })
+        {
+            var old = Element(html, "article", id);
+            var next = Element(freshMethodology, "article", id);
+            html = html.Remove(old.Start, old.Length).Insert(old.Start, freshMethodology.Substring(next.Start, next.Length));
+        }
+        return html;
     }
 
     public static string RefreshManufacturer(string html, string freshManufacturerPage)
@@ -46,7 +50,7 @@ public static class WebsitePortalSectionRefreshService
     {
         var matches = Regex.Matches(html, @"<" + tag + @"\b(?<attributes>[^>]*)>[\s\S]*?</" + tag + @"\s*>",
             RegexOptions.IgnoreCase).Where(match => HasId(match.Groups["attributes"].Value, id)).ToArray();
-        if (matches.Length != 1) throw new InvalidOperationException("The website requires exactly one owned Flexible " + tag + " fragment.");
+        if (matches.Length != 1) throw new InvalidOperationException("The website requires exactly one " + tag + " with ID " + id + ".");
         return new(matches[0].Index, matches[0].Length);
     }
 
@@ -89,10 +93,12 @@ public static class WebsitePortalSectionRefreshService
         const string manufacturer = "<section id=\"portalPageManufacturers\"><section>OLD COUNT</section></section>";
         const string currentManufacturer = "<section id=\"portalPageManufacturers\"><section>NEW COUNT</section></section>";
         var renewed = RefreshManufacturer(before + manufacturer + after, currentManufacturer);
-        const string oldMethod = "<article id=\"methodology-torsion\">OLD-NO-MPA</article>";
-        const string newMethod = "<article id=\"methodology-torsion\">NEW-NOMINAL-MPA</article>";
-        var method = RefreshTorsionMethodology(before + oldMethod + after, newMethod);
-        return method == before + newMethod + after && RefreshTorsionMethodology(method, newMethod) == method &&
+        const string oldMethod = "<article id=\"methodology-flexural\">OLD-SAMPLES</article>" +
+            "<article id=\"methodology-torsion\">OLD-NO-MPA</article>";
+        const string newMethod = "<article id=\"methodology-flexural\">NEW-MEANS</article>" +
+            "<article id=\"methodology-torsion\">NEW-NOMINAL-MPA</article>";
+        var method = RefreshMethodology(before + oldMethod + after, newMethod);
+        return method == before + newMethod + after && RefreshMethodology(method, newMethod) == method &&
             renewed == before + currentManufacturer + after && RefreshManufacturer(renewed, currentManufacturer) == renewed &&
             result == before + fresh + after && RefreshFlexible(result, fresh) == result &&
             Rejects(before + after) && Rejects(old + old) &&

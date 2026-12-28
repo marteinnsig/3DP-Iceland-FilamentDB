@@ -27,7 +27,7 @@ const FX_METRICS = {
  modulusSd:{label:'Modulus Sample SD',unit:'MPa',spread:true,help:'Actual sample standard deviation of valid modulus measurements; requires at least two valid samples.'}
 };
 const FX_COLORS=['#56d4c8','#f5b85a','#a69cff','#f18baa','#70b9f5'];
-const fxState={selected:[],search:'',mode:'force',sample:'all',region:'full',detail:null,lastFocus:null};
+const fxState={selected:[],automatic:true,colors:new Map(),options:[],byId:new Map(),search:'',mode:'force',region:'full',detail:null,lastFocus:null};
 function fxEsc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function fxFinite(value){return typeof value==='number'&&Number.isFinite(value);}
 function fxFmt(value){return fxFinite(value)?value.toLocaleString('en-US',{maximumFractionDigits:2}):'N/A';}
@@ -45,20 +45,53 @@ function fxMetric(row,key){
 }
 function fxCompatible(rows){return rows.length<=1||rows.every(r=>r.flexural?.behavior?.fixtureMetadataKnown===true&&r.flexural.behavior.comparisonKey&&r.flexural.behavior.comparisonKey===rows[0]?.flexural?.behavior?.comparisonKey);}
 function fxLimitSelection(ids){return [...new Set(ids)].slice(0,5);}
-function fxProfilePoints(specimen,mode){return (specimen?.points||[]).filter(p=>p.validForProfile===true&&fxFinite(mode==='strain'?p.nominalStrainPercent:p.displacementMm)&&fxFinite(mode==='strain'?p.nominalStressMPa:p.forceN)).map(p=>({x:mode==='strain'?p.nominalStrainPercent:p.displacementMm,y:mode==='strain'?p.nominalStressMPa:p.forceN,role:p.role,positionOrigin:p.positionOrigin,peakConfirmed:p.peakConfirmed===true}));}
-function fxProfileSegments(specimen,mode){
- const roles={Modulus1:0,Modulus2:1,Reference:2,LegacyEnd:2,Maximum:3,Final:4,Fracture:4};
- const groups=[];let group=[],previous=null;
- for(const raw of specimen?.points||[]){
-  const point=fxProfilePoints({points:[raw]},mode)[0],rank=roles[raw.role];
-  if(!point){if(group.length)groups.push(group);group=[];previous=null;continue;}
-  if(previous!=null&&rank!=null&&rank>previous+1){if(group.length)groups.push(group);group=[];}
-  group.push({...point,index:group.length});previous=rank??null;
- }
- if(group.length)groups.push(group);
- return groups.flatMap(points=>{const sorted=[...points].sort((a,b)=>a.x-b.x||a.index-b.index);return sorted.slice(1).map((point,index)=>[sorted[index],point]);});
+const FX_ROLES={Modulus1:'Modulus 1',Modulus2:'Modulus 2',Reference:'Reference',LegacyEnd:'Legacy endpoint',Maximum:'Maximum',Final:'Final',Fracture:'Fracture'};
+function fxMeanPoints(row,mode){
+ const b=row.flexural?.behavior;
+ if(!fxApproved(row)||row.flexural.hasNumericResults!==true||!b?.specimenDetailsPublished)return [];
+ return (b.meanPoints||[]).map(p=>mode==='strain'
+  ?{role:p.role,x:p.nominalStrainPercent,y:p.nominalStressMPa,n:p.nominalSpecimenCount}
+  :{role:p.role,x:p.displacementMm,y:p.forceN,n:p.validSpecimenCount})
+  .filter(p=>Object.hasOwn(FX_ROLES,p.role)&&fxFinite(p.x)&&fxFinite(p.y)&&Number.isInteger(p.n)&&p.n>0)
+  .sort((a,b)=>a.x-b.x);
 }
-function fxRows(){const rows=(typeof DATA==='undefined'?[]:DATA.tensile||[]).filter(fxApproved).filter(r=>r.flexural.hasNumericResults===true);return typeof apply==='function'?apply(rows):rows;}
+function fxMeanSegments(row,points,mode){
+ const samples=(row.flexural.behavior.specimens||[]).map(sample=>new Set(sample.points.filter(p=>
+  p.validForProfile===true&&fxFinite(mode==='strain'?p.nominalStrainPercent:p.displacementMm)&&
+  fxFinite(mode==='strain'?p.nominalStressMPa:p.forceN)).map(p=>p.role)));
+ const stages=new Map(points.map(p=>[p.role,p])),segments=new Map();
+ // Split on missing stages before ordering by the plotted coordinate. Some
+ // filaments reach their maximum before the reference position.
+ const common=['Modulus1','Modulus2',stages.has('LegacyEnd')?'LegacyEnd':'Reference','Maximum'];
+ for(const end of ['Final','Fracture']){
+  let group=[];
+  for(const role of [...common,end,null]){
+   if(stages.has(role)){group.push(stages.get(role));continue;}
+   group.sort((a,b)=>a.x-b.x);
+   for(let i=1;i<group.length;i++){
+    const a=group[i-1],b=group[i];
+    if(samples.some(roles=>roles.has(a.role)&&roles.has(b.role)))segments.set(a.role+'-'+b.role,[a,b]);
+   }
+   group=[];
+  }
+ }
+ return [...segments.values()];
+}
+function fxFilteredRows(){
+ const rows=typeof DATA==='undefined'?[]:DATA.tensile||[];
+ return typeof apply==='function'?apply(rows):rows;
+}
+function fxRows(){return fxFilteredRows().filter(fxApproved).filter(r=>r.flexural.hasNumericResults===true);}
+function fxDefaultSelection(rows){
+ const groups=new Map();
+ for(const row of rows){
+  const b=row.flexural.behavior,key=b.fixtureMetadataKnown&&b.comparisonKey||row;
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(fxId(row));
+ }
+ const largest=[...groups.values()].sort((a,b)=>b.length-a.length)[0]||[];
+ return fxLimitSelection(largest);
+}
 function fxId(row){return String(row.materialId||row.flexural?.behavior?.materialId||row.label||'');}
 function fxName(row){return row.label||'Unnamed material';}
 function fxSort(a,av,b,bv){const mode=document.getElementById('flexuralSort')?.value||'high';return (mode==='name'?0:mode==='low'?av-bv:bv-av)||fxName(a).localeCompare(fxName(b));}
@@ -69,8 +102,9 @@ function fxHideTip(){const t=document.getElementById('flexuralTooltip');if(t)t.h
 function fxBindTips(host){host.querySelectorAll('[data-fx-tip]').forEach(node=>{
  node.addEventListener('pointerenter',e=>fxShowTip(node.dataset.fxTip,node,e));node.addEventListener('pointermove',e=>fxShowTip(node.dataset.fxTip,node,e));node.addEventListener('pointerleave',fxHideTip);
  node.addEventListener('focus',()=>fxShowTip(node.dataset.fxTip,node));node.addEventListener('blur',fxHideTip);
- node.addEventListener('keydown',e=>{if(e.key==='Escape')fxHideTip();else if(e.key==='Enter'||e.key===' '){e.preventDefault();node.click();}});
- node.addEventListener('click',e=>{if(node.dataset.fxMaterial){fxHideTip();fxOpenMaterial(node.dataset.fxMaterial);}else fxShowTip(node.dataset.fxTip,node,e);});
+ const activate=e=>{if(node.dataset.fxMaterial){fxHideTip();fxOpenMaterial(node.dataset.fxMaterial);}else fxShowTip(node.dataset.fxTip,node,e);};
+ node.addEventListener('keydown',e=>{if(e.key==='Escape')fxHideTip();else if(e.key==='Enter'||e.key===' '){e.preventDefault();activate();}});
+ node.addEventListener('click',activate);
 });}
 function fxEmpty(text){return `<p class="fx-empty">${fxEsc(text)}</p>`;}
 function fxDrawPaired(source){
@@ -107,19 +141,59 @@ function fxEnsureSection(){
  root.innerHTML=`<div class="fx-heading"><div><h2>Flexural Performance</h2><p>How printed materials bend, carry load and fracture.</p></div><div class="fx-controls"><label>Sort Flexural results<select id="flexuralSort"><option value="high">Highest measured value</option><option value="low">Lowest measured value</option><option value="name">Material name</option></select></label><label class="fx-check"><input type="checkbox" id="flexuralShowSd" checked> Show sample SD error bars</label></div></div><p class="fx-note">Per-material measurements; shared database filters apply. Missing results are omitted. Error bars show actual sample standard deviation with at least two samples, not instrument uncertainty or confidence intervals. Flexural charts retain individual products; group averages and orientation-specific sorting are not pooled into specimen statistics. These metrics do not alter Overall scores.</p><div class="fx-summary" id="flexuralCoverage"></div><div class="fx-grid" id="flexuralPerformance">${['modulus','stress35','strength','extendedPeak','breakStrain'].map(key=>`<article class="fx-panel"><h3>${fxEsc(FX_METRICS[key].label)}</h3><p class="fx-note">${fxEsc(FX_METRICS[key].help)}</p><div class="fx-chart" id="flexuralBar-${key}"></div></article>`).join('')}</div>
  <article class="fx-panel" id="flexuralExtendedAnalysis" style="margin-top:16px"><h2>Extended Flexural Analysis</h2><p class="fx-note">One comparison chart, with the app-calculated metric and its own valid sample count. Endpoint metrics require matching, identified method and fixture settings.</p><div class="fx-controls"><label>Metric<select id="flexuralExtendedMetric">${['retention','finalForce','survival','fracture','cv','maximumStress','reduction','postPeakDisplacement','postReferenceIncrease','maximumForce','maxDeflection','maxStrain','breakStress','breakStrain','breakDeflection','endStress','endStrain','endDeflection','confirmedPeakRate','referenceCompletionRate','modulusSd'].map(k=>`<option value="${k}">${fxEsc(FX_METRICS[k].label)}</option>`).join('')}</select></label></div><p id="flexuralExtendedNote" class="fx-note"></p><div class="fx-chart" id="flexuralExtendedChart"></div><h3>Reference stress vs confirmed extended peak</h3><p class="fx-note">Each bar keeps its own valid sample count. Paired post-reference increase is calculated by the app and reported separately; no ratio is inferred from these material averages.</p><div class="fx-chart" id="flexuralReferencePeakChart"></div></article>
  <article class="fx-panel" id="flexuralMaterialDetails" style="margin-top:16px" hidden><div class="fx-heading"><h2 id="flexuralMaterialTitle" tabindex="-1">Material details</h2><button type="button" id="flexuralCloseDetails">Close details</button></div><div id="flexuralMaterialSummary"></div></article>
- <article class="fx-panel" id="flexuralBehaviorExplorer" style="margin-top:16px"><h2>Flexural Behavior Explorer</h2><p class="fx-note">One shared explorer. Compare up to five filament products, or inspect all specimens of one product. Straight guide lines connect recorded points within each specimen. They are not a continuously measured curve; no smoothing, synthetic origin or toughness is inferred.</p><div class="fx-controls"><label>Find a measured material<input type="search" id="flexuralProductSearch" placeholder="Product or manufacturer"></label><label>Plot<select id="flexuralBehaviorMode"><option value="force">Force–Deflection</option><option value="strain">Stress–Strain (nominal)</option></select></label><label>View region<select id="flexuralRegion"><option value="full">Full Test</option><option value="modulus">Modulus Region</option><option value="reference">Reference Region</option></select></label><label>Specimens<select id="flexuralSampleMode"><option value="all">All Samples · one material</option><option value="1">Sample 1</option><option value="2">Sample 2</option><option value="3">Sample 3</option><option value="4">Sample 4</option><option value="5">Sample 5</option></select></label><button type="button" id="flexuralClearSelection">Clear selection</button></div><div id="flexuralProducts" class="fx-products"></div><p class="fx-note" id="flexuralSelectionStatus" aria-live="polite"></p><div class="fx-chart" id="flexuralBehaviorChart"></div><div id="flexuralBehaviorLegend" class="fx-legend"></div><div id="flexuralObservationTable"></div></article>
+ <article class="fx-panel" id="flexuralBehaviorExplorer">
+  <h2>Flexural Behavior Explorer</h2>
+  <p class="fx-note">Compare up to five filaments from the main filters. Each point is the average of paired readings at the same test stage. Hover, tap or focus a point for the values and sample count.</p>
+  <div class="fx-controls">
+   <details class="fx-picker" id="flexuralPicker">
+    <summary id="flexuralPickerToggle">Filaments <span id="flexuralSelectedCount"></span></summary>
+    <div class="fx-menu">
+     <input type="search" id="flexuralProductSearch" aria-label="Find a filament" placeholder="Search filament or manufacturer">
+     <p class="fx-note" id="flexuralPickerHint" aria-live="polite"></p>
+     <div id="flexuralProducts" class="fx-products" role="group" aria-label="Filtered filaments"></div>
+     <div class="fx-menu-actions"><button type="button" id="flexuralMenuClear">Clear selection</button><button type="button" id="flexuralPickerDone">Done</button></div>
+    </div>
+   </details>
+   <label>Plot<select id="flexuralBehaviorMode"><option value="force">Force–Deflection</option><option value="strain">Stress–Strain (nominal)</option></select></label>
+   <label>View region<select id="flexuralRegion"><option value="full">Full Test</option><option value="modulus">Modulus Region</option><option value="reference">Reference Region</option></select></label>
+   <button type="button" id="flexuralClearSelection">Clear selection</button>
+  </div>
+  <div id="flexuralBehaviorLegend" class="fx-legend"></div>
+  <p class="fx-note" id="flexuralSelectionStatus" aria-live="polite"></p>
+  <div class="fx-chart" id="flexuralBehaviorChart"></div>
+  <div id="flexuralObservationTable"></div>
+ </article>
  <p class="fx-note">Comparative modified manual method, inspired by ISO 178; not an ISO 178-compliant test. The configured extended endpoint is provisional pending fixture validation. Large-deflection stress and strain are nominal beam-theory approximations. <a href="#methodology" id="flexuralMethodLink">Read the Flexural methodology and limitations</a>.</p>`;
  anchor.after(root);
  const tip=document.createElement('div');tip.id='flexuralTooltip';tip.setAttribute('role','tooltip');tip.hidden=true;document.body.append(tip);
  document.getElementById('flexuralSort').addEventListener('change',renderFlexuralWebsite);
  document.getElementById('flexuralRegion').addEventListener('change',e=>{fxState.region=e.target.value;fxRenderBehavior();});
+ window.matchMedia('(max-width: 675px)').addEventListener('change',fxRenderBehavior);
  document.getElementById('flexuralShowSd').addEventListener('change',renderFlexuralWebsite);
  document.getElementById('flexuralExtendedMetric').addEventListener('change',fxRenderExtended);
- document.getElementById('flexuralProductSearch').addEventListener('input',e=>{fxState.search=e.target.value;fxRenderProducts();});
+ const picker=document.getElementById('flexuralPicker'),search=document.getElementById('flexuralProductSearch');
+ function closePicker(){picker.open=false;document.getElementById('flexuralPickerToggle').focus();}
+ picker.addEventListener('toggle',()=>{
+  if(!picker.open&&search.value){search.value='';fxState.search='';fxRenderProducts();}
+ });
+ picker.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closePicker();}});
+ document.addEventListener('click',e=>{if(picker.open&&!picker.contains(e.target))picker.open=false;});
+ document.getElementById('flexuralPickerDone').addEventListener('click',closePicker);
+ search.addEventListener('input',()=>{fxState.search=search.value;fxRenderProducts();});
+ document.getElementById('flexuralProducts').addEventListener('change',e=>{
+  const input=e.target;
+  fxSelect(input.checked?[...fxState.selected,input.value]:fxState.selected.filter(id=>id!==input.value));
+ });
  document.getElementById('flexuralBehaviorMode').addEventListener('change',e=>{fxState.mode=e.target.value;fxRenderBehavior();});
- document.getElementById('flexuralSampleMode').addEventListener('change',e=>{fxState.sample=e.target.value;if(fxState.sample==='all'&&fxState.selected.length>1)fxState.selected=fxState.selected.slice(0,1);fxRenderProducts();fxRenderBehavior();});
- document.getElementById('flexuralClearSelection').addEventListener('click',()=>{fxState.selected=[];fxRenderProducts();fxRenderBehavior();});
- document.getElementById('flexuralCloseDetails').addEventListener('click',()=>{fxState.detail=null;document.getElementById('flexuralMaterialDetails').hidden=true;const origin=fxState.lastFocus;fxState.lastFocus=null;(origin?.isConnected?origin:document.getElementById('flexuralProductSearch'))?.focus();});
+ for(const id of ['flexuralClearSelection','flexuralMenuClear'])document.getElementById(id).addEventListener('click',()=>fxSelect([]));
+ document.getElementById('flexuralBehaviorLegend').addEventListener('click',e=>{
+  const button=e.target.closest('[data-fx-remove]');if(!button)return;
+  const index=fxState.selected.indexOf(button.dataset.fxRemove);
+  fxSelect(fxState.selected.filter(id=>id!==button.dataset.fxRemove));
+  const buttons=document.querySelectorAll('#flexuralBehaviorLegend button');
+  (buttons[index]||buttons[index-1]||document.getElementById('flexuralPickerToggle')).focus();
+ });
+ document.getElementById('flexuralCloseDetails').addEventListener('click',()=>{fxState.detail=null;document.getElementById('flexuralMaterialDetails').hidden=true;const origin=fxState.lastFocus;fxState.lastFocus=null;(origin?.isConnected?origin:document.getElementById('flexuralPickerToggle'))?.focus();});
  document.getElementById('flexuralMethodLink').addEventListener('click',e=>{const tab=document.querySelector('[data-portal-target="methodology"]');if(tab){e.preventDefault();tab.click();requestAnimationFrame(()=>document.getElementById('methodology-flexural')?.scrollIntoView({behavior:'smooth',block:'start'}));}});
  window.addEventListener('scroll',fxHideTip,{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape')fxHideTip();});return root;
 }
@@ -134,35 +208,121 @@ function fxRenderExtended(){
  const charts=[];let index=0;groups.forEach(group=>{fxDrawBars('flexuralExtendedChart',group,key);charts.push('<section class="fx-comparison-group"><h4>Test conditions '+(++index)+' · '+fxEsc(fxConfiguration(group[0]))+'</h4>'+host.innerHTML+'</section>');});
  host.innerHTML=charts.join('');fxBindTips(host);
 }
-function fxRenderProducts(){const host=document.getElementById('flexuralProducts'),all=fxRows(),needle=fxState.search.trim().toLocaleLowerCase();host.innerHTML=all.filter(r=>(fxName(r)+' '+(r.manufacturer||'')).toLocaleLowerCase().includes(needle)).map(r=>{const id=fxId(r),checked=fxState.selected.includes(id);return `<label><input type="checkbox" value="${fxEsc(id)}" ${checked?'checked':''}><span>${fxEsc(fxName(r))} </span></label>`;}).join('')||'<p class="fx-note">No measured materials match this search.</p>';
- host.querySelectorAll('input').forEach(input=>input.addEventListener('change',()=>{const candidate=input.checked?[...fxState.selected,input.value]:fxState.selected.filter(id=>id!==input.value);if(candidate.length>5){input.checked=false;document.getElementById('flexuralSelectionStatus').textContent='Select at most five products.';return;}if(candidate.length>1&&fxState.sample==='all'){input.checked=false;document.getElementById('flexuralSelectionStatus').textContent='All Samples shows one material. Choose Sample 1–5 before adding comparison products.';return;}const selected=all.filter(r=>candidate.includes(fxId(r)));if(!fxCompatible(selected)){input.checked=false;document.getElementById('flexuralSelectionStatus').textContent='Comparison requires matching, identified method and fixture configurations. Inspect this material on its own.';return;}fxState.selected=fxLimitSelection(candidate);fxRenderBehavior();}));}
-function fxRenderBehavior(){
- const host=document.getElementById('flexuralBehaviorChart'),legend=document.getElementById('flexuralBehaviorLegend'),table=document.getElementById('flexuralObservationTable'),status=document.getElementById('flexuralSelectionStatus');
- const rows=fxRows().filter(r=>fxState.selected.includes(fxId(r))),records=[];
- status.textContent=`${rows.length} / 5 products selected${fxState.sample==='all'?' · All Samples: one product':''}. ${rows.length===1?fxConfiguration(rows[0]):''}`;
- if(!rows.length){host.innerHTML=fxEmpty('Select a measured material to explore recorded points.');legend.innerHTML='';table.innerHTML='';return;}
- if(!fxCompatible(rows)){host.innerHTML=fxEmpty('Selected configurations are incompatible. Select one product or matching configurations.');legend.innerHTML='';table.innerHTML='';return;}
- rows.forEach((row,index)=>{const b=row.flexural?.behavior;if(!b?.specimenDetailsPublished)return;(b.specimens||[]).filter(s=>fxState.sample==='all'||String(s.specimenNumber)===fxState.sample).filter(sample=>(sample.points||[]).length>0).forEach((sample,si)=>records.push({row,sample,color:FX_COLORS[rows.length===1?si%5:index],points:fxProfilePoints(sample,fxState.mode)}));});
- const allValues=records.flatMap(r=>r.points),partial=records.flatMap(r=>(r.sample.points||[]).filter(p=>p.role==='Fracture'&&p.validForDisplacementMarker===true&&!fxFinite(fxState.mode==='strain'?p.nominalStressMPa:p.forceN)&&fxFinite(fxState.mode==='strain'?p.nominalStrainPercent:p.displacementMm)).map(p=>({r,p,x:fxState.mode==='strain'?p.nominalStrainPercent:p.displacementMm})));
- const focus=fxState.region==='full'?allValues:allValues.filter(p=>fxState.region==='modulus'?p.role==='Modulus1'||p.role==='Modulus2':p.role==='Reference');
- let xMin=0,xMax=Math.max(1,...allValues.map(p=>p.x),...partial.map(p=>p.x))*1.08;
- if(fxState.region!=='full'&&focus.length){const min=Math.min(...focus.map(p=>p.x)),max=Math.max(...focus.map(p=>p.x)),pad=Math.max(.05,(max-min)*.15,max*.08);xMin=Math.max(0,min-pad);xMax=max+pad;}
- const values=allValues.filter(p=>p.x>=xMin&&p.x<=xMax),markers=partial.filter(p=>p.x>=xMin&&p.x<=xMax);
- legend.innerHTML=records.map(r=>`<span><i style="background:${r.color}"></i>${fxEsc(fxName(r.row))} · S${fxEsc(r.sample.specimenNumber)}</span>`).join('');
- if(fxState.region!=='full'&&!focus.length)host.innerHTML=fxEmpty('No valid recorded points for the selected view region. Choose Full Test to inspect the available observations.');
- else if(!values.length&&!markers.length)host.innerHTML=fxEmpty(rows.some(r=>r.flexural?.behavior?.specimenDetailsPublished!==true)?'Individual specimen points have not been approved for this export. Summary statistics remain available.':'No valid paired recorded points exist for the selected specimen(s). Missing force or displacement is not drawn as zero.');
- else{
- const width=820,height=markers.length?420:365,left=70,right=22,top=25,bottom=markers.length?115:62,yMax=Math.max(1,...values.map(p=>p.y))*1.12,x=v=>left+(v-xMin)/(xMax-xMin||1)*(width-left-right),y=v=>height-bottom-v/yMax*(height-top-bottom);let svg='';
- for(let i=0;i<=5;i++){const xv=xMin+(xMax-xMin)*i/5,yv=yMax*i/5;svg+=`<line x1="${x(xv)}" x2="${x(xv)}" y1="${top}" y2="${height-bottom}" stroke="#283c51"/><line x1="${left}" x2="${width-right}" y1="${y(yv)}" y2="${y(yv)}" stroke="#283c51"/><text x="${x(xv)}" y="${height-bottom+23}" fill="#b6c9df" font-size="12" text-anchor="middle">${fxFmt(xv)}</text><text x="${left-10}" y="${y(yv)+4}" fill="#b6c9df" font-size="12" text-anchor="end">${fxFmt(yv)}</text>`;}
- records.forEach(r=>{fxProfileSegments(r.sample,fxState.mode).filter(pair=>pair.every(p=>p.x>=xMin&&p.x<=xMax)).forEach(([a,b])=>{svg+='<line data-fx-guide="recorded-points" x1="'+x(a.x)+'" y1="'+y(a.y)+'" x2="'+x(b.x)+'" y2="'+y(b.y)+'" stroke="'+r.color+'" stroke-width="1.5" opacity=".7" pointer-events="none"/>';});});
- records.forEach(r=>r.points.filter(p=>p.x>=xMin&&p.x<=xMax).forEach(p=>{const unitX=fxState.mode==='strain'?'%':'mm',unitY=fxState.mode==='strain'?'MPa':'N',tip=`<strong>${fxEsc(fxName(r.row))} · S${fxEsc(r.sample.specimenNumber)}</strong><br>${fxEsc(p.role)}<br>${fxFmt(p.x)} ${unitX} · ${fxFmt(p.y)} ${unitY}<br>Position: ${fxEsc(p.positionOrigin||'not recorded')}${p.peakConfirmed?'<br>Completed maximum qualified':''}<br>Recorded measurement; connecting lines are visual guides, not a continuous measured curve.`;svg+=`<circle class="fx-point" tabindex="0" role="button" aria-describedby="flexuralTooltip" aria-label="${fxEsc(fxName(r.row)+' S'+r.sample.specimenNumber+' '+p.role+' '+fxFmt(p.x)+' '+unitX+', '+fxFmt(p.y)+' '+unitY)}" data-fx-tip="${fxEsc(tip)}" cx="${x(p.x)}" cy="${y(p.y)}" r="${p.role==='Maximum'?6.5:4.5}" fill="${r.color}" stroke="#071423" stroke-width="1.5"/>`;}));
- if(markers.length){const yy=height-bottom+62;svg+=`<text x="${left}" y="${yy-13}" fill="#b6c9df" font-size="11">Fracture position only · force / stress N/A (outside the force axis)</text>`;markers.forEach(({r,p,x:xx})=>{const px=x(xx),tip=`<strong>${fxEsc(fxName(r.row))} · S${fxEsc(r.sample.specimenNumber)}</strong><br>Fracture position ${fxFmt(xx)} ${fxState.mode==='strain'?'%':'mm'}<br>Force / stress N/A. This position-only marker is not a zero-force measurement.`;svg+=`<path class="fx-point" tabindex="0" role="button" aria-label="${fxEsc('Fracture position only '+fxFmt(xx)+'; force N/A')}" data-fx-tip="${fxEsc(tip)}" d="M ${px} ${yy-5} L ${px+5} ${yy} L ${px} ${yy+5} L ${px-5} ${yy} Z" fill="${r.color}"/>`;});}
- svg+=`<text x="${(left+width-right)/2}" y="${height-10}" fill="#dbeafa" text-anchor="middle" font-size="13">${fxState.mode==='strain'?'Nominal flexural strain (%)':'Deflection (mm)'}</text><text transform="translate(17 ${(top+height-bottom)/2}) rotate(-90)" fill="#dbeafa" text-anchor="middle" font-size="13">${fxState.mode==='strain'?'Nominal stress (MPa)':'Force (N)'}</text>`;
- host.innerHTML=`<svg data-flexural-profile="discrete-points" viewBox="0 0 ${width} ${height}" role="img" aria-label="${fxState.mode==='strain'?'Nominal stress strain':'Force deflection'} recorded discrete points">${svg}</svg>`;fxBindTips(host);
- }
- const observations=records.flatMap(r=>(r.sample.points||[]).map(p=>({r,p})));table.innerHTML=observations.length?`<details><summary>Recorded observations (${observations.length}) and measurement positions</summary><div class="fx-table-wrap"><table class="fx-table"><caption>Recorded observations with straight visual guides. Role order does not establish acquisition chronology. Unknown force is not plotted at zero.</caption><thead><tr><th>Material / sample</th><th>Role</th><th>Deflection mm</th><th>Force N</th><th>Nominal strain %</th><th>Nominal stress MPa</th><th>Position evidence</th></tr></thead><tbody>${observations.map(({r,p})=>`<tr><td>${fxEsc(fxName(r.row))} · S${fxEsc(r.sample.specimenNumber)}</td><td>${fxEsc(p.role)}</td><td>${fxFmt(p.displacementMm??p.recordedDisplacementMm)}</td><td>${fxFmt(p.forceN)}</td><td>${fxFmt(p.nominalStrainPercent)}</td><td>${fxFmt(p.nominalStressMPa)}</td><td>${fxEsc(p.positionOrigin||'Historical unknown')} · ${p.validForProfile?'paired point':'not a valid paired profile point'}</td></tr>`).join('')}</tbody></table></div></details>`:'';
+function fxRenderProducts(){
+ const host=document.getElementById('flexuralProducts'),needle=fxState.search.trim().toLocaleLowerCase();
+ const matches=fxState.options.filter(({row})=>(fxName(row)+' '+(row.manufacturer||'')).toLocaleLowerCase().includes(needle));
+ host.innerHTML=matches.map(({row,available})=>{
+  const id=fxId(row);
+  return `<label><input type="checkbox" value="${fxEsc(id)}"><span>${fxEsc(fxName(row))}<small>${available?'':'No paired measurements'}</small></span></label>`;
+ }).join('')||'<p class="fx-note">No filaments match these filters.</p>';
+ fxSyncProducts();
 }
-function fxRenderDetails(){const row=fxRows().find(r=>fxId(r)===fxState.detail),host=document.getElementById('flexuralMaterialDetails');if(!row){host.hidden=true;return;}host.hidden=false;document.getElementById('flexuralMaterialTitle').textContent=fxName(row);const b=row.flexural.behavior||{},s=b.survival||{};document.getElementById('flexuralMaterialSummary').innerHTML=`<p class="fx-note">${fxEsc(fxConfiguration(row))}<br>${fxEsc(row.flexural.qualityStatus||'Quality unavailable')} · measured ${fxEsc(b.testDate||'date unavailable')}</p><div class="fx-detail-metrics">${Object.keys(FX_METRICS).map(key=>{const m=fxMetric(row,key);return `<div><span>${fxEsc(m.label)}</span><strong>${fxFmt(m.mean)} ${fxEsc(m.unit)}</strong><small>Samples: ${m.n} · SD ${fxFmt(m.sd)}${m.numerator!=null?' · outcomes '+m.numerator+'/'+m.n:''}</small></div>`;}).join('')}</div><p class="fx-note">Survival assessment: ${fxEsc(s.successfulCount??0)} survivors / ${fxEsc(s.determinateCount??0)} determinate; ${fxEsc(s.indeterminateCount??0)} indeterminate; ${fxEsc(s.excludedCount??0)} excluded. Unknown outcomes do not count as survival.<br>${fxEsc(row.flexural.limitation||b.limitations||'Comparative provisional method.')}</p>`;}
-function fxOpenMaterial(id){if(!fxEnsureSection())return;const row=fxRows().find(r=>fxId(r)===String(id));if(!row)return;const origin=document.activeElement;fxState.lastFocus=origin&&origin!==document.body&&typeof origin.focus==='function'?origin:null;fxState.detail=String(id);fxState.selected=[String(id)];fxState.sample='all';document.getElementById('flexuralSampleMode').value='all';fxRenderDetails();fxRenderProducts();fxRenderBehavior();document.getElementById('flexuralMaterialDetails').scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('flexuralMaterialTitle').focus({preventScroll:true});}
-function renderFlexuralWebsite(){if(!fxEnsureSection())return;const rows=fxRows();fxHideTip();document.getElementById('flexuralCoverage').textContent=`${rows.length} measured ${rows.length===1?'material':'materials'} in the current filters · statistics are calculated independently for each metric`;['modulus','stress35','strength','extendedPeak','breakStrain'].forEach(key=>fxDrawBars('flexuralBar-'+key,rows,key));fxRenderExtended();fxDrawPaired(rows);fxState.selected=fxState.selected.filter(id=>rows.some(r=>fxId(r)===id));if(!fxState.selected.length&&rows.length)fxState.selected=[fxId(rows[0])];fxRenderProducts();fxRenderBehavior();fxRenderDetails();}
-window.FlexuralWebsite={metrics:FX_METRICS,metric:fxMetric,approved:fxApproved,compatible:fxCompatible,profilePoints:fxProfilePoints,profileSegments:fxProfileSegments,limitSelection:fxLimitSelection,escape:fxEsc,openMaterial:fxOpenMaterial,render:renderFlexuralWebsite};
+function fxSelectedRows(){
+ return fxState.selected.map(id=>fxState.byId.get(id)?.row).filter(Boolean);
+}
+function fxSyncProducts(){
+ const selected=fxSelectedRows(),full=selected.length>=FX_COLORS.length;
+ document.getElementById('flexuralSelectedCount').textContent=`${selected.length} / 5`;
+ document.getElementById('flexuralPickerHint').textContent=full?'Five selected. Deselect one to choose another.':
+  `${selected.length} of 5 selected. Only matching test settings can be compared.`;
+ document.getElementById('flexuralProducts').querySelectorAll('input').forEach(input=>{
+  const {row,available}=fxState.byId.get(input.value);
+  input.checked=fxState.selected.includes(input.value);
+  const incompatible=!input.checked&&available&&!fxCompatible([...selected,row]);
+  input.disabled=!input.checked&&(!available||full||incompatible);
+  if(available)input.parentElement.querySelector('small').textContent=incompatible?'Different test settings':'';
+ });
+}
+function fxSelect(ids){
+ const selected=fxLimitSelection(ids.filter(id=>fxState.byId.get(id)?.available));
+ if(fxCompatible(selected.map(id=>fxState.byId.get(id).row))){
+  fxState.automatic=false;
+  fxState.selected=selected;
+  fxRenderBehavior();
+ }
+ fxSyncProducts();
+}
+function fxRefreshOptions(){
+ const options=fxFilteredRows().map(row=>({row,available:fxMeanPoints(row,'force').length>0}))
+  .sort((a,b)=>Number(b.available)-Number(a.available)||fxName(a.row).localeCompare(fxName(b.row)));
+ fxState.byId=new Map(options.map(item=>[fxId(item.row),item]));
+ fxState.options=[...fxState.byId.values()];
+ fxState.selected=fxState.automatic?fxDefaultSelection(fxState.options.filter(item=>item.available).map(item=>item.row)):
+  fxState.selected.filter(id=>fxState.byId.get(id)?.available);
+ fxRenderProducts();
+ fxRenderBehavior();
+}
+function fxRenderBehavior(){
+ fxHideTip();
+ const host=document.getElementById('flexuralBehaviorChart'),legend=document.getElementById('flexuralBehaviorLegend'),table=document.getElementById('flexuralObservationTable'),status=document.getElementById('flexuralSelectionStatus');
+ const rows=fxSelectedRows(),mode=fxState.mode,region=fxState.region;
+ const unitX=mode==='strain'?'%':'mm',unitY=mode==='strain'?'MPa':'N';
+ for(const id of fxState.colors.keys())if(!fxState.selected.includes(id))fxState.colors.delete(id);
+ const records=rows.map(row=>{
+  const id=fxId(row);
+  if(!fxState.colors.has(id))fxState.colors.set(id,FX_COLORS.find(color=>![...fxState.colors.values()].includes(color)));
+  return {row,color:fxState.colors.get(id),points:fxMeanPoints(row,mode)};
+ });
+ legend.innerHTML=records.map(({row,color,points})=>{
+  const peak=points.find(p=>p.role==='Maximum');
+  return `<span class="fx-selected"><svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="5" fill="${color}"/></svg><span>${fxEsc(fxName(row))}${peak?`<strong>Mean maximum · ${fxFmt(peak.y)} ${unitY}</strong>`:''}</span><button type="button" aria-label="Remove ${fxEsc(fxName(row))}" data-fx-remove="${fxEsc(fxId(row))}">×</button></span>`;
+ }).join('');
+ const available=fxState.options.filter(item=>item.available).length;
+ status.textContent=`${rows.length} ${fxState.automatic&&rows.length?'preselected':'selected'} · ${available} with paired readings in the current filters${rows.length?' · '+fxConfiguration(rows[0]):''}`;
+ table.innerHTML='';
+ if(!rows.length){host.innerHTML=fxEmpty(available?'Choose up to five filaments from the Filaments menu.':'No paired flexural measurements match the main filters.');return;}
+ const allValues=records.flatMap(r=>r.points);
+ const focus=region==='full'?allValues:allValues.filter(p=>region==='modulus'?p.role==='Modulus1'||p.role==='Modulus2':p.role==='Reference');
+ let xMin=0,xMax=Math.max(1,...allValues.map(p=>p.x));
+ if(region!=='full'&&focus.length){
+  const min=Math.min(...focus.map(p=>p.x)),max=Math.max(...focus.map(p=>p.x)),pad=Math.max(.05,(max-min)*.15,max*.08);
+  xMin=Math.max(0,min-pad);xMax=max+pad;
+ }
+ const visible=p=>p.x>=xMin&&p.x<=xMax;
+ const values=allValues.filter(visible);
+ if(!allValues.length)host.innerHTML=fxEmpty('No valid paired readings for this plot.');
+ else if(!focus.length)host.innerHTML=fxEmpty('No averages in this region. Choose Full Test to see all available points.');
+ else{
+  const compact=typeof matchMedia==='function'&&matchMedia('(max-width: 675px)').matches;
+  const width=compact?360:820,height=compact?320:365,left=compact?62:70,right=26,top=25,bottom=62;
+  const peak=Math.max(1,...values.map(p=>p.y))*1.05,scale=10**Math.floor(Math.log10(peak/5));
+  const yMax=Math.ceil(peak/(5*scale))*5*scale;
+  const x=v=>left+(v-xMin)/(xMax-xMin||1)*(width-left-right),y=v=>height-bottom-v/yMax*(height-top-bottom);
+  let svg='';
+  for(let i=0;i<=5;i++){
+   const xv=xMin+(xMax-xMin)*i/5,yv=yMax*i/5;
+   svg+=`<line x1="${x(xv)}" x2="${x(xv)}" y1="${top}" y2="${height-bottom}" stroke="#283c51"/><line x1="${left}" x2="${width-right}" y1="${y(yv)}" y2="${y(yv)}" stroke="#283c51"/><text x="${x(xv)}" y="${height-bottom+23}" fill="#b6c9df" font-size="12" text-anchor="middle">${fxFmt(xv)}</text><text x="${left-10}" y="${y(yv)+4}" fill="#b6c9df" font-size="12" text-anchor="end">${fxFmt(yv)}</text>`;
+  }
+  for(const {row,points,color} of records){
+   for(const [a,b] of fxMeanSegments(row,points.filter(visible),mode)){
+    svg+=`<line data-fx-guide="role-means" x1="${x(a.x)}" y1="${y(a.y)}" x2="${x(b.x)}" y2="${y(b.y)}" stroke="${color}" stroke-width="2" opacity=".85" pointer-events="none"/>`;
+   }
+  }
+  for(const {row,points,color} of records){
+   for(const p of points.filter(visible)){
+    const label=`${FX_ROLES[p.role]} average · ${fxFmt(p.x)} ${unitX} · ${fxFmt(p.y)} ${unitY}`;
+    const tip=`<strong>${fxEsc(fxName(row))}</strong><br>${label}<br>Samples: ${p.n}`;
+    svg+=`<circle class="fx-point" tabindex="0" role="button" aria-describedby="flexuralTooltip" aria-label="${fxEsc(fxName(row)+' · '+label+' · Samples: '+p.n)}" data-fx-tip="${fxEsc(tip)}" cx="${x(p.x)}" cy="${y(p.y)}" r="${p.role==='Maximum'?6.5:4.5}" fill="${color}" stroke="#071423" stroke-width="1.5"/>`;
+   }
+  }
+  svg+=`<text x="${(left+width-right)/2}" y="${height-10}" fill="#dbeafa" text-anchor="middle" font-size="13">${mode==='strain'?'Nominal flexural strain (%)':'Deflection (mm)'}</text><text transform="translate(17 ${(top+height-bottom)/2}) rotate(-90)" fill="#dbeafa" text-anchor="middle" font-size="13">${mode==='strain'?'Nominal stress (MPa)':'Force (N)'}</text>`;
+  host.innerHTML=`<svg data-flexural-profile="role-means" viewBox="0 0 ${width} ${height}" role="group" aria-label="${mode==='strain'?'Nominal stress strain':'Force deflection'} averages by filament">${svg}</svg>`;
+  fxBindTips(host);
+ }
+ const means=records.flatMap(({row,points})=>points.map(p=>`<tr><td>${fxEsc(fxName(row))}</td><td>${FX_ROLES[p.role]}</td><td>${fxFmt(p.x)}</td><td>${fxFmt(p.y)}</td><td>${p.n}</td></tr>`));
+ table.innerHTML=`<p class="fx-note">Lines guide the eye between averages. Sample counts can vary by point. Missing readings are omitted.</p>
+  <details><summary>Average values by filament</summary><div class="fx-table-wrap"><table class="fx-table"><caption>All test stages for the selected filaments</caption><thead><tr><th>Filament</th><th>Stage</th><th>${mode==='strain'?'Mean strain (%)':'Mean deflection (mm)'}</th><th>${mode==='strain'?'Mean stress (MPa)':'Mean force (N)'}</th><th>Samples</th></tr></thead><tbody>${means.join('')}</tbody></table></div></details>
+  ${fxRecordedTable(rows)}`;
+}
+function fxRecordedTable(rows){
+ const observations=rows.flatMap(row=>{
+  const b=row.flexural.behavior;
+  if(!b?.specimenDetailsPublished)return [];
+  return (b.specimens||[]).flatMap(sample=>sample.points.map(p=>({row,sample,p})));
+ });
+ return observations.length?`<details><summary>Recorded observations (${observations.length})</summary><div class="fx-table-wrap"><table class="fx-table"><caption>Individual readings. A position without force stays visible here and is excluded from the paired average.</caption><thead><tr><th>Filament / sample</th><th>Stage</th><th>Deflection mm</th><th>Force N</th><th>Nominal strain %</th><th>Nominal stress MPa</th><th>Position evidence</th></tr></thead><tbody>${observations.map(({row,sample,p})=>`<tr><td>${fxEsc(fxName(row))} · S${fxEsc(sample.specimenNumber)}</td><td>${fxEsc(p.role)}</td><td>${fxFmt(p.displacementMm??p.recordedDisplacementMm)}</td><td>${fxFmt(p.forceN)}</td><td>${fxFmt(p.nominalStrainPercent)}</td><td>${fxFmt(p.nominalStressMPa)}</td><td>${fxEsc(p.positionOrigin||'Historical unknown')} · ${p.validForProfile?'paired point':'unpaired or invalid'}</td></tr>`).join('')}</tbody></table></div></details>`:'';
+}
+function fxRenderDetails(){const row=fxRows().find(r=>fxId(r)===fxState.detail),host=document.getElementById('flexuralMaterialDetails');if(!row){host.hidden=true;return;}host.hidden=false;document.getElementById('flexuralMaterialTitle').textContent=fxName(row);const b=row.flexural.behavior||{},s=b.survival||{};document.getElementById('flexuralMaterialSummary').innerHTML=`<p class="fx-note">${fxEsc(fxConfiguration(row))}<br>${fxEsc(row.flexural.qualityStatus||'Quality unavailable')} · measured ${fxEsc(b.testDate||'date unavailable')}</p><div class="fx-detail-metrics">${Object.keys(FX_METRICS).map(key=>{const m=fxMetric(row,key);return `<div><span>${fxEsc(m.label)}</span><strong>${fxFmt(m.mean)} ${fxEsc(m.unit)}</strong><small>Samples: ${m.n} · SD ${fxFmt(m.sd)}${m.numerator!=null?' · outcomes '+m.numerator+'/'+m.n:''}</small></div>`;}).join('')}</div><p class="fx-note">Survival assessment: ${fxEsc(s.successfulCount??0)} survivors / ${fxEsc(s.determinateCount??0)} determinate; ${fxEsc(s.indeterminateCount??0)} indeterminate; ${fxEsc(s.excludedCount??0)} excluded. Unknown outcomes do not count as survival.<br>${fxEsc(row.flexural.limitation||b.limitations||'Comparative provisional method.')}</p>${fxRecordedTable([row])}`;}
+function fxOpenMaterial(id){if(!fxEnsureSection())return;const row=fxRows().find(r=>fxId(r)===String(id));if(!row)return;const origin=document.activeElement;fxState.lastFocus=origin&&origin!==document.body&&typeof origin.focus==='function'?origin:null;fxState.detail=String(id);fxRenderDetails();document.getElementById('flexuralMaterialDetails').scrollIntoView({behavior:'smooth',block:'start'});document.getElementById('flexuralMaterialTitle').focus({preventScroll:true});}
+function renderFlexuralWebsite(){if(!fxEnsureSection())return;const rows=fxRows();fxHideTip();document.getElementById('flexuralCoverage').textContent=`${rows.length} measured ${rows.length===1?'material':'materials'} in the current filters · statistics are calculated independently for each metric`;['modulus','stress35','strength','extendedPeak','breakStrain'].forEach(key=>fxDrawBars('flexuralBar-'+key,rows,key));fxRenderExtended();fxDrawPaired(rows);fxRefreshOptions();fxRenderDetails();}
+window.FlexuralWebsite={metrics:FX_METRICS,metric:fxMetric,approved:fxApproved,compatible:fxCompatible,meanPoints:fxMeanPoints,meanSegments:fxMeanSegments,limitSelection:fxLimitSelection,escape:fxEsc,openMaterial:fxOpenMaterial,render:renderFlexuralWebsite};

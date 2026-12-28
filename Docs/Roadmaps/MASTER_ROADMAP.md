@@ -2,11 +2,22 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Materials test status filters, 2026-12-21**
+Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Flexural Behavior Explorer filament averages, 2026-12-28**
 
-Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-21, all 54 files verified. Public distribution unchanged.**
+Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-28, all 54 files verified. Windows distribution unchanged.**
 
-Current roadmap increment: **Materials → Filters → Test status accepted and promoted locally on 2026-12-21.** Further cleanup remains paused by the owner.
+Current roadmap increment: **Flexural Behavior Explorer filament averages · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+
+### Flexural Behavior Explorer filament averages · 2026-12-28
+
+**Owner accepted, promoted locally and published.** The searchable dropdown follows the
+main website filters. Both plots compare paired means for up to five compatible
+filaments and show valid sample counts and recorded observations. Configuration
+and publication checks remain in force. Debug, Release, Chrome, Help coverage
+and 518/518 Full Data Verification checks passed. The [live comparison](https://3dpiceland.is/#flexuralBehaviorExplorer)
+passed HTTPS and Chrome checks. The separate Windows smoke run timed out
+at Verification Center discovery.
+See [acceptance and delivery evidence](../FLEXURAL_WEBSITE_ACCEPTANCE.md).
 
 ### Materials test status filter · 2026-12-21
 

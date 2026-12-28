@@ -1,3 +1,22 @@
+## Windows Release and website — Flexural Behavior Explorer · 2026-12-28
+
+The Filaments dropdown follows the main filters and compares up to five
+filaments. Each graph point averages paired readings at one stage for one
+filament. Select a point for its values and sample count. Expand the tables
+for all averages or the individual measurements. Opening a bar's details
+keeps the comparison intact.
+
+The existing website export, JavaScript and Full Data Verification tests
+cover the changed calculations, filters, selection and reused templates.
+The Windows tester retains its existing permissions and scenarios because
+the interaction is in generated HTML. The owner approved the preview. All
+54 installed Release files matched the reviewed build. The [live explorer](https://3dpiceland.is/#flexuralBehaviorExplorer)
+passed browser checks and all 1,864 paired means were verified. Full Data
+Verification passed 518/518. The separate Windows smoke run timed out
+opening Verification Center. Desktop measurement rules, the database schema
+and Windows distribution packages are unchanged.
+[Acceptance and delivery](FLEXURAL_WEBSITE_ACCEPTANCE.md).
+
 ## Normal Windows Release — Materials test status filters · 2026-12-21
 
 Open **Materials → Filters → Test status** to select one or more measurements.

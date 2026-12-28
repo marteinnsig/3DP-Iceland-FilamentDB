@@ -75,6 +75,9 @@ function renderTorsionShearChart(source){
             var end = html.IndexOf("\nfunction renderAll(){", start, StringComparison.Ordinal);
             if (end < 0 || html.IndexOf(Marker, start + Marker.Length, StringComparison.Ordinal) >= 0)
                 throw new InvalidOperationException("The owned Torsion presentation region is missing or ambiguous.");
+            // Later renders insert the Flexural presentation and integration before renderAll.
+            var flexural = html.IndexOf("\n" + FlexuralWebsitePresentationService.Marker, start, StringComparison.Ordinal);
+            if (flexural >= 0 && flexural < end) end = flexural;
             html = html[..start] + Marker + "\n" + script + html[end..];
             return UpgradeNominalDetail(EnsureTooltipLayer(html));
         }

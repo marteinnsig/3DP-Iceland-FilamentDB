@@ -1,4 +1,117 @@
-# Flexural website integration — local preview acceptance
+# Flexural website integration — acceptance and delivery
+
+## Filament averages · 2026-12-28
+
+The owner approved the preview and requested Release promotion and website
+publication on 2026-12-28. Filaments replaces All Samples and Sample 1–5 in
+the graph. The dropdown uses the same filtered material rows as the rest of
+the database. It lists unavailable
+products separately at the end and preselects up to five from the largest
+compatible group. Explicit choices survive redraws while still visible. Clear
+selection leaves the chart empty. Opening a bar's details preserves the comparison.
+
+The app exports one mean per measured stage and filament. Each coordinate
+pair uses the same non-excluded valid readings, including real zero. Nominal
+coordinates use each specimen's own geometry before averaging. Each plot has
+its own count. Final and Fracture remain separate. Guides follow the plotted
+positions, require common specimen evidence and never bridge missing stages.
+Partial observations remain available in Recorded observations. Summary-only
+exports omit both the raw evidence and the mean points.
+
+The existing website Verification checks and `Tools/Test-FlexuralWebsite.cjs`
+cover the new mean populations, filter membership, comparison limits, guide
+ordering, privacy and reused template behavior. The existing guarded smoke
+scenario owns Full Data Verification. No native input, AutomationId, schema,
+seed, approval scope, business data or publication change is required.
+
+### Evidence from the local preview
+
+- The validated automatic backup from 2026-12-28 at 03:14:57 remained unchanged.
+  All 277 material statuses matched. Of these, 185 had paired readings.
+  Independent checks reproduced 1,864 stage averages across both plots,
+  including both coordinates and each point's sample count.
+- Chrome checked the dropdown, search, five-choice cap, removing and clearing,
+  switching plots and regions, keyboard activation, bar details, main Search,
+  Base material and Reset filters. Selecting PLA left 131 options. The 390 px
+  viewport fit the graph without horizontal scrolling. These were browser
+  checks on the local HTML. A physical phone was not tested.
+- Three filaments reached their mean maximum before the reference position.
+  A regression test checks the ordering of those guides. The keyboard test
+  exposed an invalid SVG click call, now fixed for Enter and Space.
+- Debug and Release built without warnings or errors. Pure website checks,
+  the neighboring chart tests, Help coverage, documentation and package audit
+  passed. The exported whitepaper explanation on page 22 was rendered and
+  checked. Final preview scripts and data matched the browser-tested output.
+- Retained in `.private/flexural-averages-20261228` with the browser checks,
+  screenshots and 54 verified candidate files. Application DLL SHA-256
+  `90ECC04940C51DEA8ABA9B512CAD23F6F7DD996E8F922EFECBCC22E6EF0BC08B`.
+  The preview used an isolated copy and left the active database unchanged.
+- Full Data Verification passed 518/518 with zero N/A on that same DLL.
+  A disposable diagnostic invoked the native Verification Center report after
+  startup using a copy of the tester seed, with updates and publishing blocked.
+  The seed hash was unchanged. See `full-verification.txt` and
+  `full-verification.json` in the local review folder.
+- Windows UI automation timed out on NavigateFlexibleMaterialTestingTab in
+  `20261228033148-b52d6f89` and on main-window discovery in
+  `20261228033356-f7c569b6` and `20261228033745-73ecf055`. The failure reports
+  are retained separately from the direct Verification result. The runner,
+  timeouts, owned-process checks and profile permissions were unchanged.
+- A standalone run on the final build, `20261228033849-e17d3d8c`, and the
+  isolated retry `20261228042753-abb53faa` each passed 23 steps including
+  navigation and central Help. Windows UI Automation
+  timed out waiting for the Verification Center window. Full smoke, UI report
+  export and exact end-of-run business-state recovery remain unconfirmed.
+
+### Owner approval and delivery
+
+- The 54-file accepted build was copied to the normal Windows Release
+  directory after saving and verifying the previous files. Five files changed.
+  All 54 installed SHA-256 hashes matched the reviewed build. No rebuild,
+  installer, portable ZIP or update feed change was needed. Promotion evidence
+  is in `delivery/promotion.json` under the local review folder.
+- The owner approved the graph. Separate in-app Help readability feedback
+  was not recorded. The existing `website.preview` destination owns the
+  updated instructions.
+- The native Production export used the current 277 active materials, with
+  185 measured Flexural materials and 922 specimens. All specimen data
+  matched the preceding live site. Compared with the earlier preview backup,
+  MAT0217 now includes its completed fifth reading at Reference, Maximum
+  and Final. The other 184 sets of means matched the preview exactly.
+  The production check independently reproduced all 1,864 stage means and
+  their paired sample counts. No preview payloads were present.
+- Local validation checked SHA-256 and size for 5,261 allowlisted files
+  (300,549,182 bytes), including 875 report entries covering 275 public
+  MaterialIDs. The production index SHA-256 is
+  `79264F36FE5EBF5C2AC3C1907EDEE845968690A5E4152356C1B7671E47616624`.
+  Local evidence is in `delivery/audit.json` and `delivery/website-production.log`.
+- The guarded Production publisher backed up and staged the 3,506 changed
+  files before activating them with the root index last. Of the 5,261 files,
+  1,755 were unchanged. The public [Flexural Behavior Explorer](https://3dpiceland.is/#flexuralBehaviorExplorer)
+  was checked twice over HTTPS. The HTML matched after accounting for public
+  email protection, the data matched exactly, and all six inline scripts and
+  thirteen style blocks matched the delivered CSP. The report catalog,
+  methodology PDF and one material report matched their planned SHA-256
+  values. See `delivery/live-parity.json` and `delivery/result.json`.
+- Live Chrome testing covered the anchor, main filters (277 total, PLA 131,
+  Polymaker 10), five-choice cap, clearing, search, keyboard and table
+  interaction, both plots and a 390 px viewport. Screenshots and browser logs
+  are in `delivery`. The CSP blocked existing inline style attributes in the
+  methodology schematic, secondary panel margins and Reference/Peak legend.
+  No violation was attributed to the explorer. The same style attributes
+  were present in the preceding public HTML. See `delivery/live-csp.json`.
+
+### Read-only owner review
+
+| Where | Action | Expected result | Do not click |
+|---|---|---|---|
+| Browser → local `preview/index-test.html` → Filament Database | Press Ctrl+F, find **Flexural Behavior Explorer**, then press Esc. | Up to five colored filament names and their averages appear. | No desktop export or publish action is needed. |
+| Flexural Behavior Explorer → Filaments | Click **Clear selection** inside the menu. Check five names, then click **Done**. | Each name has one color and a set of averaged points. A sixth choice is disabled. | — |
+| Same graph → Plot | Select **Stress–Strain (nominal)**. Tab to a point or tap it, then expand **Average values by filament** and **Recorded observations**. | The tooltip and averages table agree in % and MPa. The second table lists the source readings. | — |
+| Filament Database → Search at the top of the page | Enter **Polymaker**, return to the explorer and open **Filaments**. | Only matching names remain. Unavailable pairs cannot be selected. | — |
+| Local review folder → `Review-Help.cmd` | Double-click the launcher. Check for **VERIFICATION / DISPOSABLE** in the title bar. | The test application opens an isolated copy of the tester seed. Stop if that label is missing. | The executable inside candidate |
+| Test application → Help → Documentation | Search inside **3DPIceland Help** for **Flexural Behavior Explorer** and open **Website Preview reference**. | Selection, means and both tables match the preview. | Generate Production, Publish, FTPS, Restore, Recalculate, Update |
+
+## Earlier implementation and acceptance history
 
 Owner authorization, 2026-12-07: implement the five website stages and inspect a
 local preview before any live-site update. This supersedes the earlier UI deferral.

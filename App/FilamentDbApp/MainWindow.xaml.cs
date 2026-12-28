@@ -8476,7 +8476,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         {
             var refreshed = WebsitePortalSectionRefreshService.RefreshFlexible(html,
                 BuildFlexibleWebsitePage(flexibleRows ?? Array.Empty<DataRow>()));
-            refreshed = WebsitePortalSectionRefreshService.RefreshTorsionMethodology(refreshed, BuildMethodologyPortalHtml());
+            refreshed = WebsitePortalSectionRefreshService.RefreshMethodology(refreshed, BuildMethodologyPortalHtml());
             return WebsitePortalSectionRefreshService.RefreshManufacturer(refreshed,
                 "<section id=\"portalPageManufacturers\" class=\"portal-page\" data-portal-page=\"manufacturers\" hidden>" +
                 BuildNativeManufacturerPortalHtml(manufacturerRows ?? Array.Empty<DataRow>()) + "</section>");

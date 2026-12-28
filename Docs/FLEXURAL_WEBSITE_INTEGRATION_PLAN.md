@@ -49,16 +49,16 @@ paired percentages from unrelated material means. Always show evaluated denomina
 indeterminate counts and metric-specific exclusions. SD is not instrument uncertainty
 or a confidence interval; do not invent error bars for rates or n<2.
 
-## Stage 3 — Flexural Behavior Explorer (implemented for preview; visual acceptance pending)
+## Stage 3 — Flexural Behavior Explorer (filament averages accepted 2026-12-28)
 
-One shared component, searchable selection of at most five products, Force–Deflection and
-nominal Stress–Strain views, raw role markers, single-sample and All Samples inspection,
-comparison summary and material drill-down. All Samples uses one product to avoid25
-overlaid profiles. Range controls follow exported configuration; no synthetic continuous
-mean profile, extrapolation or smoothed curve. Missing force remains missing.
-
-Close after chart reuse/performance, selection/keyboard/touch, partial marker, compatible
-configuration and no-fabricated-data checks plus owner visual acceptance.
+Updated 2026-12-28. One searchable Filaments dropdown follows the main filters.
+Show one set of averages per filament for up to five compatible products in
+Force–Deflection and nominal Stress–Strain. Calculate each stage from valid
+coordinate pairs in the app and show its own sample count. Separate averages
+from recorded observations, including partial fracture evidence. Only connect
+stages with shared specimen evidence. Preserve gaps and avoid extrapolation.
+The owner accepted the comparison and the reviewed build was promoted to
+the normal Release directory. See [browser checks and delivery evidence](FLEXURAL_WEBSITE_ACCEPTANCE.md).
 
 ## Stage 4 — Existing website integration (implemented for preview; visual acceptance pending)
 

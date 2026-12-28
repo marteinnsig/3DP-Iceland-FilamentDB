@@ -21,6 +21,9 @@ public static class FlexuralBehaviorExportService
         var comparisonEquipment = comparisonSample?.EquipmentOverride ?? series.Equipment;
         var fixturesKnown = series.Specimens.Where(sample => !sample.IsExcluded)
             .All(sample => !string.IsNullOrWhiteSpace((sample.EquipmentOverride ?? series.Equipment).FixtureIdentifier));
+        var pairs = new List<ProfilePair>();
+        var specimens = includeSpecimens ? series.Specimens.Where(s => !s.IsExcluded)
+            .OrderBy(s => s.SpecimenNumber).Select(s => Specimen(series, s, pairs)).ToArray() : null;
         return new
         {
             schemaVersion = 1, materialId = series.MaterialID, seriesId = series.SeriesID,
@@ -66,9 +69,9 @@ public static class FlexuralBehaviorExportService
             },
             fracture = new { ratePercent = summary.FractureRatePercent, fracturedCount = summary.FractureCount, applicableOutcomeCount = summary.ValidOutcomeCount },
             specimenDetailsPublished = includeSpecimens,
-            specimens = includeSpecimens ? series.Specimens.Where(s => !s.IsExcluded)
-                .OrderBy(s => s.SpecimenNumber).Select(s => Specimen(series, s)).ToArray() : null,
-            connectionPolicy = "Recorded discrete points with optional straight visual guides within a specimen, never across missing readings. No synthetic origin, smoothing, interpolated measurement values, toughness or absorbed-energy calculation.",
+            specimens,
+            meanPoints = includeSpecimens ? MeanPoints(pairs) : null,
+            connectionPolicy = "Straight visual guides between adjacent role means require paired readings in a common specimen. No synthetic origin, smoothing, interpolated measurement values, toughness or absorbed-energy calculation.",
             generalEndpointMetricsAreDescriptive = true,
             standardizedEndpointMetricPolicy = "Use finalForceAtLimitN, loadRetentionAtLimitPercent and survival only within matching comparisonKey groups. General retention/reduction/displacement describe the actual recorded endpoint, which may differ between specimens.",
             chronologyPolicy = "Point roles are retained. Acquisition timestamps were not recorded; role order is not a claim of temporal order, especially for equal or missing displacement.",
@@ -102,7 +105,27 @@ public static class FlexuralBehaviorExportService
         validSpecimenCount = metric.Count, excludedSpecimenCount = metric.ExcludedCount
     };
 
-    private static object Specimen(FlexuralTestSeries series, FlexuralSpecimen raw)
+    private sealed record ProfilePair(string Role, double DisplacementMm, double ForceN, double? StrainPercent, double? StressMPa);
+
+    // A force without its position (or vice versa) must not shift either coordinate.
+    // Average nominal coordinates after each specimen's geometry has been applied.
+    private static object[] MeanPoints(IEnumerable<ProfilePair> pairs) =>
+        pairs.GroupBy(p => p.Role).Select(group =>
+        {
+            var nominal = group.Where(p => p.StrainPercent.HasValue && p.StressMPa.HasValue).ToArray();
+            return new
+            {
+                role = group.Key,
+                validSpecimenCount = group.Count(),
+                displacementMm = FlexuralStatisticsService.Metric(group.Select(p => (double?)p.DisplacementMm)).Mean,
+                forceN = FlexuralStatisticsService.Metric(group.Select(p => (double?)p.ForceN)).Mean,
+                nominalSpecimenCount = nominal.Length,
+                nominalStrainPercent = FlexuralStatisticsService.Metric(nominal.Select(p => p.StrainPercent)).Mean,
+                nominalStressMPa = FlexuralStatisticsService.Metric(nominal.Select(p => p.StressMPa)).Mean
+            };
+        }).ToArray();
+
+    private static object Specimen(FlexuralTestSeries series, FlexuralSpecimen raw, List<ProfilePair> pairs)
     {
         var specimen = series.Method.MethodVersion == "1.1"
             ? FlexuralObservationService.ForCalculation(raw, series.Equipment, series.Method) : raw;
@@ -138,13 +161,15 @@ public static class FlexuralBehaviorExportService
                 _ => true
             });
             var valid = applicable && validForce && actual.HasValue;
+            var stress = FlexuralCalculationService.NominalStressMPa(applicable && validForce ? force : null, width, thickness, span);
+            var strain = FlexuralCalculationService.NominalStrainPercent(applicable ? actual : null, thickness, span);
+            if (valid) pairs.Add(new(role, actual!.Value, force!.Value, strain, stress));
             points.Add(new
             {
                 role, roleOrder, displacementMm = actual,
                 recordedDisplacementMm = recordedPosition && displacement is double rd && double.IsFinite(rd) ? displacement : null,
                 nominalDisplacementMm = nominal, forceN = finiteForce ? force : null,
-                nominalStressMPa = FlexuralCalculationService.NominalStressMPa(applicable && validForce ? force : null, width, thickness, span),
-                nominalStrainPercent = FlexuralCalculationService.NominalStrainPercent(applicable ? actual : null, thickness, span),
+                nominalStressMPa = stress, nominalStrainPercent = strain,
                 positionAccepted = accepted, forceValid = validForce, validForProfile = valid,
                 validForDisplacementMarker = applicable && actual.HasValue,
                 positionOrigin = evidence?.Origin.ToString() ?? "HistoricalUnknown",

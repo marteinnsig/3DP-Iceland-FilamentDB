@@ -45,6 +45,12 @@ public static class TorsionWebsiteVerification
             "   ['Thermal',metricValue(row.thermalScore)],\n   ['Consistency',metricValue(row.consistencyScore)],\n   ['Layer adhesion',metricValue(row.layerAdhesionScore)]" +
             " attachTips('performanceProfileChart');";
         var transformed = TorsionWebsitePresentationService.Apply(template);
+        var combined = ShrinkageWebsitePresentationService.Apply(transformed + " const w=560,h=580,cx=280,cy=315;");
+        combined = FlexuralWebsiteIntegrationService.Apply(FlexuralWebsitePresentationService.Apply(combined));
+        var reused = ShrinkageWebsitePresentationService.Apply(TorsionWebsitePresentationService.Apply(combined));
+        if (!reused.Contains("function renderAll(){renderFlexuralWebsite();renderFlexuralIntegrations();renderShrinkageChart();renderTorsionChart();", StringComparison.Ordinal) ||
+            !reused.Contains(FlexuralWebsiteIntegrationService.Marker, StringComparison.Ordinal) ||
+            FlexuralWebsitePresentationService.Apply(reused) != reused) return false;
         var rejected = false;
         try { TorsionWebsitePresentationService.Apply(template.Replace("function renderAll(){", "function unknown(){", StringComparison.Ordinal)); }
         catch (InvalidOperationException) { rejected = true; }

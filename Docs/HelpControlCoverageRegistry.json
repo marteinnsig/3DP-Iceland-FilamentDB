@@ -1,6 +1,13 @@
 {
   "Schema": "3dpiceland.help-control-coverage.v1",
   "Release": "v71.0.35",
+  "FlexuralBehaviorExplorer": {
+    "HelpDestination": "website.preview",
+    "EntryPoint": "Filament Database > Flexural Behavior Explorer > Filaments",
+    "Scope": "Main filters, searchable selection of up to five compatible filaments, paired means, plot and region, average and recorded tables.",
+    "Contract": "FlexuralWebsitePresentationVerification and Tools/Test-FlexuralWebsite.cjs cover the exported data and browser behavior. Owner reviews the visual layout.",
+    "Status": "manual-only"
+  },
   "WorkspaceScrolling": {
     "HelpDestination": "start-here",
     "Search": "Scrolling across workspace tabs",

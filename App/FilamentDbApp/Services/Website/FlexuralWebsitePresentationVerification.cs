@@ -36,6 +36,38 @@ public static class FlexuralWebsitePresentationVerification
         Check(behavior.GetProperty("specimens").GetArrayLength() == 1 &&
             !json.RootElement.GetRawText().Contains("PRIVATE-", StringComparison.Ordinal), "local point review retains public numeric allowlist");
         Check(before == JsonSerializer.Serialize(draft), "local review does not mutate approval, selection or readings");
+        var comparison = JsonSerializer.Deserialize<FlexuralTestSeries>(before)!;
+        for (var number = 2; number <= 5; number++)
+        {
+            var copy = JsonSerializer.Deserialize<FlexuralSpecimen>(JsonSerializer.Serialize(sample))!;
+            copy.SpecimenID = "AVERAGE-" + number;
+            copy.SpecimenNumber = number;
+            copy.IsExcluded = number == 5;
+            copy.D1 = number == 2 ? .6 : .8;
+            copy.F1 = number switch { 2 => 0, 3 => null, 4 => -1, _ => 70 };
+            copy.F2 = null;
+            FlexuralPositionAcceptanceService.ApplyCommittedEdit(copy, method, "D1", equipment);
+            comparison.Specimens.Add(copy);
+        }
+        using (var averages = JsonDocument.Parse(JsonSerializer.Serialize(FlexuralWebsiteExportService.BuildForLocalPreview(comparison.MaterialID, [comparison]))))
+        {
+            var means = averages.RootElement.GetProperty("behavior").GetProperty("meanPoints").EnumerateArray()
+                .ToDictionary(point => point.GetProperty("role").GetString()!);
+            var first = means["Modulus1"];
+            Check(first.GetProperty("validSpecimenCount").GetInt32() == 2 &&
+                Math.Abs(first.GetProperty("displacementMm").GetDouble() - .55) < 1e-8 &&
+                first.GetProperty("forceN").GetDouble() == 5 &&
+                first.GetProperty("nominalSpecimenCount").GetInt32() == 2 &&
+                Math.Abs(first.GetProperty("nominalStrainPercent").GetDouble() - .322265625) < 1e-8 &&
+                first.GetProperty("nominalStressMPa").GetDouble() == 3,
+                "mean coordinates use the same valid pairs including zero, excluding unpaired, invalid and excluded readings");
+            Check(means["Modulus2"].GetProperty("validSpecimenCount").GetInt32() == 1 &&
+                means["Modulus2"].GetProperty("forceN").GetDouble() == 30 && !means.ContainsKey("Fracture"),
+                "each role has its own population and unrecorded stages stay absent");
+        }
+        using (var compact = JsonDocument.Parse(JsonSerializer.Serialize(FlexuralWebsiteExportService.BuildForLocalPreview(draft.MaterialID, [draft], false))))
+            Check(compact.RootElement.GetProperty("behavior").GetProperty("meanPoints").ValueKind == JsonValueKind.Null,
+                "summary-only output does not disclose point averages");
         var alternateGeometry = JsonSerializer.Deserialize<FlexuralSpecimen>(JsonSerializer.Serialize(sample))!;
         alternateGeometry.SpecimenID = "OTHER-GEOMETRY";
         alternateGeometry.SpecimenNumber = 2;
@@ -69,12 +101,17 @@ public static class FlexuralWebsitePresentationVerification
         Check(transformed.Contains(FlexuralWebsitePresentationService.Marker, StringComparison.Ordinal) &&
             FlexuralWebsitePresentationService.Apply(transformed) == transformed, "presentation transform is owned and idempotent");
         transformed = FlexuralWebsiteIntegrationService.Apply(transformed);
+        var stale = transformed.Replace("<style id=\"flexuralWebsiteStyle\">", "<style id=\"flexuralWebsiteStyle\">/* old style */", StringComparison.Ordinal)
+            .Replace(FlexuralWebsitePresentationService.Marker, FlexuralWebsitePresentationService.Marker + "\n/* old script */", StringComparison.Ordinal);
+        Check(stale != transformed && FlexuralWebsitePresentationService.Apply(stale) == transformed,
+            "reused template refreshes Flexural script and styles without changing integration or render hooks");
         Check(FlexuralWebsiteIntegrationService.Apply(transformed) == transformed &&
             !transformed.Contains("flexuralRadarModulus", StringComparison.Ordinal) && transformed.Contains("/5000*100", StringComparison.Ordinal) &&
             transformed.Contains("metrics.push(['Flexural modulus'", StringComparison.Ordinal),
             "radar always includes the owner-approved modulus axis without a checkbox");
         Check(new[] { "Flexural Performance", "Extended Flexural Analysis", "Flexural Behavior Explorer",
-            "sampleStandardDeviation", "validSpecimenCount", "validForProfile", "limitSelection", "fixtureMetadataKnown" }
+            "sampleStandardDeviation", "validSpecimenCount", "validForProfile", "limitSelection", "fixtureMetadataKnown",
+            "flexuralPicker", "meanPoints", "nominalSpecimenCount", "data-flexural-profile=\"role-means\"" }
             .All(marker => transformed.Contains(marker, StringComparison.Ordinal)), "five-stage presentation retains data, point and comparison contracts");
         var driftRejected = false;
         try { FlexuralWebsitePresentationService.Apply("<head></head><body></body>"); }

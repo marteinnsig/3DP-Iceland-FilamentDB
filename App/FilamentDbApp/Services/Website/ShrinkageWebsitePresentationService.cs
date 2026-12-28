@@ -53,6 +53,8 @@ public static class ShrinkageWebsitePresentationService
         };
         foreach (var (oldValue, newValue) in replacements)
         {
+            // A reused template already renders Flexural charts before the Shrinkage chart.
+            if (oldValue == "function renderAll(){" && html.Contains("renderShrinkageChart();", StringComparison.Ordinal)) continue;
             if (html.Contains(newValue, StringComparison.Ordinal)) continue;
             if (!html.Contains(oldValue, StringComparison.Ordinal))
                 throw new InvalidOperationException("The website template lacks the Shrinkage presentation boundary: " + oldValue);

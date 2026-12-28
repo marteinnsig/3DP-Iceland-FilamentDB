@@ -32,6 +32,14 @@ review are pending.
 ## Torsion nominal shear stress — v71.0.35
 
 Existing settings.controls-fields/settings.overview own Specimen diameter in General Settings Section Torsion (mm,default6), validated finite positive and applied only on Save Settings to all current derived results. This global assumption is distinct from historical per-specimen snapshots. Existing shared Settings Value editor/AutomationIds remain. measurements.torsion owns five new read-only fields: Flat/Upright nominal MPa mean+sampleSD and assumed diameter,38 total columns/15computed/10raw torque editors. It also owns Material Detail and the additional website MPa chart/click geometry; raw N·m/CV/radar unchanged. Existing FAST focus/navigation/save path reused and owner keyboard/Help/visual acceptance is pending. Technical Whitepaper section5A and the refreshed methodology-torsion article describe matching formula, units, worked example, saved/export ownership and elastic-model limits. Existing guardedCRUD and Verification contracts extended; no new control or remote authorization.
+## Flexural Behavior Explorer averages · 2026-12-28
+
+`website.preview` owns Filaments, its search, Done, removal and Clear selection,
+Plot, View region, Average values by filament and Recorded observations.
+This replaces specimen selection in the graph. The main filters constrain the
+list. One series per filament shows paired means and per-stage sample counts.
+The selection is page-local. No WPF input, save action or AutomationId changed.
+
 ## v71.0.28 — Flexural website presentation ownership
 
 The existing website.preview Help destination owns five primary comparisons, the extended

@@ -45,22 +45,32 @@ assert.equal(api.compatible([row,{...row,materialId:'B'}]),true);
 assert.equal(api.compatible([row,{...row,flexural:{...row.flexural,behavior:{...row.flexural.behavior,comparisonKey:'OTHER'}}}]),false);
 assert.equal(api.compatible([row,{...row,flexural:{...row.flexural,behavior:{...row.flexural.behavior,fixtureMetadataKnown:false}}}]),false);
 assert.deepEqual(Array.from(api.limitSelection(['A','A','B','C','D','E','F'])),['A','B','C','D','E']);
-const specimen={points:[
- {role:'Reference',validForProfile:true,displacementMm:5.97,forceN:18,nominalStrainPercent:3.5,nominalStressMPa:10.8,positionOrigin:'Nominal'},
- {role:'Maximum',validForProfile:true,displacementMm:8,forceN:0,nominalStrainPercent:4.6,nominalStressMPa:0,peakConfirmed:true},
- {role:'Fracture',validForProfile:false,displacementMm:12,forceN:null,nominalStrainPercent:7,nominalStressMPa:null},
- {role:'Missing',validForProfile:true,displacementMm:null,forceN:9,nominalStrainPercent:null,nominalStressMPa:5.4}
-]};
-assert.deepEqual(Array.from(api.profilePoints(specimen,'force'),p=>[p.x,p.y,p.role]),[[5.97,18,'Reference'],[8,0,'Maximum']]);
-assert.deepEqual(Array.from(api.profilePoints(specimen,'strain'),p=>[p.x,p.y]),[[3.5,10.8],[4.6,0]]);
 const paired=(role,x,y,extra={})=>({role,displacementMm:x,forceN:y,nominalStrainPercent:x,nominalStressMPa:y,validForProfile:true,...extra});
-const coordinates=sample=>Array.from(api.profileSegments(sample,'force'),pair=>Array.from(pair,p=>[p.x,p.y]));
-assert.deepEqual(coordinates({points:[paired('Reference',5.97,18),paired('Maximum',8,20),paired('Fracture',12,9)]}),[[[5.97,18],[8,20]],[[8,20],[12,9]]],'Fracture is an alternative terminal: peak-to-fracture guide reaches recorded fracture');
-assert.deepEqual(coordinates({points:[paired('Modulus2',1.5,15),paired('Maximum',8,20)]}),[],'Missing intermediate Reference observation breaks the guide');
-assert.deepEqual(coordinates({points:[paired('Modulus1',.5,5),paired('Modulus2',1.5,null,{validForProfile:false}),paired('Reference',5.97,18)]}),[],'An invalid paired point cannot be bridged');
-assert.deepEqual(coordinates({points:[paired('Modulus1',1.5,5),paired('Modulus2',.5,15)]}),[[[.5,15],[1.5,5]]],'Only actual coordinates are joined, stably ordered by displacement');
-assert.deepEqual(coordinates({points:[paired('Modulus1',.5,5),paired('Modulus2',.5,15)]}),[[[.5,5],[.5,15]]],'Equal-position guides preserve stable role order without inventing chronology');
-assert.deepEqual(coordinates({points:[paired('Reference',5.97,18),paired('Maximum',8,0),paired('Fracture',12,null,{validForProfile:false})]}),[[[5.97,18],[8,0]]],'Missing fracture force does not fabricate an endpoint or zero-force line');
+const mean=(role,x,y,n,extra={})=>({role,displacementMm:x,forceN:y,nominalStrainPercent:x,nominalStressMPa:y,validSpecimenCount:n,nominalSpecimenCount:n,...extra});
+const withProfile=(meanPoints,readings)=>({...row,flexural:{...row.flexural,extendedFlexuralPeakStressMPa:stat(24,4,2),
+ behavior:{...row.flexural.behavior,specimenDetailsPublished:true,meanPoints,specimens:readings.map((points,i)=>({specimenNumber:i+1,points}))}}});
+const reading=withProfile([mean('Reference',5.97,18,4,{nominalStrainPercent:3.5,nominalStressMPa:10.8,nominalSpecimenCount:3}),
+ mean('Maximum',8,0,1,{nominalStrainPercent:4.6}),mean('Fracture',12,null,1),mean('Final',20,10,0)],[]);
+assert.deepEqual(Array.from(api.meanPoints(reading,'force'),p=>[p.x,p.y,p.n]),[[5.97,18,4],[8,0,1]],'Measured zero and independent valid counts survive, missing points stay absent');
+assert.deepEqual(Array.from(api.meanPoints(reading,'strain'),p=>[p.x,p.y,p.n]),[[3.5,10.8,3],[4.6,0,1]]);
+assert.equal(api.meanPoints({...reading,flexural:{...reading.flexural,behavior:{...reading.flexural.behavior,specimenDetailsPublished:false}}},'force').length,0);
+function segments(...samples){
+ const points=[...new Set(samples.flat().map(p=>p.role))].map((role,i)=>mean(role,i,12,1));
+ const material=withProfile(points,samples);
+ return Array.from(api.meanSegments(material,api.meanPoints(material,'force'),'force'),pair=>Array.from(pair,p=>p.role));
+}
+const m1=paired('Modulus1',.5,5),m2=paired('Modulus2',1.5,15),ref=paired('Reference',5.97,18),max=paired('Maximum',8,20);
+assert.deepEqual(segments([m1,m2,ref,max,paired('Final',20,15)],[ref,max,paired('Fracture',12,9)]),
+ [['Modulus1','Modulus2'],['Modulus2','Reference'],['Reference','Maximum'],['Maximum','Final'],['Maximum','Fracture']],
+ 'Means are connected once within the filament, never from Final to Fracture');
+assert.deepEqual(segments([m2,max]),[],'Missing intermediate role breaks the guide');
+assert.deepEqual(segments([m1,{...m2,validForProfile:false}],[m2,ref]),[['Modulus2','Reference']],'Adjacent roles must share a valid specimen');
+assert.deepEqual(segments([m1],[m2]),[],'Separate samples alone cannot establish the guide');
+const early=withProfile([mean('Modulus2',1.5,15,1),mean('Reference',5.97,18,1),mean('Maximum',4,20,1)],
+ [[m2,ref,paired('Maximum',4,20)]]);
+assert.deepEqual(Array.from(api.meanSegments(early,api.meanPoints(early,'force'),'force'),pair=>Array.from(pair,p=>p.role)),
+ [['Modulus2','Maximum'],['Maximum','Reference']],'Early maximum guides follow displacement without doubling back');
+assert.deepEqual(segments([ref,max,paired('Fracture',12,null)]),[['Reference','Maximum']],'Missing fracture force cannot fabricate an endpoint');
 
 assert.match(api.escape(row.label),/&lt;img/);assert.doesNotMatch(api.escape(row.label),/<img/);
 context.fxDrawBars('zero',[row],'modulus');assert.match(hosts.zero.innerHTML,/data-flexural-bars="modulus"/);assert.match(hosts.zero.innerHTML,/Samples:\s*2/);
@@ -107,62 +117,79 @@ const appended=[],ranking={dataset:{flexuralKey:'B'},querySelector:()=>({parentE
 context.document.createElement=()=>({});hosts.valueMetric={value:'flexuralModulus'};hosts.valueRankingList={querySelectorAll:()=>[ranking]};
 context.renderValueRankings();assert.equal(appended.length,1);assert.match(appended[0].textContent,/6000 MPa/);assert.match(appended[0].textContent,/Samples:\s*2/);
 assert.ok(script.includes("['modulus','stress35','strength','extendedPeak','breakStrain']"),'Five primary metrics');
-assert.ok(script.includes('data-flexural-profile="discrete-points"'),'Explorer retains exported points and separate straight guide segments');
+assert.ok(script.includes('data-flexural-profile="role-means"')&&script.includes('id="flexuralPicker"'));
+assert.doesNotMatch(script,/flexuralSampleMode|fxState\.sample/,'Specimen selector is retired');
 assert.doesNotMatch(script,/<polyline|bezier|smoothCurve|calculateModulus|calculateStress/,'No smoothed curve or JS engineering engine');
 assert.doesNotMatch(script,/id="flexuralConfiguration"|function fxRenderConfigurations/,'Retired setup dropdown and handler are removed');
 // Render new presentation paths with a minimal DOM fixture. This verifies control/data
 // contracts only; it deliberately makes no screenshot, layout or browser-usability claim.
 const host=()=>({innerHTML:'',textContent:'',hidden:false,value:'',isConnected:true,querySelectorAll:()=>[],scrollIntoView:()=>{},focus(){this.focusCalls=(this.focusCalls||0)+1;context.document.activeElement=this;}});
 for(const id of ['flexuralBehaviorChart','flexuralBehaviorLegend','flexuralObservationTable','flexuralSelectionStatus','flexuralProducts',
+ 'flexuralSelectedCount','flexuralPickerHint','flexuralPickerToggle',
  'flexuralMaterialDetails','flexuralMaterialTitle','flexuralMaterialSummary','flexuralReferencePeakChart','flexuralWebsiteSection','flexuralCoverage',
  'flexuralBar-modulus','flexuralBar-stress35','flexuralBar-strength','flexuralBar-extendedPeak','flexuralBar-breakStrain','flexuralTooltip'])hosts[id]=host();
-const points=[
- {role:'Modulus1',validForProfile:true,displacementMm:.5,forceN:5,nominalStrainPercent:.3,nominalStressMPa:3},
- {role:'Modulus2',validForProfile:true,displacementMm:1.5,forceN:15,nominalStrainPercent:.9,nominalStressMPa:9},
- ...specimen.points.slice(0,2),
- {role:'Fracture',validForProfile:false,validForDisplacementMarker:true,displacementMm:12,forceN:null,nominalStrainPercent:7,nominalStressMPa:null}
-];
-const detailed={...row,flexural:{...row.flexural,extendedFlexuralPeakStressMPa:stat(24,4,2),
- behavior:{...row.flexural.behavior,specimenDetailsPublished:true,specimens:[{specimenNumber:1,points},{specimenNumber:2,points:points.slice(0,2)}]}}};
-context.DATA.tensile=[detailed];vm.runInContext("Object.assign(fxState,{selected:['A'],sample:'all',mode:'force',region:'full',detail:'A'});",context);
-context.fxRenderBehavior();
-assert.equal((hosts.flexuralBehaviorChart.innerHTML.match(/<circle class="fx-point"/g)||[]).length,6,'All Samples retains separate recorded point populations');
-assert.equal((hosts.flexuralBehaviorChart.innerHTML.match(/data-fx-guide="recorded-points"/g)||[]).length,4,'Guides remain inside each specimen: three segments for sample1 and one for sample2, with no cross-sample edge');
-assert.match(hosts.flexuralBehaviorChart.innerHTML,/Fracture position only · force \/ stress N\/A/);
-assert.match(hosts.flexuralBehaviorChart.innerHTML,/not a zero-force measurement/);
-assert.equal((hosts.flexuralBehaviorChart.innerHTML.match(/<path class="fx-point"/g)||[]).length,1,'Unknown fracture force is a separate position-only marker, never a force-axis point');
+const missingForce=paired('Fracture',12,null,{validForProfile:false,validForDisplacementMarker:true});
+const detailed=withProfile([mean('Modulus1',.55,6,2),mean('Modulus2',1.5,15,2),
+ mean('Reference',5.97,18,1,{nominalStrainPercent:3.5,nominalStressMPa:10.8}),mean('Maximum',8,20,1)],
+ [[m1,m2,ref,max,missingForce],[paired('Modulus1',.6,7),m2]]);
+context.DATA.tensile=[detailed];vm.runInContext("fxState.detail='A';",context);
+context.fxRefreshOptions();
+const chart=()=>hosts.flexuralBehaviorChart.innerHTML;
+const pointCount=()=>(chart().match(/<circle class="fx-point"/g)||[]).length;
+assert.equal(pointCount(),4,'Two specimens yield one point per stage, with no force for the fracture');
+assert.equal((chart().match(/data-fx-guide="role-means"/g)||[]).length,3);
+assert.match(chart(),/0.55 mm · 6 N · Samples: 2/);
+assert.match(hosts.flexuralObservationTable.innerHTML,/Recorded observations \(7\)/);
+assert.match(hosts.flexuralObservationTable.innerHTML,/Fracture<\/td><td>12<\/td><td>N\/A/);
+assert.doesNotMatch(chart()+hosts.flexuralObservationTable.innerHTML+hosts.flexuralBehaviorLegend.innerHTML,/<img/);
 vm.runInContext("fxState.region='modulus';",context);context.fxRenderBehavior();
-assert.equal((hosts.flexuralBehaviorChart.innerHTML.match(/<circle class="fx-point"/g)||[]).length,4,'Modulus zoom crops actual captured points only');
-assert.doesNotMatch(hosts.flexuralBehaviorChart.innerHTML,/Fracture position only/,'Out-of-region fracture is not moved into zoom');
-vm.runInContext("fxState.region='reference';fxState.sample='1';fxState.mode='strain';",context);context.fxRenderBehavior();
-assert.equal((hosts.flexuralBehaviorChart.innerHTML.match(/<circle class="fx-point"/g)||[]).length,1,'Reference zoom retains actual exported reference point');
-assert.match(hosts.flexuralBehaviorChart.innerHTML,/Nominal flexural strain/);
-vm.runInContext("fxState.sample='2';",context);context.fxRenderBehavior();
-assert.match(hosts.flexuralBehaviorChart.innerHTML,/No valid recorded points for the selected view region/,'Missing reference does not become synthetic point');
+assert.equal(pointCount(),2,'Modulus region shows the two averaged stages');
+vm.runInContext("fxState.region='reference';fxState.mode='strain';",context);context.fxRenderBehavior();
+assert.equal(pointCount(),1);assert.match(chart(),/3.5 % · 10.8 MPa/);
+context.DATA.tensile=[withProfile([mean('Modulus1',.5,5,1)],[[m1]])];context.fxRefreshOptions();
+assert.match(chart(),/No averages in this region/,'Missing reference does not become a synthetic point');
+vm.runInContext("fxState.region='full';fxState.mode='force';",context);
+const six=Array.from({length:6},(_,i)=>({...detailed,materialId:String(i),label:'Filament '+i}));
+const different={...detailed,materialId:'other',label:'Other fixture',flexural:{...detailed.flexural,
+ behavior:{...detailed.flexural.behavior,comparisonKey:'OTHER'}}};
+context.DATA.tensile=[different,...six,{materialId:'none',label:'Unmeasured'}];context.fxRefreshOptions();
+const chosen=()=>Array.from(context.fxSelectedRows(),r=>r.materialId);
+assert.deepEqual(chosen(),['0','1','2','3','4']);
+assert.equal(pointCount(),20,'Five filaments give five mean series, not one series per specimen');
+assert.equal((hosts.flexuralBehaviorLegend.innerHTML.match(/data-fx-remove=/g)||[]).length,5);
+assert.match(hosts.flexuralProducts.innerHTML,/Unmeasured.*No paired measurements/);
+context.fxSelect(['1','2','3','4','5','0']);assert.deepEqual(chosen(),['1','2','3','4','5']);
+context.fxSelect(['5','other']);assert.deepEqual(chosen(),['1','2','3','4','5'],'Incompatible selection fails closed');
+context.apply=rows=>rows.filter(r=>r.materialId==='3'||r.materialId==='5');
+context.fxRefreshOptions();assert.deepEqual(chosen(),['3','5']);assert.equal(pointCount(),8);
+assert.doesNotMatch(hosts.flexuralProducts.innerHTML,/Filament [0124]|Other fixture|Unmeasured/,'Main filters govern every choice');
+context.fxSelect([]);context.fxRefreshOptions();assert.deepEqual(chosen(),[],'Intentional clear survives redraw');
+assert.equal(pointCount(),0);context.apply=rows=>rows;context.DATA.tensile=[detailed];
+vm.runInContext("fxState.automatic=true;",context);context.fxRefreshOptions();
 context.fxDrawPaired([detailed]);assert.match(hosts.flexuralReferencePeakChart.innerHTML,/Samples:\s*3/);assert.match(hosts.flexuralReferencePeakChart.innerHTML,/Samples:\s*4/,'Paired comparison retains independent reference/peak populations');
 for(const key of Object.keys(api.metrics)){hosts.flexuralExtendedMetric.value=key;context.fxRenderExtended();assert.ok(hosts.flexuralExtendedChart.innerHTML.length,'Every metric renders available/empty contract: '+key);}
 context.fxRenderDetails();assert.match(hosts.flexuralMaterialSummary.innerHTML,/Samples:\s*3/);assert.doesNotMatch(hosts.flexuralMaterialSummary.innerHTML,/>A ·|n\s*=/,'Material details omit internal IDs and n shorthand');assert.doesNotMatch(hosts.flexuralMaterialSummary.innerHTML,/<img/);
-vm.runInContext("fxState.search='not-a-real-product';",context);context.fxRenderProducts();assert.match(hosts.flexuralProducts.innerHTML,/No measured materials/);
-vm.runInContext("fxState.search='';fxState.region='full';fxState.sample='all';",context);context.renderFlexuralWebsite();
+vm.runInContext("fxState.search='not-a-real-product';",context);context.fxRenderProducts();assert.match(hosts.flexuralProducts.innerHTML,/No filaments/);
+vm.runInContext("fxState.search='';fxState.region='full';",context);context.renderFlexuralWebsite();
 assert.match(hosts.flexuralCoverage.textContent,/1 measured material/);
 const internalOnly={...detailed,materialId:'MAT-PRIVATE-999',label:'Public product name'};
 hosts.privateIdentity=host();context.fxDrawBars('privateIdentity',[internalOnly],'modulus');
 assert.match(hosts.privateIdentity.innerHTML,/data-fx-material="MAT-PRIVATE-999"/,'Canonical identity stays in hidden action metadata');
 assert.doesNotMatch(visibleText(hosts.privateIdentity.innerHTML),/MAT-PRIVATE-999|n\s*=/,'Public bar text does not expose internal identity or n shorthand');
 assert.doesNotMatch(context.fxMetricTip(internalOnly,'modulus'),/MAT-PRIVATE-999|n\s*=/,'Public tooltip does not expose internal identity');
-context.DATA.tensile=[internalOnly];vm.runInContext("fxState.detail='MAT-PRIVATE-999';",context);context.fxRenderDetails();context.fxRenderProducts();
+context.DATA.tensile=[internalOnly];vm.runInContext("fxState.detail='MAT-PRIVATE-999';",context);context.fxRenderDetails();context.fxRefreshOptions();
 assert.doesNotMatch(visibleText(hosts.flexuralMaterialSummary.innerHTML),/MAT-PRIVATE-999|n\s*=/,'Public details omit internal identity and shorthand');
 assert.doesNotMatch(visibleText(hosts.flexuralProducts.innerHTML),/MAT-PRIVATE-999/,'Product list omits database IDs');
 context.DATA.tensile=[detailed];vm.runInContext("fxState.detail='A';",context);
 
-hosts.flexuralSampleMode=host();hosts.flexuralProductSearch=host();context.document.body={};
+context.document.body={};context.fxRefreshOptions();
 const focusOrigin=host();context.document.activeElement=focusOrigin;context.fxOpenMaterial('A');
 assert.equal(context.document.activeElement,hosts.flexuralMaterialTitle,'Keyboard drill-down focuses its material-detail heading');
 const closeBody=script.match(/document\.getElementById\('flexuralCloseDetails'\)\.addEventListener\('click',\(\)=>\{([\s\S]*?)\}\);/)?.[1];
 assert.ok(closeBody,'Owned close-details handler exists');vm.runInContext('(()=>{'+closeBody+'})()',context);
 assert.equal(context.document.activeElement,focusOrigin,'Closing details returns focus to the surviving originating control');
 context.document.activeElement=focusOrigin;context.fxOpenMaterial('A');focusOrigin.isConnected=false;vm.runInContext('(()=>{'+closeBody+'})()',context);
-assert.equal(context.document.activeElement,hosts.flexuralProductSearch,'Removed bar origin falls back to the product search, not a hidden detail control');
+assert.equal(context.document.activeElement,hosts.flexuralPickerToggle,'Removed bar origin falls back to the visible Filaments menu, not a hidden detail control');
 // Bounded Node-only volume contract: one reusable chart per metric, not a graph
 // per product. This is not a browser frame-rate, layout or mobile-performance test.
 const primary=['modulus','stress35','strength','extendedPeak','breakStrain'];
@@ -193,6 +220,29 @@ if(process.argv[2]){
  const match=html.match(/const DATA\s*=\s*(\{.*?\});/s);assert.ok(match,'Generated DATA exists');
  const payload=JSON.parse(match[1]);const numeric=(payload.tensile||[]).filter(r=>r.flexural?.hasNumericResults);
  assert.ok(numeric.length,'Preview includes real or explicitly synthetic test data');
+ assert.match(html,/id="flexuralPicker"/);assert.doesNotMatch(html,/id="flexuralSampleMode"/);
+ let checkedMeans=0;
+ for(const material of numeric){
+  const b=material.flexural.behavior;
+  if(!b.specimenDetailsPublished){assert.equal(b.meanPoints,null);continue;}
+  for(const [mode,x,y] of [['force','displacementMm','forceN'],['strain','nominalStrainPercent','nominalStressMPa']]){
+   const valid=b.specimens.flatMap(s=>s.points).filter(p=>p.validForProfile&&Number.isFinite(p[x])&&Number.isFinite(p[y]));
+   const expected=new Set(valid.map(p=>p.role));
+   const actual=api.meanPoints(material,mode);
+   assert.equal(actual.length,expected.size,'One exported mean for each valid stage');
+   for(const p of actual){
+    assert.ok(expected.delete(p.role),'Each stage appears exactly once');
+    const pairs=valid.filter(v=>v.role===p.role);
+    assert.equal(p.n,pairs.length);
+    for(const [coordinate,key] of [[p.x,x],[p.y,y]]){
+     const mean=pairs.reduce((sum,v)=>sum+v[key],0)/pairs.length;
+     assert.ok(Math.abs(coordinate-mean)<1e-8,'Both coordinates use the same valid specimens');
+    }
+    checkedMeans++;
+   }
+  }
+ }
+ console.log('Verified '+checkedMeans+' paired means and sample counts against generated specimen data.');
  const reviews=numeric.filter(r=>r.flexural.localPreview===true);
  if(reviews.length){assert.ok(reviews.every(r=>r.flexural.behavior.localPreview===true),'Hidden preview provenance remains intact');assert.doesNotMatch(html,/<aside\b[^>]*id=["']flexuralLocalPreviewBanner/i,'Preview has no visible warning banner');}
  assert.ok(!html.includes('PRIVATE-NOTE'),'No private verification fixture text');
@@ -217,4 +267,4 @@ if(process.argv[2]){
  console.log(`Compiled ${scripts.length} generated inline script blocks together; existing chart/integration functions resolve.`);
  console.log(`Generated preview contains ${numeric.length} measured Flexural material(s), ${reviews.length} local-review payload(s).`);
 }
-console.log('PASS: Flexural metrics/independentn/SD/nullzero; exact outcomes; five-product/configuration limits; discrete points; escaping; bar geometry; fixed always-on modulus radar; distinct Strength/Maximum; unchanged Overall');
+console.log('PASS: Flexural metrics, independent sample counts, SD, null and zero, paired means, filtered five-filament selection, guides, escaping, radar and bar geometry.');
