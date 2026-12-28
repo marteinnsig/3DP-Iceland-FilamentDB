@@ -4,8 +4,8 @@
   "FilamentSelector": {
     "HelpDestination": "website.preview",
     "EntryPoint": "Website Preview > Filament Selector",
-    "Scope": "Manufacturer, Base material, up to five measurements, raw values, Combined score, How the combined score works and Reset all. The page is read-only.",
-    "Contract": "Filament Selector website contract and Test-FilamentSelectorWebsite cover navigation, template refresh, single-value ranking, equal weights, complete results, zeros and stable scores across filters and selection order. Owner reviews labels and layout.",
+    "Scope": "Manufacturer, Base material, up to five measurements, Equal weights, Custom weights, percentage sliders and number fields, raw values, Combined score, How the combined score works and Reset all. The page is read-only.",
+    "Contract": "Filament Selector website contract and Test-FilamentSelectorWebsite cover navigation, template refresh, single-value ranking, default and custom weights, a 100% total, complete results, zeros and filtered scores. Owner reviews the controls and layout.",
     "Status": "manual-only"
   },
   "CombinedStrengthRating": {

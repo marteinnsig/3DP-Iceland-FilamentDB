@@ -2260,11 +2260,16 @@ internal static class HelpContentCatalog
             In the exported website, choose Filament Selector beside Filament Database. Manufacturer starts at All manufacturers
             and Base material at All materials. Use either filter or both. This page has its own filters for the exported data.
             Choose Measurement 1 to rank by its value. Choose two to five measurements to rank by Combined score.
-            Each contributes equally on a 0–100 scale. For example, Tensile strength · Flat and Izod impact count 50% each.
-            Only filaments with every selected result and score appear. Measured zero counts. Shrinkage ranks closest to zero.
+            Equal weights is the default. For example, Tensile strength · Flat and Izod impact count 50% each.
+            Choose Custom weights to drag a slider or type a percentage from 0 to 100 for each measurement.
+            Results update as you edit. Set the percentages in order. Later measurements adjust first to keep the total at
+            100%. Adding a measurement gives it an equal share and scales the others. Removing one redistributes its share.
+            Choose Equal weights to restore equal shares and keep your selections. Only filaments with every selected
+            result and score appear, even at 0% weight. Measured zero counts. Shrinkage ranks closest to zero.
             Open How the combined score works to see how the values become points. Range uses all exported results for that
-            test and setup before filtering. Reset all clears the choices and restores both filters. Selections last until
-            reset or reload and never change the database or the Overall rating.
+            test and setup before filtering. Filters keep the selected weights. Returning to one measurement, Reset all
+            and reloading restore equal weighting. Reset all also clears the choices and restores both filters. These
+            settings stay in this page and never change the database or the Overall rating.
 
             In the Filament Database tab, Flexural Performance contains five bar charts. Extended Flexural Analysis provides
             one metric selector, followed by the Flexural Behavior Explorer. Open Filaments to search the main filter results.

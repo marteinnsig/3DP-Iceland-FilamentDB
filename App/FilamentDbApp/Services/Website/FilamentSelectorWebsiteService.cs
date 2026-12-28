@@ -68,6 +68,9 @@ public static class FilamentSelectorWebsiteService
                result.Contains("<option value=\"\">All materials</option>", StringComparison.Ordinal) &&
                result.Contains("id=\"selectorResults\" hidden", StringComparison.Ordinal) &&
                result.Contains("id=\"selectorScoring\" hidden", StringComparison.Ordinal) &&
+               result.Contains("id=\"selectorEqual\" aria-pressed=\"true\"", StringComparison.Ordinal) &&
+               result.Contains("id=\"selectorCustom\" aria-pressed=\"false\"", StringComparison.Ordinal) &&
+               result.Contains("id=\"selectorWeightGuide\" hidden", StringComparison.Ordinal) &&
                result.Contains("Combined score", StringComparison.Ordinal) &&
                Apply(result) == result && Apply(stale) == result;
     }

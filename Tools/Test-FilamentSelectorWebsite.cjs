@@ -9,12 +9,38 @@ const script = html.match(/<script id="filamentSelectorScript">([\s\S]*?)<\/scri
 assert.doesNotMatch(template, /\s(?:style|onchange|onclick)=/i);
 assert.match(template, /<select id="selectorBaseMaterial"[^>]*><option value="">All materials<\/option><\/select>/);
 assert.match(template, /<select id="selectorManufacturer"[^>]*><option value="">All manufacturers<\/option><\/select>/);
+assert.match(template, /id="selectorWeightMode"[^>]* hidden>/);
+assert.match(template, /id="selectorEqual" aria-pressed="true"/);
+assert.match(template, /id="selectorCustom" aria-pressed="false"/);
 assert.equal((html.match(/id="portalPageFilamentSelector"/g)||[]).length, 1);
 assert.equal((html.match(/id="filamentSelectorScript"/g)||[]).length, 1);
 assert.ok(template.includes(script));
 const api = {};
-vm.runInNewContext(script.replace("if(document.readyState==='loading')", "Object.assign(api,{rankedRows,measurements});if(document.readyState==='loading')"),
+vm.runInNewContext(script.replace("if(document.readyState==='loading')", "Object.assign(api,{rankedRows,measurements,distribute,adjustWeight});if(document.readyState==='loading')"),
   {api, document:{readyState:'loading',addEventListener(){}}});
+
+// Percentages in tenths stay exact even for thirds and repeated changes.
+assert.deepEqual(api.distribute([1,1,1]),[333,334,333]);
+assert.deepEqual(api.distribute([0,0],700),[350,350]);
+assert.deepEqual(api.distribute([600,200]),[750,250]);
+assert.deepEqual(api.adjustWeight([500,500],0,750),[750,250]);
+assert.deepEqual(api.adjustWeight([750,250],1,900),[100,900]);
+assert.deepEqual(api.adjustWeight([500,250,250],1,300),[500,300,200]);
+assert.deepEqual(api.adjustWeight([500,300,200],2,100),[500,400,100]);
+assert.deepEqual(api.adjustWeight([500,300,200],1,900),[100,900,0]);
+assert.deepEqual(api.adjustWeight([1000,0,0],0,400),[400,300,300]);
+for(let n=2;n<=5;n++){
+  let w=api.distribute(Array(n).fill(1));
+  for(let index=0;index<n;index++)for(const amount of [0,1000,375,1,999,0,500,337]){
+    const before=w.slice(),next=api.adjustWeight(w,index,amount);
+    assert.deepEqual(w,before,'The start of a slider gesture must remain stable');
+    assert.equal(next.length,n);
+    assert.equal(next[index],amount);
+    assert.ok(next.every(v=>Number.isInteger(v)&&v>=0&&v<=1000));
+    assert.equal(next.reduce((sum,v)=>sum+v),1000);
+    w=next;
+  }
+}
 
 // Each measurement contributes to the average even when earlier values differ.
 const numbers = {
@@ -47,8 +73,26 @@ assert.equal(order(pair),order(pair.slice().reverse()));
 assert.equal(order(pair).includes('j'),false,'Missing impact must not be treated as zero');
 assert.equal(order(pair).includes('i'),true);
 assert.ok(order(pair).indexOf('i')<order(pair).indexOf('a'),'Score before display rounding');
+const weighted=(selected,weights)=>api.rankedRows(rows,'','',selected,weights).map(r=>[r.row.materialId,r.score]);
+const custom=weighted(pair,[75,25]);
+assert.equal(custom.length,7);
+assert.equal(custom[0][0],'i');
+assert.equal(new Map(custom).get('a'),49.0625);
+assert.equal(new Map(custom).get('g'),25);
+assert.deepEqual(weighted(pair.slice().reverse(),[25,75]),custom);
+assert.deepEqual(weighted(pair,[1,1]),weighted(pair));
+assert.equal(weighted(pair,[25,75])[0][1],75);
+assert.equal(weighted(pair,[100,0]).length,7,'Every selected reading is required even when its weight is zero');
+for(const invalid of [[0,0],[1],[-1,2],[1,NaN],[1,Infinity]])assert.equal(weighted(pair,invalid).length,0);
 for(let n=2;n<=5;n++){
   const chosen=five.slice(0,n);
+  const weights=api.distribute([7,5,4,3,1].slice(0,n));
+  const scored=weighted(chosen,weights);
+  assert.deepEqual(scored,weighted(chosen.slice().reverse(),weights.slice().reverse()));
+  for(const [id,score] of scored){
+    const expected=numbers[id].slice(0,n).reduce((sum,v,j)=>sum+weights[j]*Math.min(100,v/(j===3?3000:80)*100),0)/1000;
+    assert.ok(Math.abs(score-expected)<1e-10);
+  }
   const results=api.rankedRows(rows,'','',chosen);
   assert.equal(results.length,7);
   assert.equal(order(chosen),order(chosen.slice().reverse()));
@@ -121,7 +165,18 @@ if(process.argv[2]){
     assert.ok(Math.abs(r.score-expected)<1e-10,r.row.materialId);
     if(i)assert.ok(combined[i-1].score>=r.score);
   }
-  assert.deepEqual(combined.map(x=>x.row.materialId),api.rankedRows(snapshot.tensile,'','',publishedPair.reverse()).map(x=>x.row.materialId));
+  const reverse=publishedPair.slice().reverse();
+  assert.deepEqual(combined.map(x=>x.row.materialId),api.rankedRows(snapshot.tensile,'','',reverse).map(x=>x.row.materialId));
+  const weightedPair=api.rankedRows(snapshot.tensile,'','',publishedPair,[750,250]);
+  assert.equal(weightedPair.length,complete.length);
+  const keyed=items=>items.map(r=>[r.row.materialId,r.score]);
+  assert.deepEqual(keyed(weightedPair),keyed(api.rankedRows(snapshot.tensile,'','',reverse,[250,750])));
+  assert.deepEqual(keyed(weightedPair.filter(r=>r.row.type==='PLA')),keyed(api.rankedRows(snapshot.tensile,'','PLA',publishedPair,[750,250])));
+  for(const [i,r] of weightedPair.entries()){
+    const expected=.75*Math.min(100,r.row.flat/80*100)+.25*izod.get(r.row.materialId).score;
+    assert.ok(Math.abs(r.score-expected)<1e-10,r.row.materialId);
+    if(i)assert.ok(weightedPair[i-1].score>=r.score);
+  }
   console.log('Tensile + Izod:',combined.length,'complete filaments');
   for(const [key,set,field] of [['tensile','tensile','flat'],['adhesion','tensile','upright'],['izod','izod','value'],
       ['charpy','charpy','value'],['stiffness','stiffness','value'],['thermal','thermal','value'],['shrinkage','shrinkage','value'],
@@ -141,4 +196,4 @@ if(process.argv[2]){
   for(const row of flexible.filter(r=>Number.isFinite(r.mean)))
     assert.equal(actual.get('flexible-'+row.groupId).values.get(row.materialId),row.mean);
 }
-console.log('PASS: Filament Selector defaults, equal scores for 2–5 inputs, filters, precision, identity, missing values, zero and sort direction.');
+console.log('PASS: Filament Selector defaults, equal and custom weights for 2–5 inputs, rebalancing, filters, precision, identity, missing values, zero and sort direction.');

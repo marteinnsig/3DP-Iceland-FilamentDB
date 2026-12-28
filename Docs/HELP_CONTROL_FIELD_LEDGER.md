@@ -1,9 +1,13 @@
 ## Filament Selector · 2026-12-28
 
 `website.preview` owns the exported page, both filters, Measurement 1 through
-Measurement 5, How the combined score works, the ranked table and Reset all.
-One choice ranks by value. Two to five rank by the mean of their scores
-before rounding. Every selected result is required and measured zero counts.
+Measurement 5, Equal weights, Custom weights, How the combined score works,
+the ranked table and Reset all. One choice ranks by value. Two to five use
+the mean of their scores by default. Custom weights adds a slider and numeric
+percentage per selection. The weighted score updates before rounding and
+later measurements adjust first to keep the total at 100%. Equal weights
+restores the default while keeping the filters and measurements. Every
+selected result is required even at 0% weight. Measured zero counts.
 Filters preserve the scoring scales. Reset restores All manufacturers and
 All materials with no measurement selected. These browser controls use the
 public snapshot and do not save to SQLite. No WPF controls or automation IDs change.

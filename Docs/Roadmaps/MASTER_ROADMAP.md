@@ -2,11 +2,42 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Filament Selector combined score, 2026-12-28**
+Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Filament Selector custom weights, 2026-12-28**
 
 Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-28, all 54 files verified. Windows distribution unchanged.**
 
-Latest completed increment: **Filament Selector combined score · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+Latest completed increment: **Filament Selector custom weights · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+
+### Filament Selector custom weights · 2026-12-28
+
+**Owner accepted, local Release updated and website published.**
+Equal weights remains the default.
+Custom weights provides a slider and a percentage field per selected
+measurement. Later measurements adjust first to keep the total at 100%.
+One choice still ranks by value. Every selected measurement remains required.
+The controls are local to the page. Overall and reports are unchanged.
+
+Debug and Release built without errors or warnings. Full Data Verification
+passed 519/519 checks. Chrome checked all 57 choices, custom input by
+keyboard and pointer, totals, selection changes, filters, reset, reload and
+widths from 320 to 1410 pixels. With 75% Tensile and 25% Izod, 219 of 226
+eligible filaments changed position compared with equal shares. The website
+test covers the calculation and automatic balancing. The app verifies the
+embedded page contract. No WPF data entry or runner permissions changed.
+All 54 installed files matched the accepted candidate after backup.
+Application DLL SHA-256 `7754B574F3CE15642B03E0657056AF122997492FC61087754FE5DC95761B8595`.
+The new export matched the approved selector and the previous published
+measurement data for all 277 materials. The 4,494 score and weight
+comparisons across 875 reports passed.
+
+The guarded publisher backed up and activated six files at 11:13:31 UTC.
+It skipped 5,255 unchanged files and activated the root HTML last.
+Independent HTTPS checks at the normal root and with a fresh query
+confirmed the normalized page, data and security policy coverage for
+seven scripts and fourteen styles. Fourteen sampled files matched exactly.
+Live Chrome tests reproduced the 75/25 result and verified the original
+order after returning to equal weights. Keyboard and pointer input,
+measurement removal, the 100% total and mobile layout passed.
 
 ### Filament Selector combined score · 2026-12-28
 

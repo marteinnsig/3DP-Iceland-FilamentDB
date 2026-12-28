@@ -1,3 +1,30 @@
+## Windows Release and website — Filament Selector custom weights · 2026-12-28
+
+The owner approved the preview. The installed Windows Release and the
+[live Filament Selector](https://3dpiceland.is/#filament-selector) now
+support custom percentages. The Windows downloads and update feed remain
+unchanged.
+
+Choose two to five measurements in **Filament Selector**. **Equal weights**
+remains the default. Choose **Custom weights** to drag a slider or enter
+a percentage for each measurement. The ranking updates as you edit.
+Set the first weight, then the next. Later selections adjust first to
+keep the total at 100%. Every selected result is required, even at 0%.
+
+**Equal weights** restores equal shares without clearing the filters or
+measurements. Dropping to one measurement, **Reset all** and reload also
+restore equal weighting. These settings affect this browser page only.
+The shared Overall rating and reports are unchanged.
+
+The website test checks balancing, complete data, zeros, filter stability
+and weighted scores. Verification checks the embedded controls and template
+refresh. These controls run inside the browser, so WPF automation IDs,
+runner scenarios and authorizations remain unchanged.
+
+All 519 verification checks passed. On the live site, 75% Tensile and
+25% Izod changed the position of 219 of the 226 qualifying filaments.
+Returning to equal shares restored the original scores and order.
+
 ## Windows Release and website — Filament Selector combined score · 2026-12-28
 
 The owner approved the preview. The installed Release and the
