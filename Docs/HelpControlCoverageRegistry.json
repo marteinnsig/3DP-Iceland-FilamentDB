@@ -1,6 +1,13 @@
 {
   "Schema": "3dpiceland.help-control-coverage.v1",
   "Release": "v71.0.35",
+  "WebsiteGoogleTagManager": {
+    "HelpDestination": "website.production-generate",
+    "EntryPoint": "Website Export > Generate Production",
+    "Scope": "The main Production index contains GTM-MPB9GPRV. Preview, Test and redirects omit it. The site owner manages consent in Tag Manager.",
+    "Contract": "Website release parity and the managed IIS publication checks verify the tag, permitted requests and rollback. See website.ftps-production for live verification.",
+    "Status": "covered"
+  },
   "FilamentSelector": {
     "HelpDestination": "website.preview",
     "EntryPoint": "Website Preview > Filament Selector",

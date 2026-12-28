@@ -118,7 +118,8 @@ internal static class HelpContentCatalog
             An optional Publish Website Test is isolated below /preview/ and is not Production evidence. Generate Production requires a
             default-No confirmation and creates local backups plus a verified publish plan. Publish Website Production regenerates
             Production, then requires a second default-No live FTPS confirmation.
-            Publishing automatically adds the exact generated script/style hashes to the existing IIS security policy. No manual
+            Publishing adds the exact generated script/style hashes to the existing IIS security policy. Production also allows
+            Google Tag Manager and the Analytics endpoints for the site counter. No manual
             hash maintenance is needed when adding materials or measurements. The app verifies a security backup, activates the
             compatible policy before the page, and checks the public HTTPS page and policy before reporting success. Unsupported
             policies or source/remote drift stop publication; never disable the policy to bypass a failure. Retain the manifest, publish plan, Verification
@@ -1930,8 +1931,8 @@ internal static class HelpContentCatalog
             Publish Test and Publish Production
             Publish Website Test regenerates/transfers only the isolated Preview route and is not Production evidence. Publish Website
             Production first regenerates governed Production, then requires a second default-No live FTPS confirmation. It transfers
-            the governed changed set and root index last. Exact inline script/style hashes are added automatically to the existing
-            policy without adding broad permissions or changing unrelated settings. A verified security backup and staged policy
+            the governed changed set and root index last. The policy adds exact inline script/style hashes. Production also
+            allows the approved Google Tag Manager script and Analytics requests. A verified security backup and staged policy
             precede page activation; public HTTPS content and policy must match before success. Test uses an app-owned policy under
             /preview/ and leaves the root policy unchanged. Unsupported or unowned policy configurations stop before activation.
             An older Test page already blocked by missing CSP hashes can be replaced by the newly generated local Preview;
@@ -1944,7 +1945,7 @@ internal static class HelpContentCatalog
             Restore Last Production Backup is live website recovery, not SQLite recovery. It requires confirmation, a completed
             governed backup and retained transfer/recovery evidence. Export Log is read-only and must identify paths, stage,
             success/failure and transfer results without secrets. Preview, Production, FTPS and Restore are four separate contracts.
-            A manual content restore retains the additive approved CSP hashes, so supported older pages remain permitted; it does
+            A manual content restore retains approved CSP hashes and sources, so supported older pages remain permitted. It does
             not overwrite later administrator security changes. Security predecessor bytes and hashes remain in the deployment backup.
             """,
             "website controls", "template versions", "generate preview", "generate production", "password",
@@ -2346,6 +2347,10 @@ internal static class HelpContentCatalog
             consequences. If approved, it ensures required public artifacts, backs up the existing index.html under Backups and then
             writes the new local index.html. The selected external index is never modified as template input.
 
+            Production index.html includes Google Tag Manager (GTM-MPB9GPRV) once in the page header. Its tabs share the same
+            document. Opening this file in a connected browser can contact Google, even before upload. Use Generate Preview
+            for local review without the tag. Preview, Test, redirects and separate report pages do not include it.
+
             The same confirmation reviews the captured latest non-development Flexural measurements and approves their summaries
             and numeric specimen points for this generated output only. No per-series checkbox or manual approval field is needed.
             Private notes/operators and unrelated public-report preferences are not included by this approval. If measurements or
@@ -2385,6 +2390,9 @@ internal static class HelpContentCatalog
             Publish Website Production is a live action. It regenerates and verifies guarded Production first, compares local files
             with completed remote deployment evidence, and shows a second default-No confirmation specifically for FTPS. Cancel at
             either confirmation if the root, endpoint, file set or release intent is wrong.
+
+            The site owner manages consent and Google Analytics in Google Tag Manager. The publisher verifies that the web
+            policy allows the container and Analytics requests. Verify actual visits separately in Analytics Realtime.
 
             The first generation confirmation approves the displayed current Flexural snapshot, including numeric sample points.
             After that, the guarded FTPS action publishes exactly the generated, hash-verified files; later measurement edits are

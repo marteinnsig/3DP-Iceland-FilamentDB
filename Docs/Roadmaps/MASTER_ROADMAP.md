@@ -2,11 +2,39 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Filament Selector weight locks, 2026-12-28**
+Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Website Google Tag Manager, 2026-12-28**
 
 Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-28, all 54 files verified. Windows distribution unchanged.**
 
-Latest completed increment: **Filament Selector weight locks · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+Latest completed increment: **Website Google Tag Manager · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+
+### Website Google Tag Manager · 2026-12-28
+
+**Owner accepted, local Release updated and website published.**
+Production index.html loads the owner-supplied container `GTM-MPB9GPRV`.
+The owner handles consent through Tag Manager. Preview, Test, redirects
+and separate reports remain free of the script.
+The existing website parity and managed policy checks own this contract.
+The desktop runner keeps its existing permissions and scenarios.
+Debug and Release built with zero warnings or errors. Full Data Verification
+passed 519/519 checks. After backup, all 54 installed files matched the
+accepted candidate. Application DLL SHA-256
+`347AC62ADF57CBED3CB95C6DAE826CCB0F11AD10F0B0DFDC2EAAA2613EF774E1`.
+Filament Selector, Base materials, Help and documentation checks passed.
+
+The export retained all 277 materials and their published measurements.
+All 4,494 comparisons across 875 reports passed. The guarded publisher
+backed up and activated six files at 14:36:57 UTC, skipped 5,255 unchanged
+files and verified the policy update with one new inline script hash.
+Independent HTTPS checks confirmed the normalized page and data on both
+the normal root and a fresh query, all eight inline script hashes and 14
+style hashes. All 14 sampled downloads matched the export.
+
+Offline Chrome used the live HTML, the delivered policy and a freshly
+downloaded container. It loaded the tag once and intercepted exactly one
+GA4 `page_view` before any interaction. No Analytics request left the test
+browser. Consent settings and Google Analytics report receipt remain
+outside this test.
 
 ### Filament Selector weight locks · 2026-12-28
 

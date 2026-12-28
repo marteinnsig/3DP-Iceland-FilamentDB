@@ -1,3 +1,11 @@
+## Website analytics · 2026-12-28
+
+`website.production-generate` covers the Google Tag Manager script and
+the difference between local Production and untagged Preview. The existing
+`website.ftps-production` topic covers the policy check and the separate
+Analytics Realtime check. The owner manages consent in Tag Manager.
+No new WPF control, setting or automation ID is involved.
+
 ## Filament Selector · 2026-12-28
 
 `website.preview` owns the exported page, both filters, Measurement 1 through

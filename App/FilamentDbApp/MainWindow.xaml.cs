@@ -8307,6 +8307,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         canonical = FilamentSelectorWebsiteService.Apply(canonical);
         var withReports = _publicReportWebsiteIntegrationService.ApplyPortalNavigation(canonical, isProduction, embeddedReports);
         var finalHtml = new WebsiteBrandingAssetService().Apply(withReports);
+        if (isProduction) finalHtml = WebsiteAnalytics.ForProduction(finalHtml);
         WebsiteDataCoverageService.RequireMatches(finalHtml, dataJson, BuildFlexibleWebsitePage(visibleRows));
         return finalHtml;
     }
@@ -16211,7 +16212,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         checks.Add(new VerificationCheck("v68.0.1 Izod and Charpy persistence", LocalDatabase.RunPendulumImpactPersistenceVerification(),
             "Disposable SQLite raw graph/image roundtrip, canonical foreign keys and legacy Impact preservation"));
         checks.Add(new VerificationCheck("v71.0.1 Torsion website", TorsionWebsiteVerification.Verify(), "Two torque orientations, public allowlist, grouped constituent details, nine radar axes and versioned reference"));
-        checks.Add(new VerificationCheck("Managed IIS publication CSP", IisWebsiteCspPolicyService.Verify() && IisWebsiteCspPolicyService.VerifyHashUpdate() && WebsitePreviewCspPolicyService.Verify() && WebsiteCspDeploymentVerification.Verify(), "Exact hashes update automatically with backup, predecessor guards, Test isolation, HTTPS verification and paired recovery"));
+        checks.Add(new VerificationCheck("Managed IIS publication CSP", IisWebsiteCspPolicyService.Verify() && IisWebsiteCspPolicyService.VerifyHashUpdate() && WebsitePreviewCspPolicyService.Verify() && WebsiteCspDeploymentVerification.Verify(), "Exact hashes and Production Analytics sources with backup, predecessor guards, Test isolation, HTTPS verification and paired recovery"));
         checks.Add(new VerificationCheck("v71.0.1 Torsion methodology", TorsionMethodologyVerification.VerifyContract(), "Matching HTML and PDF torque method, raw-unit and score limitations"));
         checks.Add(new VerificationCheck("v71.0.1 Torsion projection and radar", VerifyTorsionIntegration(), "Fixed 2 N·m reference, typed/metric parity, nine radar axes, grouped values and 14% Overall contribution"));
         checks.Add(new VerificationCheck("Flexural post-peak engineering", FlexuralPostPeakVerification.Verify(), "ABS development verification only; paired retention, chronology, survival denominators and preserved historical snapshots"));
@@ -19290,7 +19291,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             websiteReleaseReadiness.PreviewModeMarkerValid &&
             websiteReleaseReadiness.ProductionModeMarkerValid,
             websiteReleaseReadiness.Passed
-                ? "Preview and Production differ only by their explicit output-mode header and safe reports index filename"
+                ? "Preview and Production differ only by the output header, reports index filename and Production Google Tag Manager code"
                 : websiteReleaseReadiness.ErrorMessage));
         checks.Add(new VerificationCheck("Website portal release contract",
             websiteReleaseReadiness.BuildIdentityPresent &&

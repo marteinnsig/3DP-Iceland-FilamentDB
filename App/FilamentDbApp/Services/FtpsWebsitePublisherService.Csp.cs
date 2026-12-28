@@ -79,7 +79,7 @@ public sealed partial class FtpsWebsitePublisherService
             {
                 var config = "<configuration><system.webServer><httpProtocol><customHeaders><add name='Content-Security-Policy' value=\"" +
                     System.Security.SecurityElement.Escape(policy) + "\"/></customHeaders></httpProtocol></system.webServer></configuration>";
-                IisWebsiteCspPolicyService.RequireAllows(config, html);
+                IisWebsiteCspPolicyService.RequireAllows(config, html, pagePath);
             }
         }
         else if (requireCsp) throw new InvalidOperationException("The public website did not deliver its expected security policy.");

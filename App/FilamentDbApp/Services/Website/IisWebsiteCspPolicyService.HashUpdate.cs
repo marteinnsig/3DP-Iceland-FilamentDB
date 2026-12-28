@@ -25,7 +25,7 @@ public static partial class IisWebsiteCspPolicyService
     }
 
     /// <summary>
-    /// Append only exact inline-body hashes to the effective policy of the supplied page route.
+    /// Append exact inline-body hashes and, for the approved Production tag only, fixed Analytics sources.
     /// Does not write files, activate policy, or infer the policy of a different route.
     /// Retains old permissions/hashes for predecessor compatibility and rollback.
     /// </summary>
@@ -54,6 +54,13 @@ public static partial class IisWebsiteCspPolicyService
             var updated = policy;
             var scripts = AddHashes(ref updated, directives, generatedHtml, "script", "script-src-elem", "script-src");
             var styles = AddHashes(ref updated, directives, generatedHtml, "style", "style-src-elem", "style-src");
+            if (WebsiteAnalytics.RequiresGoogleSources(generatedHtml, remotePagePath))
+            {
+                // Adding the inline hash can create script-src-elem when only default-src existed.
+                var effective = ParseDirectives(updated);
+                foreach (var (name, sources, missing) in MissingAnalyticsSources(effective))
+                    AppendSources(ref updated, effective, name, sources, missing);
+            }
             if (updated == policy)
             {
                 RequireAllows(text, generatedHtml, remotePagePath);
@@ -88,7 +95,7 @@ public static partial class IisWebsiteCspPolicyService
         }
         catch (Exception ex) when (ex is XmlException or InvalidOperationException or ArgumentException)
         {
-            throw new InvalidOperationException("Website publication blocked before activation: the IIS security policy cannot be updated using only the generated page's exact inline script/style hashes. Existing policy and website are preserved.", ex);
+            throw new InvalidOperationException("Website publication blocked before activation. The IIS policy could not be updated with the required hashes and approved sources. Existing policy and website are preserved.", ex);
         }
     }
 
@@ -113,17 +120,48 @@ public static partial class IisWebsiteCspPolicyService
             .Select(bytes => "'sha256-" + Convert.ToBase64String(SHA256.HashData(bytes)) + "'")
             .Distinct(StringComparer.Ordinal).ToArray();
         if (missing.Length == 0) return 0;
+        AppendSources(ref policy, directives, name, sources, missing);
+        return missing.Length;
+    }
+
+    // No host is taken from HTML. Keep ads, arbitrary inline scripts, and eval out of this grant.
+    private static IEnumerable<(string Name, string[] Sources, string[] Missing)> MissingAnalyticsSources(
+        IReadOnlyDictionary<string, string[]> directives)
+    {
+        const string tagManager = "https://www.googletagmanager.com";
+        const string analytics = "https://*.google-analytics.com";
+        var script = directives.ContainsKey("script-src-elem") || !directives.ContainsKey("script-src")
+            ? "script-src-elem" : "script-src";
+        (string Name, string[] Required)[] requirements =
+        [
+            (script, [tagManager]),
+            ("img-src", [tagManager, analytics]),
+            ("connect-src", [tagManager, analytics, "https://www.google.com", "https://*.analytics.google.com"])
+        ];
+        foreach (var (name, required) in requirements)
+        {
+            if (!directives.TryGetValue(name, out var sources) && !directives.TryGetValue("default-src", out sources))
+                continue;
+            if (name == script && sources.Contains("'strict-dynamic'", StringComparer.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The static container script requires a compatible script source policy.");
+            var missing = required.Except(sources, StringComparer.OrdinalIgnoreCase).ToArray();
+            if (missing.Length != 0) yield return (name, sources, missing);
+        }
+    }
+
+    private static void AppendSources(ref string policy, IReadOnlyDictionary<string, string[]> directives,
+        string name, string[] sources, string[] missing)
+    {
         if (!directives.ContainsKey(name))
         {
             policy += (policy.TrimEnd().EndsWith(';') ? " " : "; ") + name + " " +
-                string.Join(" ", sources) + " " + string.Join(" ", missing);
-            return missing.Length;
+                string.Join(" ", sources.Where(source => !source.Equals("'none'", StringComparison.OrdinalIgnoreCase)).Concat(missing));
+            return;
         }
         var matches = Regex.Matches(policy, @"(?:^|;)\s*" + Regex.Escape(name) + @"(?=\s|;|$)[^;]*", RegexOptions.IgnoreCase);
         if (matches.Count != 1) throw new InvalidOperationException();
         var match = matches[0];
         policy = policy.Insert(match.Index + match.Length, " " + string.Join(" ", missing));
-        return missing.Length;
     }
 
     public static bool VerifyHashUpdate()

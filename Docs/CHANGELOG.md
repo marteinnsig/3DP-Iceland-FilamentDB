@@ -1,3 +1,24 @@
+## Windows Release and website — Google Tag Manager · 2026-12-28
+
+The owner approved the change. The installed Windows Release and
+[3dpiceland.is](https://3dpiceland.is/) now include the website integration.
+The public Windows downloads and update feed remain unchanged.
+
+The Production index loads Google Tag Manager container `GTM-MPB9GPRV`
+once across the shared portal. The site owner manages consent in Tag
+Manager. Use Preview to review the site without loading the tag. Opening
+a local Production copy in a connected browser can contact Google.
+
+The publisher prepares the inline hash and the fixed Tag Manager and
+Analytics sources. The website release checks cover the exact Production
+snippet, untagged Preview and redirects, template reuse, policy updates
+and rollback. These checks use local data and an in-memory deployment.
+No desktop controls, runner permissions or live tester actions were added.
+
+An offline Chrome test used the published page, its delivered security
+policy and a fresh copy of the container. It intercepted one GA4
+`page_view` before interaction. No test visit was sent to Analytics.
+
 ## Windows Release and website — Filament Selector weight locks · 2026-12-28
 
 The owner approved the preview. The installed Windows Release and the

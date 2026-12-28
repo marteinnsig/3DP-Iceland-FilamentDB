@@ -25,10 +25,12 @@ public static partial class IisWebsiteCspPolicyService
                 directives.ContainsKey("require-trusted-types-for")) throw new InvalidOperationException();
             RequireHashes(directives, "script-src-elem", "script-src", InlineBodies(generatedHtml, "script"));
             RequireHashes(directives, "style-src-elem", "style-src", InlineBodies(generatedHtml, "style"));
+            if (WebsiteAnalytics.RequiresGoogleSources(generatedHtml, remotePagePath) &&
+                MissingAnalyticsSources(directives).Any()) throw new InvalidOperationException();
         }
         catch (Exception ex) when (ex is XmlException or InvalidOperationException or ArgumentException)
         {
-            throw new InvalidOperationException("Website publication blocked before remote changes: the existing IIS Content-Security-Policy does not verifiably allow the generated page's exact inline script/style hashes. Preserve the server policy and review its compatibility separately.", ex);
+            throw new InvalidOperationException("Website publication blocked before remote changes. Check the IIS Content-Security-Policy against the page's inline hashes and required Google Analytics sources.", ex);
         }
     }
 

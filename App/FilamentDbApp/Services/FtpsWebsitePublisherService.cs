@@ -77,7 +77,7 @@ public sealed partial class FtpsWebsitePublisherService
         ValidateLocalArtifacts(plan.Files, progress);
         using var client = CreateClient(password, _ => { });
         ConnectWithRetry(client);
-        progress?.Report(new PublishProgress("Preparing exact CSP hashes", 0, 1, string.Empty));
+        progress?.Report(new PublishProgress("Preparing website security policy", 0, 1, string.Empty));
         var csp = PrepareManagedCsp(client, plan);
         ExecuteControlOperationWithRetry(client, () => EnsureDirectoryTree(client, BackupRoot));
         var deploymentMode = string.Equals(plan.Schema, WebsiteProductionPublishPlanService.TestSchema, StringComparison.Ordinal) ? "Test" : "Production";

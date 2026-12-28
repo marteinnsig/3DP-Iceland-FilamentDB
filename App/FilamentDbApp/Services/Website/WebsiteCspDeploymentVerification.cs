@@ -17,6 +17,7 @@ public static class WebsiteCspDeploymentVerification
         try
         {
             SuccessiveUpdatesAndNoOp();
+            ProductionAnalytics();
             StageFailures();
             PredecessorDrift();
             UntrustedPredecessor();
@@ -52,6 +53,36 @@ public static class WebsiteCspDeploymentVerification
         Require(Equal(store.Read(Config), configBefore) &&
             !store.Files.Keys.Any(path => path.StartsWith(Backup + "-noop/security/", StringComparison.Ordinal) && path.EndsWith("web.config", StringComparison.Ordinal)),
             "No-op policy must not stage, back up or mutate security configuration; predecessor-page evidence is allowed.");
+    }
+
+    private static void ProductionAnalytics()
+    {
+        const string page = "<html><head><meta charset=\"utf-8\"/></head><body>" + OldPage + "</body></html>";
+        var tagged = WebsiteAnalytics.ForProduction(page);
+        Require(tagged.Contains("<script async src=\"https://www.googletagmanager.com/gtm.js?id=GTM-MPB9GPRV\"></script>") &&
+            tagged.Contains("gtag('js', new Date());") && WebsiteAnalytics.CleanTemplate(tagged) == page &&
+            WebsiteAnalytics.CleanTemplate(tagged.ReplaceLineEndings("\r\n")) == page, "Tag and template reuse must be exact.");
+        var store = CreateStore();
+        var original = store.Read(Config)!;
+        var http = new HttpsProbe(store);
+        MustThrow(() => IisWebsiteCspPolicyService.PrepareHashUpdate(original, tagged, "/preview/index-test.html"));
+        MustThrow(() => IisWebsiteCspPolicyService.PrepareHashUpdate(original, tagged.Replace("GTM-MPB9GPRV", "GTM-OTHER")));
+        MustThrow(() => IisWebsiteCspPolicyService.PrepareHashUpdate(original, tagged + tagged));
+        var deployment = new WebsiteCspDeployment(store, Root, Bytes(tagged), false, http.Verify);
+        deployment.Stage(Backup);
+        deployment.Activate();
+        store.Write(Root, Bytes(tagged));
+        deployment.VerifyPublished();
+        var config = store.Read(Config)!;
+        var policy = IisWebsiteCspPolicyService.GetEffectivePolicy(Text(config))!;
+        Require(policy.Contains("default-src 'none';") && policy.Contains("https://www.googletagmanager.com") &&
+            policy.Contains("https://*.google-analytics.com") && !policy.Contains("unsafe-") && !policy.Contains("doubleclick") &&
+            !IisWebsiteCspPolicyService.PrepareHashUpdate(config, tagged).Changed, "Production Analytics must be narrow and repeatable.");
+        foreach (var source in new[] { "https://www.googletagmanager.com", "https://*.google-analytics.com" })
+            MustThrow(() => IisWebsiteCspPolicyService.RequireAllows(Text(config).Replace(source, ""), tagged));
+        deployment.RestorePage(Backup);
+        deployment.Rollback(Backup, true);
+        Require(Equal(original, store.Read(Config)) && Equal(Bytes(OldPage), store.Read(Root)), "Analytics rollback must restore both predecessors.");
     }
 
     private static void StageFailures()

@@ -41,7 +41,10 @@ public sealed class WebsiteVerificationService
         var previewCanonicalHtml = RemoveGeneratedHeader(previewHtml)
             .Replace(PublicReportWebsiteIntegrationService.PreviewPortalRoute, PublicReportWebsiteIntegrationService.ProductionPortalRoute, StringComparison.Ordinal);
         var productionCanonicalHtml = RemoveGeneratedHeader(productionHtml);
-        result.RendererParityValid = previewCanonicalHtml.Equals(productionCanonicalHtml, StringComparison.Ordinal);
+        var cleanPreview = !WebsiteAnalytics.HasTag(previewCanonicalHtml);
+        if (cleanPreview) previewCanonicalHtml = WebsiteAnalytics.ForProduction(previewCanonicalHtml);
+        result.RendererParityValid = cleanPreview && !WebsiteAnalytics.HasTag(previewRedirectHtml) &&
+            !WebsiteAnalytics.HasTag(productionRedirectHtml) && previewCanonicalHtml.Equals(productionCanonicalHtml, StringComparison.Ordinal);
         result.Passed = result.PreviewModeMarkerValid &&
                         result.ProductionModeMarkerValid &&
                         result.BuildIdentityPresent &&

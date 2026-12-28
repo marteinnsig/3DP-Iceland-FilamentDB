@@ -1,3 +1,10 @@
+## Website analytics · 2026-12-28
+
+| Surface | Help destination | Coverage |
+|---|---|---|
+| Website Export → Generate Production | `website.production-generate` | One Google Tag Manager installation on the main Production page. Opening a local Production copy can contact Google. Preview and Test omit the tag. |
+| Website Export → Publish Website Production | `website.ftps-production` | The publisher checks the security policy. The owner manages consent in Tag Manager and verifies visits in Analytics. |
+
 ## Filament Selector · 2026-12-28
 
 | Surface | Help destination | Coverage |
