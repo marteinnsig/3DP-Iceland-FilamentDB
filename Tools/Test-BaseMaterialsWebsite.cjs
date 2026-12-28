@@ -1,7 +1,7 @@
 // Public summary presentation contracts; no owner data or publication access.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),path=require('node:path');
 const script=fs.readFileSync(path.join(__dirname,'../App/FilamentDbApp/Assets/Website/BaseMaterialsWebsite.js'),'utf8');
-const context={document:{querySelectorAll:()=>[],getElementById:()=>null}};
+const context={window:{getFlexibleTestingRows:()=>[]},document:{querySelectorAll:()=>[],getElementById:()=>null}};
 vm.createContext(context);vm.runInContext(script,context);
 const rows=[{materialId:'A',type:'PLA',flat:0,upright:null},{materialId:'B',type:'PLA',flat:20,upright:12},{materialId:'C',type:'PETG',flat:900},{materialId:'M',type:'PLA',flat:null},{materialId:'X',type:'PLA',flat:Infinity},{materialId:'A',type:'PLA',flat:0}];
 const plain=v=>JSON.parse(JSON.stringify(v));
@@ -29,7 +29,7 @@ assert.equal(grouped.length,4);assert.equal(grouped[1].stats.mean,0);assert.equa
 let initialize, selectedHandler;
 const card={dataset:{baseMaterial:'PLA'},querySelector:()=>host};
 const host={innerHTML:''};
-const domContext={DATA:{tensile:rows},document:{readyState:'loading',addEventListener:(_,fn)=>initialize=fn,querySelectorAll:()=>[card],getElementById:id=>id==='flexibleTestingScript'?{textContent:'const rows='+JSON.stringify(flexible)+';'}:id==='baseMaterialSelect'?{addEventListener:(_,fn)=>selectedHandler=fn}:null}};
+const domContext={DATA:{tensile:rows},window:{getFlexibleTestingRows:()=>flexible},document:{readyState:'loading',addEventListener:(_,fn)=>initialize=fn,querySelectorAll:()=>[card],getElementById:id=>id==='baseMaterialSelect'?{addEventListener:(_,fn)=>selectedHandler=fn}:null}};
 vm.createContext(domContext);vm.runInContext(script,domContext);assert.equal(host.innerHTML,'');initialize();
 assert.match(host.innerHTML,/Shore A/);assert.match(host.innerHTML,/Shore D/);
 assert.doesNotMatch(host.innerHTML,/\sstyle=/);

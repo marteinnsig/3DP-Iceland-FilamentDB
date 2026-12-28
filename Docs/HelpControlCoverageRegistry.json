@@ -1,6 +1,13 @@
 {
   "Schema": "3dpiceland.help-control-coverage.v1",
   "Release": "v71.0.35",
+  "FilamentSelector": {
+    "HelpDestination": "website.preview",
+    "EntryPoint": "Website Preview > Filament Selector",
+    "Scope": "Manufacturer and Base material, five measurement priorities, ranked values, missing results and Reset all. The page is read-only.",
+    "Contract": "Filament Selector website contract and Test-FilamentSelectorWebsite cover navigation, template refresh, measurement ordering, ties and missing values. Owner reviews labels and layout.",
+    "Status": "manual-only"
+  },
   "CombinedStrengthRating": {
     "HelpDestination": "material-detail.charts",
     "RelatedTopics": ["analysis.rankings", "analysis.category-rankings", "material-detail.analytics", "measurements.flexural", "measurements.torsion", "measurements.shrinkage", "reports.public-builds", "website.preview"],

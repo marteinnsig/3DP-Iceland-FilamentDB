@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Assets\Website\FlexibleTestingPortal.html" />
+    <EmbeddedResource Include="Assets\Website\FilamentSelectorPortal.html" />
     <EmbeddedResource Include="Assets\Website\HorizontalBarCharts.js" />
     <EmbeddedResource Include="Assets\Website\BaseMaterialsWebsite.js" />
     <EmbeddedResource Include="Assets\Website\FlexuralWebsite.js" />

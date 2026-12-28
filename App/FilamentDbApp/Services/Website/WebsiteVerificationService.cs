@@ -208,6 +208,9 @@ public sealed class WebsiteVerificationService
         return new[]
         {
             "portalPageDatabase",
+            "portalPageFilamentSelector",
+            "data-portal-target=\"filament-selector\"",
+            "'filament-selector'",
             "portalPagePricing",
             "portalPageExperimental",
             "portalPageManufacturers",

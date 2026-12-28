@@ -2257,6 +2257,14 @@ internal static class HelpContentCatalog
             statistics are not pooled. Filters also apply to the material details.
             Experimental score bars retain best-result and baseline highlights. Line, scatter and radar charts keep their axes.
 
+            In the exported website, choose Filament Selector beside Filament Database. Manufacturer starts at All manufacturers
+            and Base material at All materials. Use either filter or both. This page has its own filters for the exported data.
+            Choose a First priority to show ranked filaments. Add up to four other measurements. Each breaks ties in the
+            displayed values from the previous choices. Check the direction and units under each choice. Shrinkage ranks
+            closest to zero. A missing first measurement excludes a filament. A dash in a later column sorts after measured
+            values within the tie. A measured zero counts. Reset all clears both filters and the five priorities. Selections
+            last until reset or reload and never change the database.
+
             In the Filament Database tab, Flexural Performance contains five bar charts. Extended Flexural Analysis provides
             one metric selector, followed by the Flexural Behavior Explorer. Open Filaments to search the main filter results.
             Up to five compatible filaments are preselected. Deselect one or use Clear selection to start over, then check

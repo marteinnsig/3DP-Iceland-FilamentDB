@@ -1,3 +1,10 @@
+## Filament Selector · 2026-12-28
+
+`website.preview` owns the exported page, both filters, five measurement
+choices, ranked table and Reset all. Reset restores All manufacturers and
+All materials with no measurement selected. These browser controls use the public
+snapshot and do not save to SQLite. No WPF controls or automation IDs change.
+
 ## Overall rating · 2026-12-28
 
 `material-detail.charts` and `analysis.rankings` describe the fixed weights

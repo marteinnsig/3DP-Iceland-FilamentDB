@@ -13,6 +13,8 @@
 (function(){
 'use strict';
 const rows=__FLEXIBLE_DATA__;
+// Shared public measurements, independent of this tab's current filters.
+window.getFlexibleTestingRows=()=>rows;
 const sourceIds=['category','type','variant','reinforcement','color','manufacturer','productLine','priceMin','priceMax','priceAvailability','search'];
 const labels=['Material category','Base material','Variant / Finish','Reinforcement','Color','Manufacturer','Product line','Minimum MSRP USD/kg','Maximum MSRP USD/kg','Pricing availability','Search'];
 const chosen=new Set();let initialized=false;let chartId=0;

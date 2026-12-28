@@ -2,11 +2,37 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Shared Overall rating and historical impact preview, 2026-12-28**
+Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Filament Selector with All materials as the default, 2026-12-28**
 
 Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-28, all 54 files verified. Windows distribution unchanged.**
 
-Latest completed increment: **Shared Overall rating · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+Latest completed increment: **Filament Selector · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+
+### Filament Selector · 2026-12-28
+
+**Owner accepted, local Release updated and website published.** The new tab beside Filament Database
+has independent Manufacturer and Base material filters and five ordered
+measurement choices. Initial load and reset select **All manufacturers**
+and **All materials**. Results stay empty until priority 1 is selected.
+Later measurements resolve ties in the displayed values.
+Debug and Release built without warnings or errors. Full Data Verification
+passed 519/519 checks. In the local snapshot, Chrome exercised 57 choices,
+matched the 30 manufacturer and 29 base material options to the database
+filters and confirmed the all-inclusive defaults
+on initial load, reset and reload. The review includes browser navigation,
+phone width, template reuse, missing and zero values and five-way tie breaks.
+The 54 installed files matched the reviewed candidate. Application DLL
+SHA-256 `B6272E1DD154089DA921ED7E10B66D249813BE7CDC354866761EE060552F019F`.
+The guarded publisher backed up and activated six changed files at 09:35:38
+UTC and skipped the other 5,255. The root HTML was activated last.
+The live page matched the approved selector. Independent HTTPS checks
+confirmed the data, normalized HTML, all seven script and fourteen style
+hashes, and fourteen sampled downloads. All 4,494 reported scores and
+measured weights matched the export across 875 reports. Live Chrome
+confirmed All materials on load, reset and reload, all 57 choices, 258
+Tensile results across all materials, 129 for PLA, five ordered columns,
+mobile display, history navigation and flexible data in Base materials.
+No script or style was blocked in either of the two tested tabs.
 
 ### Shared Overall rating · 2026-12-28
 

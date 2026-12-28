@@ -70,9 +70,7 @@ function baseMaterialRangeGraphic(stats) {
 function renderBaseMaterialsReference(){
   const esc = value => String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
   const fmt = value => value.toLocaleString('en-GB',{maximumFractionDigits:3});
-  let flexibleRows=[];
-  const flexibleJson=document.getElementById('flexibleTestingScript')?.textContent.match(/const rows=(\[[^\n]*\]);/);
-  if(flexibleJson) flexibleRows=JSON.parse(flexibleJson[1]);
+  const flexibleRows=window.getFlexibleTestingRows();
   const cards = [...document.querySelectorAll('#portalPageBaseMaterials [data-base-material]')];
   for (const card of cards) {
     const metrics = baseMaterialMeasurementRows(typeof DATA==='undefined'?{}:DATA,card.dataset.baseMaterial,flexibleRows);

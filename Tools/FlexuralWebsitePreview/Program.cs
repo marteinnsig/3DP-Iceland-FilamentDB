@@ -26,6 +26,7 @@ internal static class Program
                     .Concat(FlexuralWebsitePublicationVerification.Failures())
                     .Concat(MaterialTestCoverageVerification.Failures()).ToList();
                 if (!WebsitePortalSectionRefreshService.VerifyContract()) errors.Add("Reused portal coverage refresh failed.");
+                if (!FilamentSelectorWebsiteService.VerifyContract()) errors.Add("Filament Selector portal contract failed.");
                 if (!ImpactScorePolicyVerification.RunVerification()) errors.Add("Available-weight scoring contract failed.");
                 if (!TorsionProjectionService.Verify()) errors.Add("Peak torque scoring contract failed.");
                 if (!LegacyImpactRadarVerification.RunVerification()) errors.Add("Legacy impact isolation failed.");

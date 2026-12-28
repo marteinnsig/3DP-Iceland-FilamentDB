@@ -1,0 +1,300 @@
+<style id="filamentSelectorStyles">
+#portalPageFilamentSelector{--fs-border:#35445b;--fs-muted:#acbfd6;--fs-accent:#74dcd0;color:#edf3fb;margin:18px 0 48px;min-width:0}
+#portalPageFilamentSelector [hidden]{display:none!important}
+#portalPageFilamentSelector *{box-sizing:border-box}
+.fs-panel{background:linear-gradient(115deg,#1b2a3e,#1a2232 78%);border:1px solid var(--fs-border);border-radius:18px;padding:clamp(16px,2vw,28px)}
+.fs-title{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fs-title h1{color:#f7faff;font-size:clamp(25px,3vw,34px);margin:0;letter-spacing:-.03em;line-height:1.15;display:flex;align-items:center;gap:12px}
+.fs-title h1 svg{color:var(--fs-accent);width:30px;height:30px;flex:none}
+#selectorReset{display:inline-flex;align-items:center;justify-content:center;gap:8px;color:#d4e4f7;background:#121d30;border:1px solid #455876;border-radius:9px;padding:10px 15px;font:inherit;font-weight:600;font-size:14px;cursor:pointer;min-height:40px;width:auto}
+#selectorReset:hover{background:#233652;border-color:#86b6e8}
+.fs-filters,.fs-choices{display:grid;gap:14px}
+.fs-filters{grid-template-columns:repeat(2,minmax(0,1fr));margin:23px 0;padding-bottom:22px;border-bottom:1px solid var(--fs-border)}
+.fs-choices{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:16px}
+.fs-panel label{display:flex;align-items:center;gap:8px;color:#d4e4f7;font-size:14px;line-height:1.3;font-weight:600;margin:0 0 9px;text-transform:none;letter-spacing:0}
+.fs-panel select{width:100%;min-width:0;display:block;background-color:#0c1526;color:#eff6ff;border:1px solid #465975;border-radius:9px;padding:10px 12px;height:46px;font-size:15px;cursor:pointer;color-scheme:dark;text-overflow:ellipsis}
+.fs-panel select:disabled{cursor:default;opacity:.68}
+.fs-panel select:not(:disabled):hover{border-color:#84b4e7}
+.fs-panel select:focus-visible,#selectorReset:focus-visible,.fs-scroll:focus-visible{outline:3px solid #88bfff;outline-offset:3px}
+.fs-panel h2,#selectorResults h2{margin:0;font-size:20px;letter-spacing:-.01em;color:#f4f7ff;line-height:1.4}
+.fs-note,.fs-caption,#selectorStatus{color:var(--fs-muted);font-size:14px;line-height:1.5;margin:6px 0 0}
+.fs-choice{min-width:0}
+.fs-number{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:7px;background:#30445f;color:#dbeafe;font-size:13px;font-weight:750}
+.fs-choice:first-child .fs-number,.fs-choice.chosen .fs-number{background:var(--fs-accent);color:#0b2526}
+.fs-choice:first-child select,.fs-choice.chosen select{border-color:#4ba69e}
+.fs-caption{font-size:13px;overflow-wrap:anywhere}
+.fs-caption:empty{display:none}
+#selectorResults{margin-top:21px}
+.fs-summary{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:0 0 12px}
+.fs-scroll{overflow:auto;border-radius:15px;border:1px solid var(--fs-border);max-height:70vh;background:#101a2a}
+.fs-scroll table{width:100%;border-spacing:0;border-collapse:separate;margin:0;color:inherit;background:transparent;line-height:1.35;font-size:15px}
+.fs-scroll th,.fs-scroll td{border:0;border-bottom:1px solid #293950;padding:14px;text-align:right;vertical-align:middle;min-width:125px;font-variant-numeric:tabular-nums}
+.fs-scroll thead th{position:sticky;top:0;z-index:1;background:#1e3048;color:#dce9fa;font-weight:650;font-size:14px;letter-spacing:0;text-transform:none}
+.fs-scroll tr>:first-child{min-width:42px;width:55px;text-align:center;color:var(--fs-muted)}
+.fs-scroll tr>:nth-child(2){text-align:left;min-width:240px;width:35%;overflow-wrap:anywhere}
+.fs-scroll tr>:nth-child(3){color:var(--fs-accent);font-weight:700}
+.fs-scroll tbody tr:nth-child(even){background:#152135}
+.fs-scroll tbody tr:hover{background:#21324b}
+.fs-scroll tbody th{font-weight:600}
+.fs-scroll small{display:block;font-size:12px;font-weight:400;color:var(--fs-muted);margin-top:4px}
+.fs-scroll .fs-missing{color:var(--fs-muted)}
+.fs-scroll tbody tr:last-child>*{border-bottom:0}
+@media(max-width:1060px){.fs-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.fs-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fs-scroll tr>:nth-child(2){min-width:170px}.fs-scroll th,.fs-scroll td{font-size:14px;min-width:106px;padding:10px}.fs-scroll tr>:first-child{min-width:30px;padding:8px 5px}}
+@media(max-width:540px){.fs-filters,.fs-choices{grid-template-columns:1fr;gap:12px}.fs-filters{margin:15px 0;padding-bottom:16px}.fs-choice{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center}.fs-choice label{font-size:0;margin:0;gap:0}.fs-caption{grid-column:2}.fs-panel select{height:43px}.fs-title svg{display:none}#selectorReset{padding:8px 10px;font-size:13px}.fs-title h1{font-size:22px}.fs-title{gap:6px}}
+@media(max-width:720px){
+  html[data-portal-route="filament-selector"] .portal-navigation{position:static}
+  .fs-scroll{max-height:none;overflow:visible;border-radius:12px;background:transparent;border:0}
+  .fs-scroll table,.fs-scroll tbody{display:block}
+  .fs-scroll thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .fs-scroll tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr);padding:12px;border:1px solid var(--fs-border);background:#101a2a;border-radius:12px;margin-bottom:10px}
+  .fs-scroll tbody tr>*{min-width:0!important;width:auto!important;border:0;padding:5px 0}
+  .fs-scroll tbody tr>:first-child{padding:5px 12px 5px 0}
+  .fs-scroll tbody tr>:nth-child(2){padding-bottom:10px}
+  .fs-scroll tbody tr>td:nth-child(n+3){display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;grid-column:1/-1;border-top:1px solid #293950;padding:8px 0}
+  .fs-scroll td[data-metric]::before{content:attr(data-metric);text-align:left;overflow-wrap:anywhere}
+  .fs-scroll td small{grid-column:1/-1}
+}
+</style>
+<section id="portalPageFilamentSelector" class="portal-page" data-portal-page="filament-selector" hidden>
+  <div class="fs-panel">
+    <div class="fs-title">
+      <h1><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 7h5m6 0h15M3 16h15m6 0h5M3 25h9m6 0h11"/><circle cx="11" cy="7" r="3"/><circle cx="21" cy="16" r="3"/><circle cx="15" cy="25" r="3"/></svg>Filament Selector</h1>
+      <button type="button" id="selectorReset"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v5h5M3 8a7.4 7.4 0 1 1 1 7"/></svg>Reset all</button>
+    </div>
+    <div class="fs-filters">
+      <div><label for="selectorManufacturer">Manufacturer</label><select id="selectorManufacturer" autocomplete="off"><option value="">All manufacturers</option></select></div>
+      <div><label for="selectorBaseMaterial">Base material</label><select id="selectorBaseMaterial" autocomplete="off"><option value="">All materials</option></select></div>
+    </div>
+    <h2 id="selectorPriorities">Rank by measurement</h2>
+    <p class="fs-note" id="selectorGuide">Choose the first measurement to see results. Each additional measurement breaks ties in the order shown.</p>
+    <div class="fs-choices" id="selectorChoices" role="group" aria-labelledby="selectorPriorities" aria-describedby="selectorGuide"></div>
+  </div>
+  <div id="selectorResults" hidden>
+    <div class="fs-summary"><h2>Ranked filaments</h2><span role="status" id="selectorStatus"></span></div>
+    <div class="fs-scroll" role="region" aria-label="Ranked filaments" tabindex="0">
+      <table aria-label="Filament measurements in priority order"><thead></thead><tbody></tbody></table>
+    </div>
+    <p class="fs-note" id="selectorMissing">Only filaments with a first measurement are ranked. A dash means a later measurement is missing and sorts last within a tie.</p>
+  </div>
+</section>
+<script id="filamentSelectorScript">
+(()=>{
+'use strict';
+
+const byId=id=>document.getElementById(id);
+const compareText=new Intl.Collator('en',{numeric:true}).compare;
+function measurements(data,flexural,flexibleRows){
+  const metrics=new Map();
+  function add(key,group,label,unit,values,order='high',digits=2,detail=''){
+    metrics.set(key,{key,group,label,unit,values,order,digits,detail});
+  }
+  function field(key,group,label,unit,rows,property,order,digits){
+    add(key,group,label,unit,new Map(rows.map(row=>[row.materialId,row[property]])),order,digits);
+  }
+  const strength='Strength and stiffness',torsion='Torsion',other='Thermal and dimensional',scores='Ratings';
+  field('tensile',strength,'Tensile strength · Flat','MPa',data.tensile,'flat');
+  field('adhesion',strength,'Layer adhesion strength · Upright','MPa',data.tensile,'upright');
+  field('izod',strength,'Izod impact','kJ/m²',data.izod,'value');
+  field('charpy',strength,'Charpy impact','kJ/m²',data.charpy,'value');
+  field('stiffness',strength,'Stiffness','MPa',data.stiffness,'value');
+  field('torque',torsion,'Peak torque · Mean','N·m',data.tensile,'torsionMeanNm','high',3);
+  field('shear',torsion,'Nominal shear stress · Mean','MPa',data.tensile,'torsionNominalShearMpa');
+  for(const orientation of ['Flat','Upright']){
+    const key=orientation.toLowerCase();
+    field('torque-'+key,torsion,'Peak torque · '+orientation,'N·m',data.torsion,key,'high',3);
+    field('shear-'+key,torsion,'Nominal shear stress · '+orientation,'MPa',data.torsion,key+'NominalShearMpa');
+  }
+  field('thermal',other,'Thermal deflection · Fixture','°C',data.thermal,'value');
+  field('shrinkage',other,'Shrinkage · 80 mm model','%',data.shrinkage,'value','nearest',3);
+  field('overall',scores,'Overall rating','/100',data.tensile,'overallScore');
+  field('consistency',scores,'Consistency','/100',data.tensile,'consistencyScore');
+  field('layer',scores,'Layer adhesion','/100',data.tensile,'layerAdhesionScore');
+
+  // A fixture-dependent result must never be compared across different test setups.
+  const flexRows=data.tensile.filter(row=>row.flexural?.hasNumericResults && flexural.approved(row));
+  const setups=new Map();
+  for(const row of flexRows){
+    const b=row.flexural.behavior;
+    if(!b?.fixtureMetadataKnown || !b.configurationUniform || !b.comparisonKey)continue;
+    if(!setups.has(b.comparisonKey))setups.set(b.comparisonKey,[]);
+    setups.get(b.comparisonKey).push(row);
+  }
+  for(const [key,def] of Object.entries(flexural.metrics)){
+    const groups=def.endpoint?[...setups.values()]:[flexRows];
+    groups.forEach((rows,index)=>{
+      const name=key==='modulus'?'Flexural modulus':def.label;
+      const setup=groups.length>1?' · Setup '+(index+1):'';
+      const order=def.spread||def.cv||key==='fracture'||key==='reduction'?'low':'high';
+      const values=new Map(rows.map(row=>[row.materialId,flexural.metric(row,key)?.mean]));
+      if([...values.values()].some(Number.isFinite))
+        add('flex-'+key+'-'+index,'Flexural',name+setup,def.unit,values,order,2,key==='modulus'?'Estimated':'');
+    });
+  }
+
+  const flexible='Flexible testing';
+  for(const time of [10,30])
+    field('compression-'+time,flexible,'Compression force · 20% strain · '+time+' s','N',data.tensile,'tpuCompressionForce'+time+'N');
+  const methods=new Map();
+  for(const row of flexibleRows){
+    if(!Number.isFinite(row.mean))continue;
+    if(!methods.has(row.groupId))methods.set(row.groupId,{row,values:new Map()});
+    methods.get(row.groupId).values.set(row.materialId,row.mean);
+  }
+  // Equal public captions may describe different method groups. Keep each group separate.
+  const groups=[...methods.values()];
+  for(const {row,values} of groups){
+    const same=groups.filter(g=>g.row.metric===row.metric && g.row.condition===row.condition && g.row.unit===row.unit);
+    const suffix=same.length>1?' · Group '+(same.findIndex(g=>g.row===row)+1):'';
+    const order=/^Force reduction|^Residual height loss/i.test(row.metric)?'low':'high';
+    const title=row.metric+suffix+' · '+row.condition;
+    add('flexible-'+row.groupId,flexible,title,row.unit,values,order,2,same.length>1?values.size+' tested':'');
+  }
+  field('historical-flat','Historical measurements','Legacy impact · Flat','kJ/m²',data.impact,'flat');
+  field('historical-upright','Historical measurements','Legacy impact · Upright','kJ/m²',data.impact,'upright');
+  return metrics;
+}
+
+function rankedRows(rows,manufacturer,type,priorities){
+  if(!priorities.length)return [];
+  const matches=[];
+  for(const row of rows){
+    if(manufacturer && row.manufacturer!==manufacturer || type && row.type!==type)continue;
+    // Sort at the displayed precision so equal numbers visibly pass to the next priority.
+    const values=priorities.map(metric=>{
+      const value=metric.values.get(row.materialId);
+      return Number.isFinite(value)?Number(value.toFixed(metric.digits)):null;
+    });
+    if(values[0]!==null)matches.push({row,values});
+  }
+  return matches.sort((a,b)=>{
+    for(let i=0;i<priorities.length;i++){
+      const x=a.values[i],y=b.values[i];
+      if(x===y)continue;
+      if(x===null || y===null)return x===null?1:-1;
+      const order=priorities[i].order;
+      const delta=order==='nearest'?Math.abs(x)-Math.abs(y):order==='low'?x-y:y-x;
+      if(delta)return delta;
+    }
+    return compareText(a.row.label,b.row.label)||compareText(a.row.materialId,b.row.materialId);
+  });
+}
+
+function element(tag,text){
+  const node=document.createElement(tag);
+  if(text!==undefined)node.textContent=text;
+  return node;
+}
+function init(){
+  const rows=DATA.tensile;
+  const metrics=measurements(DATA,window.FlexuralWebsite,window.getFlexibleTestingRows());
+  const manufacturer=byId('selectorManufacturer'),type=byId('selectorBaseMaterial');
+  const host=byId('selectorResults'),table=host.querySelector('table');
+  const directions={high:'Highest first',low:'Lowest first',nearest:'Closest to zero'};
+  function fillFilter(select,key){
+    const values=new Set(rows.map(r=>r[key]).filter(Boolean));
+    for(const value of [...values].sort(compareText))select.add(new Option(value,value));
+  }
+  fillFilter(manufacturer,'manufacturer');
+  fillFilter(type,'type');
+  const selects=[];
+  for(let i=1;i<=5;i++){
+    const field=element('div'),label=element('label'),number=element('span',i);
+    field.className='fs-choice';
+    number.className='fs-number';
+    number.setAttribute('aria-hidden','true');
+    label.htmlFor='selectorPriority'+i;
+    label.append(number,document.createTextNode(i===1?'First priority':'Priority '+i));
+    const select=element('select'),caption=element('p');
+    select.id=label.htmlFor;
+    select.setAttribute('autocomplete','off');
+    caption.id=select.id+'Hint';
+    caption.className='fs-caption';
+    select.setAttribute('aria-describedby',caption.id);
+    select.add(new Option(i===1?'Choose a measurement':'Optional',''));
+    const groups=new Map();
+    for(const metric of metrics.values()){
+      if(!groups.has(metric.group)){
+        const group=element('optgroup');
+        group.label=metric.group;
+        select.append(group);
+        groups.set(metric.group,group);
+      }
+      const option=new Option(metric.label+' ('+metric.unit+')',metric.key);
+      if(metric.group==='Flexible testing' && metric.detail)option.text+=' · '+metric.detail;
+      groups.get(metric.group).append(option);
+    }
+    select.addEventListener('change',()=>{
+      if(!select.value){
+        if(i===1)for(const other of selects)other.value='';
+        else{
+          for(let pos=i-1;pos<selects.length-1;pos++)selects[pos].value=selects[pos+1].value;
+          selects.at(-1).value='';
+        }
+      }
+      render();
+    });
+    field.append(label,select,caption);
+    byId('selectorChoices').append(field);
+    selects.push(select);
+  }
+
+  function render(){
+    const keys=selects.map(s=>s.value).filter(Boolean);
+    const selected=keys.map(key=>metrics.get(key));
+    selects.forEach((select,i)=>{
+      const metric=metrics.get(select.value);
+      select.disabled=i>keys.length;
+      select.parentElement.classList.toggle('chosen',!!metric);
+      for(const option of select.options)option.disabled=option.value!==select.value && keys.includes(option.value);
+      select.title=metric?metric.label+' ('+metric.unit+')':'';
+      select.nextElementSibling.textContent=metric?[metric.label.length>24?metric.label:'',metric.unit,directions[metric.order],metric.detail].filter(Boolean).join(' · '):'';
+    });
+    host.hidden=!selected.length;
+    table.tHead.replaceChildren();
+    table.tBodies[0].replaceChildren();
+    if(host.hidden)return;
+    const results=rankedRows(rows,manufacturer.value,type.value,selected);
+    byId('selectorStatus').textContent=results.length===0?'No matching filaments with this measurement. Try a different filter or first priority.':
+      results.length+(results.length===1?' filament':' filaments')+' ranked by '+selected[0].label;
+    table.parentElement.hidden=byId('selectorMissing').hidden=!results.length;
+    if(!results.length)return;
+    const head=element('tr');
+    for(const title of ['#','Filament',...selected.map(m=>m.label)]){
+      const th=element('th',title);
+      th.scope='col';
+      head.append(th);
+    }
+    selected.forEach((metric,i)=>head.cells[i+2].append(element('small',metric.unit)));
+    table.tHead.append(head);
+    const fragment=document.createDocumentFragment();
+    results.forEach(({row,values},index)=>{
+      const tr=element('tr'),name=element('th',row.label);
+      tr.dataset.materialId=row.materialId;
+      name.scope='row';
+      name.append(element('small',[row.type,row.materialId].filter(Boolean).join(' · ')));
+      tr.append(element('td',index+1),name);
+      values.forEach((value,i)=>{
+        const cell=element('td',value===null?'—':value.toFixed(selected[i].digits));
+        cell.dataset.metric=selected[i].label+' ('+selected[i].unit+')';
+        if(value===null)cell.className='fs-missing';
+        if(selected[i].key==='overall' && value!==null)cell.append(element('small',row.measuredWeightPercent+'% measured'));
+        tr.append(cell);
+      });
+      fragment.append(tr);
+    });
+    table.tBodies[0].append(fragment);
+    table.parentElement.scrollTop=table.parentElement.scrollLeft=0;
+  }
+  manufacturer.addEventListener('change',render);
+  type.addEventListener('change',render);
+  byId('selectorReset').addEventListener('click',()=>{
+    for(const select of [manufacturer,type,...selects])select.value='';
+    render();
+  });
+  render();
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});
+else init();
+})();
+</script>

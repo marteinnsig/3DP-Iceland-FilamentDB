@@ -8304,6 +8304,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             embeddedReports = _publicReportWebsiteIntegrationService.BuildPortalContractPlaceholder(isProduction);
         }
         canonical = BaseMaterialsWebsiteService.Apply(canonical, _database.LoadBaseMaterialCatalog());
+        canonical = FilamentSelectorWebsiteService.Apply(canonical);
         var withReports = _publicReportWebsiteIntegrationService.ApplyPortalNavigation(canonical, isProduction, embeddedReports);
         var finalHtml = new WebsiteBrandingAssetService().Apply(withReports);
         WebsiteDataCoverageService.RequireMatches(finalHtml, dataJson, BuildFlexibleWebsitePage(visibleRows));
@@ -19024,13 +19025,18 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
              experimentalWebsiteProbe.Contains("no engineering result is recalculated in the browser", StringComparison.OrdinalIgnoreCase)),
             "Browser JavaScript visualizes exported canonical values without owning engineering formulas"));
         var portalProbe = BaseMaterialsWebsiteService.Apply(ApplyNativeWebsitePortalNavigation(experimentalWebsiteProbe), _database.LoadBaseMaterialCatalog());
+        portalProbe = FilamentSelectorWebsiteService.Apply(portalProbe);
+        checks.Add(new VerificationCheck("Filament Selector website contract", FilamentSelectorWebsiteService.VerifyContract() &&
+            portalProbe.Contains("data-portal-page=\"filament-selector\"", StringComparison.Ordinal) &&
+            portalProbe.Contains("window.getFlexibleTestingRows=", StringComparison.Ordinal),
+            "Independent filters, empty initial results, portal routing and refresh of reused templates"));
         checks.Add(new VerificationCheck("Base materials website catalog contract", BaseMaterialsWebsiteService.VerifyContract(),
             "Saved public catalog allowlist, escaping, route, idempotence and stale-catalog replacement"));
         checks.Add(new VerificationCheck("Native website portal navigation", portalProbe.Contains("3DP-NATIVE-PORTAL-START", StringComparison.Ordinal) && portalProbe.Contains("nativePortalNavigationScript", StringComparison.Ordinal),
             "Single-file portal navigation is injected into preview and production exports"));
-        checks.Add(new VerificationCheck("Website portal page foundation", new[] { "portalPageDatabase", "portalPagePricing", "portalPageFlexible", "portalPageExperimental", "portalPageManufacturers", "portalPageCalculator", "portalPageMethodology", "portalPageBaseMaterials" }.All(id => portalProbe.Contains(id, StringComparison.Ordinal)),
-            "Filament Database, Pricing & Value, Flexible Testing, Experimental Lab, Manufacturers, calculator and Methodology surfaces are present"));
-        checks.Add(new VerificationCheck("Website hash navigation", new[] { "database", "pricing", "flexible", "experimental", "manufacturers", "calculator", "reports", "methodology" }.All(route => portalProbe.Contains("'" + route + "'", StringComparison.Ordinal)),
+        checks.Add(new VerificationCheck("Website portal page foundation", new[] { "portalPageDatabase", "portalPageFilamentSelector", "portalPagePricing", "portalPageFlexible", "portalPageExperimental", "portalPageManufacturers", "portalPageCalculator", "portalPageMethodology", "portalPageBaseMaterials" }.All(id => portalProbe.Contains(id, StringComparison.Ordinal)),
+            "Filament Database, Filament Selector, Pricing & Value, Flexible Testing, Experimental Lab, Base materials, Manufacturers, calculator and Methodology surfaces are present"));
+        checks.Add(new VerificationCheck("Website hash navigation", new[] { "database", "filament-selector", "pricing", "flexible", "experimental", "manufacturers", "calculator", "reports", "methodology" }.All(route => portalProbe.Contains("'" + route + "'", StringComparison.Ordinal)),
             "Direct hash links and browser Back/Forward routing are available"));
         checks.Add(new VerificationCheck("Printing price calculator parity contract",
             new[]

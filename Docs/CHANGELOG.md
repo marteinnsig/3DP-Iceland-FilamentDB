@@ -1,3 +1,26 @@
+## Windows Release and website — Filament Selector · 2026-12-28
+
+The owner approved the preview. The local Windows Release and the
+[live Filament Selector](https://3dpiceland.is/#filament-selector) use
+the tested implementation. The Windows downloads and update feed remain
+unchanged.
+
+Choose **Filament Selector** beside **Filament Database**. Manufacturer
+starts at **All manufacturers** and Base material at **All materials**.
+The filters work independently from Filament Database. Results appear
+when you choose a first measurement. Up to four further choices break
+ties in order, using the displayed precision. Only the first measurement
+is required for a filament to appear. A missing later measurement sorts
+last among tied filaments. Measured zero is a valid result. Reset all
+restores both defaults and clears the ranking.
+
+The existing Full Data Verification scenario checks the new page,
+navigation, default selection and reused templates. The Node test
+`Tools/Test-FilamentSelectorWebsite.cjs` exercises the ranking logic,
+display precision, missing results, filters and test setup boundaries.
+The browser controls read exported data. They add no WPF input surface,
+automation ID, tester permission or persistence.
+
 ## Windows Release and website — Overall rating and historical impact · 2026-12-28
 
 The owner approved the preview. The local Release and live website now

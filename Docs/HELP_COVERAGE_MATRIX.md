@@ -1,3 +1,9 @@
+## Filament Selector · 2026-12-28
+
+| Surface | Help destination | Coverage |
+|---|---|---|
+| Website → Filament Selector | `website.preview` | All manufacturers and All materials by default. Five ordered priorities, units, direction, ties, missing measurements and Reset all. |
+
 ## Shared Overall rating · 2026-12-28
 
 | Surface | Help destination | Coverage |
