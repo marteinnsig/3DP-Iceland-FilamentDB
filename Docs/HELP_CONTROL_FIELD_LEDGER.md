@@ -1,9 +1,12 @@
 ## Filament Selector · 2026-12-28
 
-`website.preview` owns the exported page, both filters, five measurement
-choices, ranked table and Reset all. Reset restores All manufacturers and
-All materials with no measurement selected. These browser controls use the public
-snapshot and do not save to SQLite. No WPF controls or automation IDs change.
+`website.preview` owns the exported page, both filters, Measurement 1 through
+Measurement 5, How the combined score works, the ranked table and Reset all.
+One choice ranks by value. Two to five rank by the mean of their scores
+before rounding. Every selected result is required and measured zero counts.
+Filters preserve the scoring scales. Reset restores All manufacturers and
+All materials with no measurement selected. These browser controls use the
+public snapshot and do not save to SQLite. No WPF controls or automation IDs change.
 
 ## Overall rating · 2026-12-28
 

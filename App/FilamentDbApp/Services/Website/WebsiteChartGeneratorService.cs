@@ -78,6 +78,8 @@ public sealed class WebsiteChartGeneratorService
 
             tensileRows.Add(new Dictionary<string, object?>(common)
             {
+                // Filament Selector compares one orientation at a time. Overall uses their mean.
+                ["tensileReferenceMpa"] = EngineeringScoringService.TensileReferenceMpa,
                 ["upright"] = NumberValue(summary.Tensile?.Upright.Average),
                 ["flat"] = NumberValue(summary.Tensile?.Flat.Average),
                 ["uprightErr"] = NumberValue(summary.Tensile?.Upright.StandardDeviation),

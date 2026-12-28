@@ -2,11 +2,48 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Filament Selector with All materials as the default, 2026-12-28**
+Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Filament Selector combined score, 2026-12-28**
 
 Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-28, all 54 files verified. Windows distribution unchanged.**
 
-Latest completed increment: **Filament Selector · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+Latest completed increment: **Filament Selector combined score · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+
+### Filament Selector combined score · 2026-12-28
+
+**Owner accepted, local Release updated and website published.** Two to five measurements
+contribute equally to a 0–100 score. Only filaments with every selected
+measurement qualify. One measurement retains its original sort direction.
+Both filters start unrestricted and preserve the scoring scales. Overall
+and the published reports retain their existing calculation.
+
+Debug and Release built without warnings or errors. Full Data Verification
+passed 519/519 checks on a disposable profile. Browser tests covered all
+57 choices, two to five inputs, filters, reload, reset and mobile display.
+Of the 258 filaments with Tensile strength · Flat, 226 also had Izod
+impact. With equal weighting, 223 changed position within that group.
+Swapping the two choices preserved scores and ordering. The selector test
+covers missing results, measured zeros and direction. Verification checks
+the embedded page and template refresh. The browser owns these read-only
+inputs, so no WPF runner or authorization change is needed. The Help and
+release documentation checks passed.
+
+All 54 installed files matched the approved candidate after backup.
+Application DLL SHA-256 `734FB1FA84DBB7C25BACC113CEBF3C6C053139E1DE0A4A8098538E4DB9BB5B58`.
+The new export adds the 80 MPa reference to all 277 tensile rows. All
+previously published measurement values, including the newer MAT0269
+shrinkage result, and all Overall scores matched the prior live export.
+All 4,494 score and weight comparisons across 875 reports passed.
+
+The guarded publisher backed up and activated six changed files at
+10:10:23 UTC, with the root HTML last. It skipped 5,255 unchanged files.
+Independent HTTPS checks confirmed normalized HTML, data and policy
+coverage for seven scripts and fourteen styles at the regular root and
+with a fresh query. Fourteen sampled downloads matched exactly. Live
+Chrome checks confirmed 226 Tensile and Izod pairs, 107 for PLA, and
+179 complete rows when adding Charpy, stiffness and flexural modulus.
+The selector and Base materials tests saw no security policy violations.
+The separate dashboard test recorded the same 23 unrelated policy events
+as before, with no blocked scripts or events on Overall or radar.
 
 ### Filament Selector · 2026-12-28
 

@@ -19029,7 +19029,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         checks.Add(new VerificationCheck("Filament Selector website contract", FilamentSelectorWebsiteService.VerifyContract() &&
             portalProbe.Contains("data-portal-page=\"filament-selector\"", StringComparison.Ordinal) &&
             portalProbe.Contains("window.getFlexibleTestingRows=", StringComparison.Ordinal),
-            "Independent filters, empty initial results, portal routing and refresh of reused templates"));
+            "Independent filters, empty initial results, combined score, portal routing and refresh of reused templates"));
         checks.Add(new VerificationCheck("Base materials website catalog contract", BaseMaterialsWebsiteService.VerifyContract(),
             "Saved public catalog allowlist, escaping, route, idempotence and stale-catalog replacement"));
         checks.Add(new VerificationCheck("Native website portal navigation", portalProbe.Contains("3DP-NATIVE-PORTAL-START", StringComparison.Ordinal) && portalProbe.Contains("nativePortalNavigationScript", StringComparison.Ordinal),

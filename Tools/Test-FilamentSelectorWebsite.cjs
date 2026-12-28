@@ -16,7 +16,7 @@ const api = {};
 vm.runInNewContext(script.replace("if(document.readyState==='loading')", "Object.assign(api,{rankedRows,measurements});if(document.readyState==='loading')"),
   {api, document:{readyState:'loading',addEventListener(){}}});
 
-// Every later priority must break a tie, without overriding any earlier one.
+// Each measurement contributes to the average even when earlier values differ.
 const numbers = {
   a:[50,7,6,5,4], b:[50,7,6,5,8], c:[50,7,6,0,9], d:[50,7,0,9,9],
   e:[50,0,9,9,9], f:[50,null,99,99,99], g:[0,99,99,99,99], h:[null,100,100,100,100],
@@ -24,25 +24,65 @@ const numbers = {
 };
 const rows = Object.keys(numbers).reverse().map(id=>({
   materialId:id,label:'Same name',type:id==='e'?'PETG':'PLA',manufacturer:id==='d'?'Other':'Maker',
-  flat:numbers[id][0],upright:numbers[id][4]
+  flat:numbers[id][0],upright:numbers[id][4],tensileReferenceMpa:80
 }));
-const series = i=>Object.keys(numbers).map(id=>({materialId:id,value:numbers[id][i]}));
+const series = i=>Object.keys(numbers).map(id=>{
+  const value=numbers[id][i],score=value===null?null:Math.min(100,value/80*100);
+  return {materialId:id,value,score,stiffnessScore:value===null?null:value/3000*100};
+});
 const data={tensile:rows,izod:series(1),charpy:series(2),stiffness:series(3),torsion:[],shrinkage:[],impact:[],thermal:[]};
 const fx={metrics:{},approved:()=>false};
 const metrics=api.measurements(data,fx,[]);
 const five=['tensile','izod','charpy','stiffness','adhesion'].map(k=>metrics.get(k));
 const order=(p,m='',type='')=>api.rankedRows(rows,m,type,p).map(r=>r.row.materialId).join('');
 assert.equal(order([]),'');
-assert.equal(order(five),'jbiacdefg');
 assert.equal(order(five.slice(0,1)),'jabcdefig');
+const pair=five.slice(0,2);
+const pairResults=api.rankedRows(rows,'','',pair);
+assert.equal(pairResults[0].row.materialId,'g','Zero tensile with a high Izod score can outrank higher tensile');
+assert.equal(pairResults[0].score,50);
+assert.equal(pairResults.find(r=>r.row.materialId==='a').score,(62.5+8.75)/2);
+assert.equal(pairResults.length,7);
+assert.equal(order(pair),order(pair.slice().reverse()));
+assert.equal(order(pair).includes('j'),false,'Missing impact must not be treated as zero');
+assert.equal(order(pair).includes('i'),true);
+assert.ok(order(pair).indexOf('i')<order(pair).indexOf('a'),'Score before display rounding');
+for(let n=2;n<=5;n++){
+  const chosen=five.slice(0,n);
+  const results=api.rankedRows(rows,'','',chosen);
+  assert.equal(results.length,7);
+  assert.equal(order(chosen),order(chosen.slice().reverse()));
+  for(const [i,item] of results.entries()){
+    const input=numbers[item.row.materialId].slice(0,n);
+    const expected=input.reduce((sum,v,j)=>sum+Math.min(100,v/(j===3?3000:80)*100),0)/n;
+    assert.ok(Math.abs(item.score-expected)<1e-10);
+    if(i)assert.ok(results[i-1].score>=item.score);
+  }
+}
 assert.equal(order(five,'Other'),'d');
 assert.equal(order(five,'','PETG'),'e');
-assert.equal(order(five,'Maker','PLA'),'jbiacfg');
+assert.equal(order(five,'Maker','PLA'),order(five).replace(/[de]/g,''));
 assert.equal(order(five,'Other','PETG'),'');
-assert.equal(order([five[1],five[0]]),'hgabcdie');
+const noScore={...pair[1],points:new Map(pair[1].points)};
+noScore.points.set('a',null);
+assert.ok(!order([pair[0],noScore]).includes('a'));
 const distances=new Map([['a',-0.2],['d',0],['b',0.1],['c',null]]);
 assert.equal(order([{...metrics.get('shrinkage'),values:distances}]),'dba');
 assert.equal(order([{...metrics.get('shrinkage'),order:'low',values:distances}]),'adb');
+const range=api.measurements({...data,shrinkage:[...distances].map(([materialId,value])=>({
+  materialId,value,shrinkageReferenceMaximumPercent:2.5
+})),impact:series(0)},fx,rows.map(({materialId},i)=>({
+  materialId,groupId:'loss',metric:'Residual height loss',mean:i
+})));
+assert.equal(range.get('shrinkage').points.get('a'),92);
+assert.equal(range.get('shrinkage').points.get('d'),100);
+assert.ok(!range.get('shrinkage').points.has('c'));
+assert.equal(range.get('flexible-loss').points.get(rows[0].materialId),100);
+assert.equal(range.get('flexible-loss').points.get(rows.at(-1).materialId),0);
+const mixed=[range.get('tensile'),range.get('flexible-loss')];
+const unfiltered=api.rankedRows(rows,'','',mixed);
+for(const r of api.rankedRows(rows,'Maker','PLA',mixed))
+  assert.equal(r.score,unfiltered.find(s=>s.row.materialId===r.row.materialId).score);
 
 // Endpoint comparisons require a known, uniform fixture. Equal method labels alone do not merge groups.
 const fixtureRows=['first','other',null,'first'].map((comparisonKey,index)=>({
@@ -69,6 +109,20 @@ if(process.argv[2]){
   const snapshot=JSON.parse(html.match(/const DATA\s*=\s*(\{[\s\S]*?\});/)[1]);
   const flexible=JSON.parse(html.match(/const rows=(\[[^\n]*\]);/)[1]);
   const actual=api.measurements(snapshot,fx,flexible);
+  const izod=new Map(snapshot.izod.map(t=>[t.materialId,t]));
+  const publishedPair=[actual.get('tensile'),actual.get('izod')];
+  const combined=api.rankedRows(snapshot.tensile,'','',publishedPair);
+  const complete=snapshot.tensile.filter(t=>Number.isFinite(t.flat)&&Number.isFinite(izod.get(t.materialId)?.value)&&
+    Number.isFinite(izod.get(t.materialId)?.score));
+  assert.equal(combined.length,complete.length);
+  for(const [i,r] of combined.entries()){
+    const impact=izod.get(r.row.materialId);
+    const expected=(Math.min(100,r.row.flat/80*100)+impact.score)/2;
+    assert.ok(Math.abs(r.score-expected)<1e-10,r.row.materialId);
+    if(i)assert.ok(combined[i-1].score>=r.score);
+  }
+  assert.deepEqual(combined.map(x=>x.row.materialId),api.rankedRows(snapshot.tensile,'','',publishedPair.reverse()).map(x=>x.row.materialId));
+  console.log('Tensile + Izod:',combined.length,'complete filaments');
   for(const [key,set,field] of [['tensile','tensile','flat'],['adhesion','tensile','upright'],['izod','izod','value'],
       ['charpy','charpy','value'],['stiffness','stiffness','value'],['thermal','thermal','value'],['shrinkage','shrinkage','value'],
       ['torque-flat','torsion','flat'],['overall','tensile','overallScore']]){
@@ -87,4 +141,4 @@ if(process.argv[2]){
   for(const row of flexible.filter(r=>Number.isFinite(r.mean)))
     assert.equal(actual.get('flexible-'+row.groupId).values.get(row.materialId),row.mean);
 }
-console.log('PASS: Filament Selector defaults, priority 1–5, filters, precision, identity, missing values, zero and sort direction.');
+console.log('PASS: Filament Selector defaults, equal scores for 2–5 inputs, filters, precision, identity, missing values, zero and sort direction.');

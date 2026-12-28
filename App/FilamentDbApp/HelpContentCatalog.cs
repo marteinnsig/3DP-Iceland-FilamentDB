@@ -2259,11 +2259,12 @@ internal static class HelpContentCatalog
 
             In the exported website, choose Filament Selector beside Filament Database. Manufacturer starts at All manufacturers
             and Base material at All materials. Use either filter or both. This page has its own filters for the exported data.
-            Choose a First priority to show ranked filaments. Add up to four other measurements. Each breaks ties in the
-            displayed values from the previous choices. Check the direction and units under each choice. Shrinkage ranks
-            closest to zero. A missing first measurement excludes a filament. A dash in a later column sorts after measured
-            values within the tie. A measured zero counts. Reset all clears both filters and the five priorities. Selections
-            last until reset or reload and never change the database.
+            Choose Measurement 1 to rank by its value. Choose two to five measurements to rank by Combined score.
+            Each contributes equally on a 0–100 scale. For example, Tensile strength · Flat and Izod impact count 50% each.
+            Only filaments with every selected result and score appear. Measured zero counts. Shrinkage ranks closest to zero.
+            Open How the combined score works to see how the values become points. Range uses all exported results for that
+            test and setup before filtering. Reset all clears the choices and restores both filters. Selections last until
+            reset or reload and never change the database or the Overall rating.
 
             In the Filament Database tab, Flexural Performance contains five bar charts. Extended Flexural Analysis provides
             one metric selector, followed by the Flexural Behavior Explorer. Open Filaments to search the main filter results.

@@ -2,7 +2,7 @@
 
 | Surface | Help destination | Coverage |
 |---|---|---|
-| Website → Filament Selector | `website.preview` | All manufacturers and All materials by default. Five ordered priorities, units, direction, ties, missing measurements and Reset all. |
+| Website → Filament Selector | `website.preview` | All manufacturers and All materials by default. One measurement sorts by value. Two to five contribute equally to Combined score. All selected results are required. Covers scoring scales, measured zeros and Reset all. |
 
 ## Shared Overall rating · 2026-12-28
 

@@ -37,7 +37,10 @@
 .fs-scroll tbody tr:hover{background:#21324b}
 .fs-scroll tbody th{font-weight:600}
 .fs-scroll small{display:block;font-size:12px;font-weight:400;color:var(--fs-muted);margin-top:4px}
-.fs-scroll .fs-missing{color:var(--fs-muted)}
+.fs-scroll .fs-score{font-size:17px}
+#selectorScoring{margin-top:14px;font-size:14px;color:var(--fs-muted);line-height:1.55}
+#selectorScoring summary{cursor:pointer;color:var(--fs-accent);width:fit-content}
+#selectorScoring p{margin:6px 0}
 .fs-scroll tbody tr:last-child>*{border-bottom:0}
 @media(max-width:1060px){.fs-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:720px){.fs-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fs-scroll tr>:nth-child(2){min-width:170px}.fs-scroll th,.fs-scroll td{font-size:14px;min-width:106px;padding:10px}.fs-scroll tr>:first-child{min-width:30px;padding:8px 5px}}
@@ -67,15 +70,19 @@
       <div><label for="selectorBaseMaterial">Base material</label><select id="selectorBaseMaterial" autocomplete="off"><option value="">All materials</option></select></div>
     </div>
     <h2 id="selectorPriorities">Rank by measurement</h2>
-    <p class="fs-note" id="selectorGuide">Choose the first measurement to see results. Each additional measurement breaks ties in the order shown.</p>
+    <p class="fs-note" id="selectorGuide">Choose one measurement to rank by its value. Add more for an equally weighted score. Only filaments with all selected measurements are ranked.</p>
     <div class="fs-choices" id="selectorChoices" role="group" aria-labelledby="selectorPriorities" aria-describedby="selectorGuide"></div>
+    <details id="selectorScoring" hidden>
+      <summary>How the combined score works</summary>
+      <p>Each selected measurement earns up to 100 points. The combined score is their average, calculated before rounding. A filament needs a score for every selection. Measured zero counts.</p>
+      <p>Each tensile orientation uses its own reading against the 80 MPa reference. Shrinkage scores highest at zero. Measurements without a fixed scale use the range across the full dataset for that test and setup. If all readings match, each earns 50 points. Changing filters keeps these scales fixed.</p>
+    </details>
   </div>
   <div id="selectorResults" hidden>
     <div class="fs-summary"><h2>Ranked filaments</h2><span role="status" id="selectorStatus"></span></div>
     <div class="fs-scroll" role="region" aria-label="Ranked filaments" tabindex="0">
-      <table aria-label="Filament measurements in priority order"><thead></thead><tbody></tbody></table>
+      <table aria-label="Filaments ranked by selected measurements"><thead></thead><tbody></tbody></table>
     </div>
-    <p class="fs-note" id="selectorMissing">Only filaments with a first measurement are ranked. A dash means a later measurement is missing and sorts last within a tie.</p>
   </div>
 </section>
 <script id="filamentSelectorScript">
@@ -84,32 +91,61 @@
 
 const byId=id=>document.getElementById(id);
 const compareText=new Intl.Collator('en',{numeric:true}).compare;
+function referenceScore(value,limit){
+  if(!Number.isFinite(value)||!Number.isFinite(limit)||limit<=0)return null;
+  return Math.max(0,Math.min(100,value/limit*100));
+}
+// Measurements without a fixed engineering scale use the full exported method group.
+// Build this scale once, before either selector filter can narrow the list.
+function rangeScores(values,order){
+  let min=Infinity,max=-Infinity;
+  for(const value of values.values()){
+    if(!Number.isFinite(value))continue;
+    min=Math.min(min,value);
+    max=Math.max(max,value);
+  }
+  const scores=new Map();
+  for(const [id,value] of values){
+    if(!Number.isFinite(value))continue;
+    const score=max===min?50:100*((value-min)/(max-min));
+    scores.set(id,order==='low'?100-score:score);
+  }
+  return scores;
+}
 function measurements(data,flexural,flexibleRows){
   const metrics=new Map();
-  function add(key,group,label,unit,values,order='high',digits=2,detail=''){
-    metrics.set(key,{key,group,label,unit,values,order,digits,detail});
+  function add(key,group,label,unit,values,order='high',digits=2,detail='',points=null){
+    metrics.set(key,{key,group,label,unit,values,order,digits,detail,
+      points:points??rangeScores(values,order),relative:points===null});
   }
-  function field(key,group,label,unit,rows,property,order,digits){
-    add(key,group,label,unit,new Map(rows.map(row=>[row.materialId,row[property]])),order,digits);
+  function field(key,group,label,unit,rows,property,score,order,digits){
+    const values=new Map(rows.map(row=>[row.materialId,row[property]]));
+    const points=score?new Map(rows.filter(row=>Number.isFinite(row[property])).map(row=>[row.materialId,score(row,row[property])])):null;
+    add(key,group,label,unit,values,order,digits,'',points);
   }
   const strength='Strength and stiffness',torsion='Torsion',other='Thermal and dimensional',scores='Ratings';
-  field('tensile',strength,'Tensile strength · Flat','MPa',data.tensile,'flat');
-  field('adhesion',strength,'Layer adhesion strength · Upright','MPa',data.tensile,'upright');
-  field('izod',strength,'Izod impact','kJ/m²',data.izod,'value');
-  field('charpy',strength,'Charpy impact','kJ/m²',data.charpy,'value');
-  field('stiffness',strength,'Stiffness','MPa',data.stiffness,'value');
-  field('torque',torsion,'Peak torque · Mean','N·m',data.tensile,'torsionMeanNm','high',3);
+  const tensile=(row,value)=>referenceScore(value,row.tensileReferenceMpa);
+  field('tensile',strength,'Tensile strength · Flat','MPa',data.tensile,'flat',tensile);
+  field('adhesion',strength,'Layer adhesion strength · Upright','MPa',data.tensile,'upright',tensile);
+  field('izod',strength,'Izod impact','kJ/m²',data.izod,'value',r=>r.score);
+  field('charpy',strength,'Charpy impact','kJ/m²',data.charpy,'value',r=>r.score);
+  field('stiffness',strength,'Stiffness','MPa',data.stiffness,'value',r=>r.stiffnessScore);
+  field('torque',torsion,'Peak torque · Mean','N·m',data.tensile,'torsionMeanNm',r=>r.torsionScore,'high',3);
   field('shear',torsion,'Nominal shear stress · Mean','MPa',data.tensile,'torsionNominalShearMpa');
   for(const orientation of ['Flat','Upright']){
     const key=orientation.toLowerCase();
-    field('torque-'+key,torsion,'Peak torque · '+orientation,'N·m',data.torsion,key,'high',3);
+    field('torque-'+key,torsion,'Peak torque · '+orientation,'N·m',data.torsion,key,
+      (row,value)=>referenceScore(value,row.torsionReferenceMaximumNm),'high',3);
     field('shear-'+key,torsion,'Nominal shear stress · '+orientation,'MPa',data.torsion,key+'NominalShearMpa');
   }
-  field('thermal',other,'Thermal deflection · Fixture','°C',data.thermal,'value');
-  field('shrinkage',other,'Shrinkage · 80 mm model','%',data.shrinkage,'value','nearest',3);
-  field('overall',scores,'Overall rating','/100',data.tensile,'overallScore');
-  field('consistency',scores,'Consistency','/100',data.tensile,'consistencyScore');
-  field('layer',scores,'Layer adhesion','/100',data.tensile,'layerAdhesionScore');
+  field('thermal',other,'Thermal deflection · Fixture','°C',data.thermal,'value',r=>r.thermalScore);
+  field('shrinkage',other,'Shrinkage · 80 mm model','%',data.shrinkage,'value',(row,value)=>{
+    const distance=referenceScore(Math.abs(value),row.shrinkageReferenceMaximumPercent);
+    return distance===null?null:100-distance;
+  },'nearest',3);
+  field('overall',scores,'Overall rating','/100',data.tensile,'overallScore',r=>r.overallScore);
+  field('consistency',scores,'Consistency','/100',data.tensile,'consistencyScore',r=>r.consistencyScore);
+  field('layer',scores,'Layer adhesion','/100',data.tensile,'layerAdhesionScore',r=>r.layerAdhesionScore);
 
   // A fixture-dependent result must never be compared across different test setups.
   const flexRows=data.tensile.filter(row=>row.flexural?.hasNumericResults && flexural.approved(row));
@@ -128,7 +164,8 @@ function measurements(data,flexural,flexibleRows){
       const order=def.spread||def.cv||key==='fracture'||key==='reduction'?'low':'high';
       const values=new Map(rows.map(row=>[row.materialId,flexural.metric(row,key)?.mean]));
       if([...values.values()].some(Number.isFinite))
-        add('flex-'+key+'-'+index,'Flexural',name+setup,def.unit,values,order,2,key==='modulus'?'Estimated':'');
+        add('flex-'+key+'-'+index,'Flexural',name+setup,def.unit,values,order,2,key==='modulus'?'Estimated':'',
+          key==='modulus'?new Map(rows.map(r=>[r.materialId,r.flexuralModulusScore])):null);
     });
   }
 
@@ -155,28 +192,25 @@ function measurements(data,flexural,flexibleRows){
   return metrics;
 }
 
-function rankedRows(rows,manufacturer,type,priorities){
-  if(!priorities.length)return [];
+function rankedRows(rows,manufacturer,type,selected){
+  if(!selected.length)return [];
+  const combined=selected.length>1;
   const matches=[];
   for(const row of rows){
     if(manufacturer && row.manufacturer!==manufacturer || type && row.type!==type)continue;
-    // Sort at the displayed precision so equal numbers visibly pass to the next priority.
-    const values=priorities.map(metric=>{
-      const value=metric.values.get(row.materialId);
-      return Number.isFinite(value)?Number(value.toFixed(metric.digits)):null;
-    });
-    if(values[0]!==null)matches.push({row,values});
+    const raw=selected.map(metric=>metric.values.get(row.materialId));
+    if(!raw.every(Number.isFinite))continue;
+    const values=raw.map((value,index)=>Number(value.toFixed(selected[index].digits)));
+    const points=combined?selected.map(metric=>metric.points.get(row.materialId)):[];
+    if(!points.every(Number.isFinite))continue;
+    // Sum unrounded points in a stable order even when the selected columns move.
+    const score=combined?[...points].sort((a,b)=>a-b).reduce((total,part)=>total+part,0)/points.length:null;
+    matches.push({row,values,points,score});
   }
   return matches.sort((a,b)=>{
-    for(let i=0;i<priorities.length;i++){
-      const x=a.values[i],y=b.values[i];
-      if(x===y)continue;
-      if(x===null || y===null)return x===null?1:-1;
-      const order=priorities[i].order;
-      const delta=order==='nearest'?Math.abs(x)-Math.abs(y):order==='low'?x-y:y-x;
-      if(delta)return delta;
-    }
-    return compareText(a.row.label,b.row.label)||compareText(a.row.materialId,b.row.materialId);
+    const x=a.values[0],y=b.values[0],order=selected[0].order;
+    const delta=combined?b.score-a.score:order==='nearest'?Math.abs(x)-Math.abs(y):order==='low'?x-y:y-x;
+    return delta||compareText(a.row.label,b.row.label)||compareText(a.row.materialId,b.row.materialId);
   });
 }
 
@@ -204,7 +238,7 @@ function init(){
     number.className='fs-number';
     number.setAttribute('aria-hidden','true');
     label.htmlFor='selectorPriority'+i;
-    label.append(number,document.createTextNode(i===1?'First priority':'Priority '+i));
+    label.append(number,document.createTextNode('Measurement '+i));
     const select=element('select'),caption=element('p');
     select.id=label.htmlFor;
     select.setAttribute('autocomplete','off');
@@ -242,43 +276,53 @@ function init(){
   function render(){
     const keys=selects.map(s=>s.value).filter(Boolean);
     const selected=keys.map(key=>metrics.get(key));
+    const combined=selected.length>1;
+    byId('selectorScoring').hidden=!combined;
     selects.forEach((select,i)=>{
       const metric=metrics.get(select.value);
       select.disabled=i>keys.length;
       select.parentElement.classList.toggle('chosen',!!metric);
       for(const option of select.options)option.disabled=option.value!==select.value && keys.includes(option.value);
       select.title=metric?metric.label+' ('+metric.unit+')':'';
-      select.nextElementSibling.textContent=metric?[metric.label.length>24?metric.label:'',metric.unit,directions[metric.order],metric.detail].filter(Boolean).join(' · '):'';
+      const weight=combined?(100/selected.length).toLocaleString('en',{maximumFractionDigits:1})+'% weight':'';
+      select.nextElementSibling.textContent=metric?[metric.label.length>24?metric.label:'',weight,directions[metric.order],metric.relative&&combined?'Range':metric.detail].filter(Boolean).join(' · '):'';
     });
     host.hidden=!selected.length;
     table.tHead.replaceChildren();
     table.tBodies[0].replaceChildren();
     if(host.hidden)return;
     const results=rankedRows(rows,manufacturer.value,type.value,selected);
-    byId('selectorStatus').textContent=results.length===0?'No matching filaments with this measurement. Try a different filter or first priority.':
-      results.length+(results.length===1?' filament':' filaments')+' ranked by '+selected[0].label;
-    table.parentElement.hidden=byId('selectorMissing').hidden=!results.length;
+    byId('selectorStatus').textContent=results.length===0?'No matching filaments. Try fewer measurements or different filters.':
+      results.length+(results.length===1?' filament':' filaments')+(combined?' with all '+selected.length+' measurements':' ranked by '+selected[0].label);
+    table.parentElement.hidden=!results.length;
     if(!results.length)return;
     const head=element('tr');
-    for(const title of ['#','Filament',...selected.map(m=>m.label)]){
+    for(const title of ['#','Filament',...(combined?['Combined score']:[]),...selected.map(m=>m.label)]){
       const th=element('th',title);
       th.scope='col';
       head.append(th);
     }
-    selected.forEach((metric,i)=>head.cells[i+2].append(element('small',metric.unit)));
+    if(combined)head.cells[2].append(element('small','out of 100'));
+    selected.forEach((metric,i)=>head.cells[i+(combined?3:2)].append(element('small',metric.unit)));
     table.tHead.append(head);
     const fragment=document.createDocumentFragment();
-    results.forEach(({row,values},index)=>{
+    results.forEach(({row,values,points,score},index)=>{
       const tr=element('tr'),name=element('th',row.label);
       tr.dataset.materialId=row.materialId;
       name.scope='row';
       name.append(element('small',[row.type,row.materialId].filter(Boolean).join(' · ')));
       tr.append(element('td',index+1),name);
+      if(combined){
+        const cell=element('td',score.toFixed(2));
+        cell.className='fs-score';
+        cell.dataset.metric='Combined score / 100';
+        tr.append(cell);
+      }
       values.forEach((value,i)=>{
-        const cell=element('td',value===null?'—':value.toFixed(selected[i].digits));
+        const cell=element('td',value.toFixed(selected[i].digits));
         cell.dataset.metric=selected[i].label+' ('+selected[i].unit+')';
-        if(value===null)cell.className='fs-missing';
-        if(selected[i].key==='overall' && value!==null)cell.append(element('small',row.measuredWeightPercent+'% measured'));
+        if(combined && selected[i].unit!=='/100')cell.append(element('small',points[i].toFixed(2)+' pts'));
+        if(selected[i].key==='overall')cell.append(element('small',row.measuredWeightPercent+'% measured'));
         tr.append(cell);
       });
       fragment.append(tr);

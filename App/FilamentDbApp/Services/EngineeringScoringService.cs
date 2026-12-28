@@ -7,7 +7,7 @@ namespace FilamentDbApp.Services;
 public sealed class EngineeringScoringService
 {
     // Fixed references; legacy Impact is excluded from every Overall input.
-    private const double TensileReferenceMpa = 80.0;
+    internal const double TensileReferenceMpa = 80.0;
     public const string PolicyVersion = "engineering-score-v3-available-weight";
     public const double FlexuralModulusReferenceMpa = 5000d;
     private const double StiffnessReferenceMpa = 3000.0;

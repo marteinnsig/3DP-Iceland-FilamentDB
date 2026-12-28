@@ -1,3 +1,31 @@
+## Windows Release and website — Filament Selector combined score · 2026-12-28
+
+The owner approved the preview. The installed Release and the
+[live Filament Selector](https://3dpiceland.is/#filament-selector)
+now use the same scoring rules. The Windows downloads and update feed
+remain unchanged.
+
+Select one measurement to sort by its value. Select two to five to see
+**Combined score** and the points for each measurement. The score averages
+the unrounded points on a 0–100 scale. Each choice carries equal weight
+regardless of its position. Only filaments with every selected result
+qualify. Measured zeros count.
+
+**Tensile strength · Flat** uses the flat reading and an 80 MPa reference.
+**Izod impact** uses its engineering score. Together they carry 50% each.
+The live site lists 258 tensile results and 226 with both measurements.
+For measurements without a fixed scale, the selector uses the full range
+for that test and setup before filtering. Identical readings across that
+range earn 50 points. The shared Overall rating remains unchanged.
+
+The browser tests cover weighting, selection order, missing values, zero,
+directions and filter stability. Full Data Verification checks the embedded
+page and template refresh. The read-only controls run in the browser, so the
+WPF automation runner, IDs, profiles and authorizations remain unchanged.
+All 519 verification checks passed. Live checks confirmed the scores for
+two through five measurements, including 107 PLA filaments with both
+Tensile and Izod, and verified that reversing the pair preserves the list.
+
 ## Windows Release and website — Filament Selector · 2026-12-28
 
 The owner approved the preview. The local Windows Release and the
