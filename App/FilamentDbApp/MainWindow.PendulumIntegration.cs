@@ -219,7 +219,7 @@ public partial class MainWindow
         if (manufacturerAverage is not null) sb.Append("; ").Append(Html(manufacturerAverage.Label));
         sb.Append("</div>");
         sb.Append("<p>").Append(Html(LegacyImpactRadarService.Description)).Append("</p>");
-        sb.Append("<p>Izod and Charpy use independently approved fixed method references; pending references leave their scores unavailable. Legacy Impact is historical reference only. Overall requires all five families and both method scores. Missing axes leave gaps; measured zero retains a marker.</p>");
+        sb.Append("<p>Izod and Charpy use independently approved fixed method references; pending references leave their scores unavailable. Legacy Impact is historical reference only. Overall divides the weighted score sum by the measured weight. Each method contributes independently. Missing axes leave gaps; measured zero retains a marker.</p>");
         sb.Append("<p>").Append(string.Join("; ", IntegratedRadarAxes.Zip(IntegratedRadarValues(selected), (axis, value) => Html(axis + ": " + (axis == "Legacy Impact (%)" ? FormatLegacyImpactPercent(value) : FormatScore(value)))))).Append("</p></div>");
         return sb.ToString();
     }

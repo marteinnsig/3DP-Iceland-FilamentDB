@@ -1085,7 +1085,7 @@ internal static class HelpContentCatalog
             divided by the fixed 200 °C reference; it never changes Overall. Score coverage explains eligibility and pending method references.
             Legacy Impact on the radar is a visual percentage of the matching rig limit, not a modern score or Overall component.
             Torsion is the ninth radar axis: mean of available Flat/Upright peak-torque means / fixed 2 N·m × 100, capped at 100.
-            It does not change Overall or Consistency. The shared Torsion summary shows raw slots, separate statistics and date.
+            It contributes 14% to Overall and is separate from Consistency. The shared Torsion summary shows raw slots, separate statistics and date.
 
             Compare
             Material A-D selectors choose up to four canonical Materials. Use Selected copies the current Materials selection into the
@@ -1130,8 +1130,8 @@ internal static class HelpContentCatalog
             Metric selects the rank basis. Manufacturer, Base Material and Reinforcement narrow scope. Rows defaults to Top 25 and also
             offers Top 10, 50, 100 and All. The read-only grid shows rank number, Material, Manufacturer, Type, Reinforcement, Tensile,
             Impact, Izod, Charpy, Stiffness, Consistency, Layer Adhesion, Thermal, Overall, Rank Score, Best Axis and Status. Rows missing the selected metric
-            are omitted rather than assigned invented scores. Legacy Impact is reference-only; approved fixed method references
-            and complete five-family coverage are required for the modern Overall ranking.
+            are omitted. Legacy Impact is reference-only. Overall uses each available score at its own weight.
+            Measured weight shows the share of the full rating supported by data in both ranking grids and their CSV exports.
 
             Category Rankings
             Group chooses category grouping and Metric chooses score basis. Manufacturer, Base Material and Reinforcement narrow scope.
@@ -1208,6 +1208,8 @@ internal static class HelpContentCatalog
             operator termination is indeterminate; missing data never implies zero. Sparse recorded points
             are not a continuous curve. This is modified nominal beam analysis with large-deflection limits,
             not ISO certification, physical repeatability proof or an unlimited20mm standard.
+            Overall uses the mean estimated modulus from the latest saved non-development series. This contributes 14%.
+            A mean of 5,000 MPa earns 100 points. Viewing older series leaves the score unchanged.
             """, "flexural", "five measurements", "D1", "D2", "Reference D", "End D", "Peak", "same-row statistics"),
         new(
             "measurements.torsion", "Testing and engineering", "Torsion Measurements reference",
@@ -1235,7 +1237,7 @@ internal static class HelpContentCatalog
             Material Detail shows the two orientation summaries and five raw slots,
             date and radar score above every inner tab. Analytics has a Torsion axis: average available orientation means / 2 N·m × 100,
             capped at 100. The fixed versioned reference changes only through an explicit future policy update. Missing is unavailable;
-            measured zero is zero. Torsion does not change Overall or Consistency. Ordinary completion requires eight modules including Shrinkage.
+            measured zero is zero. Torsion contributes 14% to Overall and is separate from Consistency. Ordinary completion requires eight modules including Shrinkage.
             The website Torsion results retain Flat/Upright N·m and include nominal MPa with the diameter used. Click a bar for orientation measurement
             details; grouped tooltips list constituent materials rather than pooled specimen statistics. Follow Torsion methodology
             for the comparative method description and the companion Methodology PDF. Public payloads exclude private notes.
@@ -1261,7 +1263,12 @@ internal static class HelpContentCatalog
             CV = sample SD / absolute mean × 100%, undefined at mean zero. Confidence follows Tensile numeric sample count, capped at 10;
             five readings score 5/10, not a statistical confidence interval. Reset Columns changes layout only.
             Material Detail > General starts with a Shrinkage results group: mean %, sample SD, CV, samples, confidence, mean/raw lengths and date. Mechanical has a dedicated Shrinkage card alongside Izod and Charpy. Charts has a Shrinkage Score card with the fixed reference. Analytics radar uses 0 mm shortening = 100 and 2 mm shortening (2.5%) = 0, linear and clamped.
-            Missing readings leave a radar gap. Shrinkage is independent of Overall and Consistency. Compare includes Shrinkage mean/SD/CV/n/confidence; lower shrinkage is better. Torsion shows separate Flat/Upright torque and nominal shear statistics plus its score. Flexural shows the active non-development series, or latest non-development series when no eligible active series exists, with series/method/orientation and independent per-metric mean/SD/CV/n. Different histories and orientations are never pooled; no Flexural score or confidence is invented, and no cross-method Flexural winner is inferred.
+            Missing readings leave a radar gap. Shrinkage contributes 2% to Overall and leaves Consistency unchanged.
+            Compare includes Shrinkage mean/SD/CV/n/confidence. Lower shrinkage is better. Torsion shows separate Flat/Upright
+            torque and nominal shear statistics plus its score. Flexural shows the active non-development series, or latest
+            non-development series when no eligible active series exists, with series/method/orientation and independent
+            per-metric mean/SD/CV/n. Overall always uses the latest non-development series. Different histories and
+            orientations are never pooled.
             Materials In Shrinkage is read-only and derived from at least one valid saved length. Ordinary Fully tested requires all eight
             modules: Tensile, Stiffness, Heat, Izod, Charpy, Torsion, Flexural and Shrinkage. Flexible requires Shore, compression and Shrinkage.
             The footer counts distinct active measured materials independently of filters. Website generation includes measured-only bars,
@@ -1654,15 +1661,17 @@ internal static class HelpContentCatalog
             """, "mechanical", "tensile", "impact", "stiffness", "reliability"),
         new(
             "material-detail.charts", "Material detail", "Material Detail — Charts reference",
-            "Method-specific scores, explicit coverage and a five-family comparable Overall profile.",
+            "Method scores, measured weight and the Overall rating.",
             """
             Charts retains separate Izod and Charpy axes. Each method needs an independently approved fixed kJ/m² reference;
             the method score is its measured mean divided by that reference, times 100, bounded to 0–100. References never follow filters
-            or the highest measured peer. No numeric method references are approved in this release: measured values remain visible,
-            but method scores and comparable Overall remain unavailable pending a later approved, versioned policy release.
-            Overall has five equal families: Tensile, combined Izod/Charpy impact, Stiffness, Consistency and Layer Adhesion.
-            Both method scores are required for the combined impact family, where they have equal weight. All five families must be
-            available before Overall is ranked. Legacy Impact raw results remain historical; its retired score and CV evidence do not
+            or the highest measured peer. The reference is 80 kJ/m² for each method.
+            Overall assigns 14% each to Tensile, Stiffness, Consistency, Layer Adhesion, Torsion and Flexural modulus.
+            Izod and Charpy count for 7% each. Shrinkage counts for 2%. The latest saved non-development series supplies
+            the estimated Flexural modulus. At 5,000 MPa it earns 100 points. Measured weight adds the weights of all available scores.
+            Divide the sum of weighted scores by that weight. For example, if only Shrinkage is missing, the divisor is 98.
+            A measured zero keeps its weight. With no available scores Overall is blank. Izod and Charpy contribute independently.
+            Legacy Impact raw results remain historical. The retired score and CV evidence do not
             influence Overall, Consistency or current recommendations. Thermal remains independent, using the fixed 200 °C reference.
             Legacy Impact may appear as a separate visual radar reference: average available corrected Flat/Upright means divided
             by the matching rig maximum, times 100. 100% means the rig energy ceiling, not a modern material score. The reference
@@ -1679,11 +1688,11 @@ internal static class HelpContentCatalog
             separate axes; their scores require approved method references. Legacy Impact is a separate visual percentage of its
             matching rig maximum, averaging available corrected Flat/Upright means. It remains outside modern scores and coverage.
             100% describes the rig ceiling; partial breaks and hammer drag limit clean-break interpretation.
-            Score coverage reports available families and method scores. Group rows state how many member profiles are eligible for
-            Overall; individual axes average only their available evidence, while group Overall averages only eligible profiles.
+            Score coverage shows measured weight and the number of scored impact methods. Group rows show the mean
+            measured weight of rated materials and their count. Group Overall averages those same materials.
             Missing axes leave gaps with no invented zero markers or filled polygon. Measured zero keeps its marker. Partial profiles
             remain visible even without Overall. Thermal remains independent. Torsion is the ninth axis, using average available
-            Flat/Upright mean peak torque / fixed 2 N·m × 100, capped at 100; it stays outside Overall and Consistency.
+            Flat/Upright mean peak torque / fixed 2 N·m × 100, capped at 100; its Overall weight is 14%.
             Individual and grouped Torsion scores use the same versioned reference; the reference never follows filters. This view changes no data.
             Flexible Material Testing shows separate native-unit bars and mean/n/SD/CV/range for visible materials, even without Overall.
             Chart Mode groups these rows by manufacturer, material type or the other selected category; it does not pool their statistics.
@@ -1748,9 +1757,10 @@ internal static class HelpContentCatalog
 
             Reset restores defaults, Refresh rebuilds read-only rows and Export CSV writes displayed scope. Clear Materials filters
             before whole-database interpretation.
-            Overall requires all five equal families: Tensile, combined Izod/Charpy impact, Stiffness, Consistency and Layer Adhesion.
-            Both approved method scores are required for the impact family; unavailable evidence blocks Overall rather than improving
-            a partial mean. Izod and Charpy each use 80 kJ/m² = 100 points; Overall is available only when all five families have evidence.
+            Overall uses the available scores. Tensile, Stiffness, Consistency, Layer Adhesion, Flexural modulus and Torsion each
+            contribute 14%, Izod and Charpy each contribute 7%, and Shrinkage contributes 2%.
+            The Measured weight column shows the total available weight used as the divisor. Missing scores have no weight.
+            Measured zeros keep their weight. Izod and Charpy each use 80 kJ/m² = 100 points and count independently.
             Their measured kJ/m² remains available. Fixed references never follow filters or cohort maxima. Thermal remains independent.
             Consistency includes valid direct-method and Tensile CV/sample evidence; legacy Impact is excluded from current scoring.
             Flexible Material Testing has its own category selector and Export Flexible CSV. Visible Materials and Base Material,
@@ -1765,6 +1775,8 @@ internal static class HelpContentCatalog
             Choose a performance Category, including Best Izod, Best Charpy and Best Thermal Resistance, and
             Overall/Base Material/Manufacturer grouping, then optional scope filters. Rows per group
             defaults to 10; 5, 50, 100 and All are available. Reset, Refresh and Export CSV operate on this read-only projection.
+            Measured weight shows the percentage of the Overall calculation backed by available scores. This column
+            also appears in the ranking CSV. It does not affect the rank for an individual test.
             Flexible Material Testing uses its own category selector and Export Flexible CSV. The same visible-material/scope filters,
             grouping and rows limit apply independently to each exact method/condition. Tied ranks share place; Overall is unchanged.
             """, "category rankings", "winner", "rows per group", "10", "CSV"),
@@ -1775,7 +1787,7 @@ internal static class HelpContentCatalog
             Choose All, Performance, Material family or Reinforcement awards plus optional scope filters. Performance includes the
             Best Izod Material, Best Charpy Material and fixture-specific Best Thermal Resistance awards. Rows show Winner, score,
             Runner Up, Use Case, Why and Status. Reset/Refresh rebuild read-only awards and Export CSV writes them; this view does not
-            publish. Pending method references or incomplete Overall coverage cannot produce a winner for those scores.
+            publish. Overall requires at least one score. Check Measured weight in Rankings Dashboard before comparing winners.
             Flexible Material Testing uses its own category selector and Export Flexible CSV with the same visible-material and
             Base Material/Manufacturer/Reinforcement filters. Two measured materials with matching conditions are required.
             Highest retention, lowest 10-30 s force reduction and lowest residual height loss preserve all tied winners.
@@ -2125,10 +2137,17 @@ internal static class HelpContentCatalog
             Build Public Report Package ensures missing or stale eligible reports, verifies the six public report families and creates
             the canonical portfolio index, manifest and catalog. Main Website DATA is different: Website Export includes every active,
             non-archived MaterialID while the public-report flags govern linked report artifacts.
+            Public material reports use only materials enabled for Public reports when calculating ranks, averages, peers and
+            alternatives. The main website includes all active materials, so rank positions can differ.
 
             Website DATA and eligible material/comparison reports include nullable fixture thermal result °C, normalized score,
-            method version and limitation wording. The nine-axis public radar uses Tensile, Legacy Impact (%), Izod, Charpy, Torsion, Stiffness, Thermal, Layer adhesion
-            and Consistency; legacy Overall remains separate. Thermal wording identifies the nearby BlueDOT probe and states that the
+            method version and limitation wording. Material report radars retain Legacy Impact (%) as a historical reference.
+            The interactive website shows the historical chart at the bottom of Filament Database.
+            Newly generated reports use the same Overall rating as Rankings Dashboard and the website. Tensile, Stiffness,
+            Consistency, Layer Adhesion, Torsion and Flexural modulus contribute 14% each, Izod and Charpy 7% each,
+            and Shrinkage 2%. Measured weight shows the share available for the weighted mean. Previously generated reports retain
+            their original values until regenerated.
+            Thermal wording identifies the nearby BlueDOT probe and states that the
             non-standard fixture result is not ASTM D648, ISO 75, specimen temperature, certified HDT or a manufacturer limit.
             Missing thermal evidence remains null/n/a. Source files, hashes, internal notes and paths are not public fields.
 
@@ -2266,8 +2285,20 @@ internal static class HelpContentCatalog
             temperature bar chart appears directly below Stiffness. In Selected filament vs material type averages, choose
             Fixture thermal temperature, °C from Metric to compare the selected result with matching material-type averages.
             Material Family Heatmap includes a Thermal column based on normalized thermal score. Verify that measured rows show
-            Thermal in the material detail and nine-axis radar while unmeasured rows remain unavailable.
+            Thermal in the material detail and radar while unmeasured rows remain unavailable.
             Thermal is a nearby BlueDOT probe-indicated fixture result, not ASTM D648, ISO 75 or specimen temperature.
+
+            Filament Database → Selected filament performance profile shows the selected filament and its group average
+            on ten axes. Both radars use Tensile, Izod, Charpy, Stiffness, Thermal, Layer adhesion, Consistency, Torsion,
+            Shrinkage and Flexural modulus. Scroll to Legacy Impact — historical comparison at the bottom of Filament
+            Database for the original Flat and Upright measurements in kJ/m². The main filters still apply.
+            Overall combined strength rating gives 14% each to Tensile, Stiffness, Consistency, Layer adhesion, Torsion
+            and Flexural modulus. Shrinkage contributes 2%. Overall divides the weighted sum by the measured weight.
+            The Measured weight column shows this percentage per filament. In grouped views it shows the average
+            measured weight of the filaments with a score.
+            Missing measurements are omitted. A measured zero keeps its weight. Without any scores the material remains unranked.
+            Izod and Charpy each contribute 7%. Consistency uses repeatability and sample counts from Tensile Flat
+            and Upright, Izod and Charpy. Legacy Impact contributes to neither Overall nor Consistency.
 
             Preview does not replace index.html, use Production paths or perform FTPS. Open index-test.html and inspect navigation,
             material counts, representative cards, report links and browser layout. Engineering Reports is a true `#reports` tab;

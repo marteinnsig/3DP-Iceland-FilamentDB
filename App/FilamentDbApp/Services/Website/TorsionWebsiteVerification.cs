@@ -34,13 +34,15 @@ public static class TorsionWebsiteVerification
             half["uprightErr"] is null && half["uprightCvPercent"] is null &&
             zero["uprightReadings"] is null && Equals(zero["rawDetailsPublished"], false) &&
             !json.Contains("PRIVATE", StringComparison.Ordinal) && !json.Contains("TestNotes", StringComparison.Ordinal) &&
-            payload.Tensile.All(row => row["overallScore"] is null) &&
+            payload.Tensile.Take(3).All(row => Equals(row["overallScore"], row["torsionScore"]) &&
+                Equals(row["measuredWeightPercent"], 14) && Equals(row["isOverallComparable"], true)) &&
+            payload.Tensile[3]["overallScore"] is null && Equals(payload.Tensile[3]["measuredWeightPercent"], 0) &&
             new WebsiteRadarGeneratorService().VerifyRadarPayload(payload).Passed;
 
         const string template = "</head>function renderAll(){renderPendulumCharts();}" +
-            "const scoreKeys=['legacyImpactRadarPercent'];" +
-            "legacyImpactRadarPercent:canonicalScores.get(label)?.legacyImpactRadarPercent??null," +
-            "||r.legacyImpactRadarPercent!=null);" +
+            "const scoreKeys=['layerAdhesionScore'];" +
+            "izodMean:izodMap.get(label)?.value??null," +
+            "||r.charpyMean!=null);" +
             "   thermalScore:avg(group.map(x=>x.thermalScore))," +
             "   ['Thermal',metricValue(row.thermalScore)],\n   ['Consistency',metricValue(row.consistencyScore)],\n   ['Layer adhesion',metricValue(row.layerAdhesionScore)]" +
             " attachTips('performanceProfileChart');";

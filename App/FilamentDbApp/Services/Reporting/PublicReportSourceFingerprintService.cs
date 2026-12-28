@@ -84,6 +84,8 @@ public sealed class PublicReportSourceFingerprintService
 
         var canonical = new StringBuilder(32768);
         canonical.Append(Schema).Append('\n');
+        // Rebuild cached HTML and PDFs when the formula changes, even if all scores are unavailable.
+        AppendValue(canonical, "ScorePolicy", EngineeringScoringService.PolicyVersion);
         foreach (var materialId in publicMaterialIds
                      .Where(value => !string.IsNullOrWhiteSpace(value))
                      .Select(value => value.Trim())

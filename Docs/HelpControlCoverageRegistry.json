@@ -1,6 +1,21 @@
 {
   "Schema": "3dpiceland.help-control-coverage.v1",
   "Release": "v71.0.35",
+  "CombinedStrengthRating": {
+    "HelpDestination": "material-detail.charts",
+    "RelatedTopics": ["analysis.rankings", "analysis.category-rankings", "material-detail.analytics", "measurements.flexural", "measurements.torsion", "measurements.shrinkage", "reports.public-builds", "website.preview"],
+    "EntryPoint": "Material Detail > Charts > Overall",
+    "Scope": "Read-only shared score and Measured weight columns. Six 14% terms, independent 7% Izod and 7% Charpy terms and 2% Shrinkage. Divide by the sum of available weights.",
+    "Contract": "ImpactScorePolicyVerification, REPORT-110 live score and public report cohort parity and website verification check calculation and eligibility. Owner reviews Help navigation and chart labels.",
+    "Status": "manual-only"
+  },
+  "WebsiteImpactHistory": {
+    "HelpDestination": "website.preview",
+    "EntryPoint": "Filament Database > Selected filament performance profile",
+    "Scope": "Both ten-axis radars, modern Izod and Charpy charts and the final Legacy Impact historical comparison in kJ/m². Material report radars remain under reports.public-builds.",
+    "Contract": "PendulumPresentationVerification and Tools/Test-PendulumWebsiteDetails.cjs cover score isolation, history placement and template reuse.",
+    "Status": "manual-only"
+  },
   "FlexuralBehaviorExplorer": {
     "HelpDestination": "website.preview",
     "EntryPoint": "Filament Database > Flexural Behavior Explorer > Filaments",
@@ -53,7 +68,7 @@
     "RadioButton": 0,
     "DatePicker": 0,
     "DataGrid": 38,
-    "DataGridColumn": 432
+    "DataGridColumn": 434
   },
   "SurfaceCounts": {
     "TopLevelTab": 29,

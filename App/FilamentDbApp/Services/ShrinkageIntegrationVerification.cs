@@ -33,10 +33,17 @@ public static class ShrinkageIntegrationVerification
             var typed = scorer.BuildProfile(summary);
             var metric = scorer.BuildProfile(null, [Metric(summary.Shrinkage!.MeanShrinkagePercent!.Value)]);
             if (typed.ShrinkageScore != metric.ShrinkageScore || typed.ShrinkageMeanPercent != metric.ShrinkageMeanPercent ||
-                typed.OverallScore is not null || typed.ConsistencyScore is not null) return false;
+                typed.ScoredComponentCount != 1 || metric.ScoredComponentCount != 1 ||
+                !typed.IsOverallComparable || !metric.IsOverallComparable ||
+                typed.MeasuredWeightPercent != 2 || metric.MeasuredWeightPercent != 2 ||
+                typed.OverallScore != typed.ShrinkageScore || metric.OverallScore != metric.ShrinkageScore ||
+                typed.ConsistencyScore is not null || metric.ConsistencyScore is not null) return false;
         }
+        var unmeasured = scorer.BuildProfile(missing);
         if (scorer.BuildProfile(measured).ShrinkageScore != 50 || scorer.BuildProfile(zero).ShrinkageScore != 100 ||
-            scorer.BuildProfile(missing).ShrinkageScore is not null || scorer.BuildProfile(null, []).ShrinkageScore is not null ||
+            unmeasured.ShrinkageScore is not null || unmeasured.ScoredComponentCount != 0 ||
+            unmeasured.MeasuredWeightPercent != 0 || unmeasured.IsOverallComparable || unmeasured.OverallScore is not null ||
+            scorer.BuildProfile(null, []).ShrinkageScore is not null ||
             scorer.BuildProfile(null, [Metric(double.NaN)]).ShrinkageScore is not null ||
             scorer.BuildProfile(null, [Metric(1.25), Metric(1.25)]).ShrinkageScore is not null) return false;
 
@@ -60,6 +67,9 @@ public static class ShrinkageIntegrationVerification
             json.Contains("\"79\"", StringComparison.Ordinal) || payload.Shrinkage.Count != 3 ||
             payload.Shrinkage.Count(row => row["value"] is double) != 2 ||
             !Equals(payload.Shrinkage[0]["value"], 1.25) || !Equals(payload.Shrinkage[1]["value"], 0d) ||
+            !Equals(payload.Tensile[0]["overallScore"], 50d) || !Equals(payload.Tensile[1]["overallScore"], 100d) ||
+            !payload.Tensile.Take(2).All(row => Equals(row["measuredWeightPercent"], 2) && Equals(row["isOverallComparable"], true)) ||
+            !Equals(payload.Tensile[2]["measuredWeightPercent"], 0) || payload.Tensile[2]["overallScore"] is not null ||
             !Equals(payload.Tensile[0]["shrinkageReferenceMaximumMm"], 2d) ||
             !Equals(payload.Tensile[0]["shrinkageReferenceMaximumPercent"], 2.5d) ||
             !Equals(payload.Tensile[0]["shrinkageReferencePolicyVersion"], ShrinkageStatistics.RadarPolicyVersion) ||

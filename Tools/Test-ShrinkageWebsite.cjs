@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const root = path.resolve(__dirname, '..');
 const source = fs.readFileSync(path.join(root, 'App/FilamentDbApp/Services/Website/ShrinkageWebsitePresentationService.cs'), 'utf8');
 const pendulum = fs.readFileSync(path.join(root, 'App/FilamentDbApp/Services/Website/PendulumWebsitePresentationService.cs'), 'utf8');
-const rawScript = text => text.match(/const string script = """\r?\n([\s\S]*?)\r?\n""";/)?.[1];
+const rawScript = text => text.match(/const string [Ss]cript = """\r?\n([\s\S]*?)\r?\n""";/)?.[1];
 const script = rawScript(source);
 assert.ok(script, 'Owned Shrinkage script is present');
 const pairRegion = source.slice(source.indexOf('var replacements ='), source.indexOf('foreach (var (oldValue'));
@@ -21,7 +21,7 @@ const migrationValues = migration.slice(1).map(value => JSON.parse('"' + value +
 // Exercise production literals, not a reimplemented chart. This shell models the
 // supported template boundaries; canonicalScoreRows itself comes from its owning service.
 let canonical = rawScript(pendulum).split('function renderPendulumCharts(){')[0];
-canonical = canonical.replace("'legacyImpactRadarPercent'];", "'legacyImpactRadarPercent','torsionScore'];");
+canonical = canonical.replace("'layerAdhesionScore'];", "'layerAdhesionScore','torsionScore'];");
 const template = `<head></head><script>
 ${canonical}
 function advancedRows(){

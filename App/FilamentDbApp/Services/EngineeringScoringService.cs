@@ -8,7 +8,8 @@ public sealed class EngineeringScoringService
 {
     // Fixed references; legacy Impact is excluded from every Overall input.
     private const double TensileReferenceMpa = 80.0;
-    public const string PolicyVersion = "engineering-score-v70-1";
+    public const string PolicyVersion = "engineering-score-v3-available-weight";
+    public const double FlexuralModulusReferenceMpa = 5000d;
     private const double StiffnessReferenceMpa = 3000.0;
 
     public EngineeringScoreProfile BuildProfile(
@@ -29,6 +30,7 @@ public sealed class EngineeringScoringService
         var charpyScore = ReadIndependentScore(metrics, "Charpy");
         var torsion = ReadTorsionScore(metrics);
         var shrinkage = ReadShrinkage(metrics);
+        var flexural = ReadFlexuralModulus(metrics);
         var consistencyScore = ConsistencyCalibrationService.CalculateScore(
             new double?[]
             {
@@ -43,7 +45,8 @@ public sealed class EngineeringScoringService
         var layerAdhesionScore = LayerAdhesionScore(tensileUpright, tensileFlat);
 
         var impactFamily = CombineImpactScores(izodScore, charpyScore);
-        var overall = CompleteOverall(tensileScore, stiffnessScore, consistencyScore, layerAdhesionScore, impactFamily);
+        var overall = CalculateOverall(tensileScore, stiffnessScore, consistencyScore, layerAdhesionScore,
+            flexural, torsion.Score, izodScore, charpyScore, shrinkage.Score);
         var thermal = ThermalAnalyticsService.Project(thermalResultTemperatureC);
 
         return new EngineeringScoreProfile
@@ -60,6 +63,7 @@ public sealed class EngineeringScoringService
             IzodScore = izodScore,
             CharpyScore = charpyScore,
             TorsionScore = torsion.Score,
+            FlexuralModulusScore = flexural,
             ShrinkageScore = shrinkage.Score,
             ShrinkageMeanPercent = shrinkage.Mean,
             TorsionMeanTorqueNm = torsion.Mean,
@@ -69,7 +73,8 @@ public sealed class EngineeringScoringService
             ThermalScore = thermal?.Score,
             ThermalResultTemperatureC = thermal?.ResultTemperatureC,
             MeasuredImpactMethodCount = (ReadIndependentSamples(metrics, "Izod").HasValue ? 1 : 0) + (ReadIndependentSamples(metrics, "Charpy").HasValue ? 1 : 0),
-            OverallScore = overall
+            OverallScore = overall.Score,
+            MeasuredWeightPercent = overall.Weight
         };
     }
 
@@ -103,7 +108,9 @@ public sealed class EngineeringScoringService
             });
         var layerAdhesionScore = LayerAdhesionScore(tensileUpright, tensileFlat);
         var impactFamily = CombineImpactScores(izodScore, charpyScore);
-        var overall = CompleteOverall(tensileScore, stiffnessScore, consistencyScore, layerAdhesionScore, impactFamily);
+        var flexural = ScoreFlexuralModulus(summary.FlexuralModulusMpa);
+        var overall = CalculateOverall(tensileScore, stiffnessScore, consistencyScore, layerAdhesionScore,
+            flexural, summary.Torsion?.Score, izodScore, charpyScore, summary.Shrinkage?.Score);
         var thermal = ThermalAnalyticsService.Project(thermalResultTemperatureC);
 
         return new EngineeringScoreProfile
@@ -117,6 +124,7 @@ public sealed class EngineeringScoringService
             IzodScore = izodScore,
             CharpyScore = charpyScore,
             TorsionScore = summary.Torsion?.Score,
+            FlexuralModulusScore = flexural,
             ShrinkageScore = summary.Shrinkage?.Score,
             ShrinkageMeanPercent = summary.Shrinkage?.MeanShrinkagePercent,
             TorsionMeanTorqueNm = summary.Torsion?.MeanTorqueNm,
@@ -126,7 +134,8 @@ public sealed class EngineeringScoringService
             ThermalScore = thermal?.Score,
             ThermalResultTemperatureC = thermal?.ResultTemperatureC,
             MeasuredImpactMethodCount = (summary.HasIzodResults ? 1 : 0) + (summary.HasCharpyResults ? 1 : 0),
-            OverallScore = overall
+            OverallScore = overall.Score,
+            MeasuredWeightPercent = overall.Weight
         };
     }
 
@@ -144,8 +153,44 @@ public sealed class EngineeringScoringService
         return (mean, ShrinkageStatistics.ScoreFromPercent(mean));
     }
 
-    private static double? CompleteOverall(params double?[] families) =>
-        families.All(value => value is >= 0 and <= 100) ? families.Average(value => value!.Value) : null;
+    private static double? ScoreFlexuralModulus(double? meanMpa) =>
+        meanMpa is double value && double.IsFinite(value) && value >= 0
+            ? Normalize(value, FlexuralModulusReferenceMpa) : null;
+
+    private static double? ReadFlexuralModulus(IEnumerable<TestSummaryMetric> metrics)
+    {
+        var rows = metrics.Where(row => row.TestType == "Flexural" &&
+            row.MetricName == "Estimated flexural modulus").ToArray();
+        return rows.Length == 1 && rows[0].Unit == "MPa" &&
+            double.TryParse(rows[0].MetricValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+            ? ScoreFlexuralModulus(value) : null;
+    }
+
+    private static (double? Score, int Weight) CalculateOverall(double? tensile, double? stiffness,
+        double? consistency, double? layer, double? flexural, double? torsion,
+        double? izod, double? charpy, double? shrinkage)
+    {
+        var sum = 0d;
+        var weight = 0;
+        void Include(double? score, int percent)
+        {
+            // A measured zero contributes its weight. Missing evidence contributes neither term.
+            if (score is not (>= 0 and <= 100)) return;
+            sum += score.Value * percent;
+            weight += percent;
+        }
+
+        Include(tensile, 14);
+        Include(stiffness, 14);
+        Include(consistency, 14);
+        Include(layer, 14);
+        Include(flexural, 14);
+        Include(torsion, 14);
+        Include(izod, 7);
+        Include(charpy, 7);
+        Include(shrinkage, 2);
+        return (weight == 0 ? null : sum / weight, weight);
+    }
 
     private static (double? Mean, double? Score) ReadTorsionScore(IEnumerable<TestSummaryMetric> metrics)
     {
@@ -201,9 +246,7 @@ public sealed class EngineeringScoringService
     private static double? LayerAdhesionScore(double? uprightMpa, double? flatMpa)
     {
         if (!uprightMpa.HasValue || !flatMpa.HasValue || flatMpa.Value <= 0) return null;
-        // Website radar uses the layer-adhesion ratio as a 0-100 normalized axis. The full website
-        // version normalizes against the visible dataset; in the app foundation we clamp the
-        // physical ratio to 0-100 until the complete comparison dataset is available.
+        // This physical ratio is independent of the currently visible cohort.
         return Math.Clamp((uprightMpa.Value / flatMpa.Value) * 100.0, 0.0, 100.0);
     }
 

@@ -106,7 +106,9 @@ public static class FlexuralWebsitePresentationVerification
         Check(stale != transformed && FlexuralWebsitePresentationService.Apply(stale) == transformed,
             "reused template refreshes Flexural script and styles without changing integration or render hooks");
         Check(FlexuralWebsiteIntegrationService.Apply(transformed) == transformed &&
-            !transformed.Contains("flexuralRadarModulus", StringComparison.Ordinal) && transformed.Contains("/5000*100", StringComparison.Ordinal) &&
+            !transformed.Contains("flexuralRadarModulus", StringComparison.Ordinal) &&
+            transformed.Contains("flexuralIntegrationNumber(raw.flexuralModulusScore)", StringComparison.Ordinal) &&
+            !transformed.Contains("/5000*100", StringComparison.Ordinal) &&
             transformed.Contains("metrics.push(['Flexural modulus'", StringComparison.Ordinal),
             "radar always includes the owner-approved modulus axis without a checkbox");
         Check(new[] { "Flexural Performance", "Extended Flexural Analysis", "Flexural Behavior Explorer",

@@ -162,6 +162,7 @@ xaml.category-rankings.datagridtextcolumn.category-score	Category Rankings	DataG
 xaml.category-rankings.datagridtextcolumn.group	Category Rankings	DataGridTextColumn	Group	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.category-rankings.datagridtextcolumn.manufacturer	Category Rankings	DataGridTextColumn	Manufacturer	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.category-rankings.datagridtextcolumn.material	Category Rankings	DataGridTextColumn	Material	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
+xaml.category-rankings.datagridtextcolumn.measured-weight	Category Rankings	DataGridTextColumn	Measured weight	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.category-rankings.datagridtextcolumn.overall	Category Rankings	DataGridTextColumn	Overall	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.category-rankings.datagridtextcolumn.reinforcement	Category Rankings	DataGridTextColumn	Reinforcement	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.category-rankings.datagridtextcolumn.status	Category Rankings	DataGridTextColumn	Status	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
@@ -670,6 +671,7 @@ xaml.rankings-dashboard.datagridtextcolumn.izod	Rankings Dashboard	DataGridTextC
 xaml.rankings-dashboard.datagridtextcolumn.layer-adhesion	Rankings Dashboard	DataGridTextColumn	Layer Adhesion	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.rankings-dashboard.datagridtextcolumn.manufacturer	Rankings Dashboard	DataGridTextColumn	Manufacturer	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.rankings-dashboard.datagridtextcolumn.material	Rankings Dashboard	DataGridTextColumn	Material	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
+xaml.rankings-dashboard.datagridtextcolumn.measured-weight	Rankings Dashboard	DataGridTextColumn	Measured weight	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.rankings-dashboard.datagridtextcolumn.overall	Rankings Dashboard	DataGridTextColumn	Overall	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.rankings-dashboard.datagridtextcolumn.rank-score	Rankings Dashboard	DataGridTextColumn	Rank Score	editable-column-candidate	v50.4.2	analysis.controls-fields	covered
 xaml.rankings-dashboard.datagridtextcolumn.reinforcement	Rankings Dashboard	DataGridTextColumn	Reinforcement	editable-column-candidate	v50.4.2	analysis.controls-fields	covered

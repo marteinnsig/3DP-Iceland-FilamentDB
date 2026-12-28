@@ -1,3 +1,23 @@
+## Overall rating · 2026-12-28
+
+`material-detail.charts` and `analysis.rankings` describe the fixed weights
+and weighted mean of available scores, including separate Izod and Charpy
+terms. `material-detail.analytics` explains group averages. The read-only
+**Measured weight** columns in Rankings Dashboard and Category Rankings
+and their CSV exports report the original weight of available terms.
+`measurements.flexural`, `measurements.torsion` and `measurements.shrinkage`
+own the new reference inputs. `reports.public-builds` and `website.preview`
+explain the generated outputs. Public material reports restrict comparison
+groups to eligible materials. Website DATA retains all active materials.
+All rating fields remain read-only.
+Keyboard actions and measurement persistence are unchanged.
+
+## Filament Database → Selected filament performance profile · 2026-12-28
+
+`website.preview` owns both ten-axis radars and the final Legacy Impact —
+historical comparison chart. The separate material report reference belongs
+to `reports.public-builds`. The change adds no Windows controls or saved state.
+
 ## Materials → Filters → Test status · 2026-12-21
 
 `materials.controls-fields` owns **Find missing measurements**.

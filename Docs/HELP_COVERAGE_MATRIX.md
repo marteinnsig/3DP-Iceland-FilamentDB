@@ -1,3 +1,20 @@
+## Shared Overall rating · 2026-12-28
+
+| Surface | Help destination | Coverage |
+|---|---|---|
+| Material Detail → Charts and Analytics | `material-detail.charts`, `material-detail.analytics` | Weights, eligibility, group averages and separate radar axes. |
+| Rankings Dashboard and Category Rankings | `analysis.rankings`, `analysis.category-rankings` | Measured weight, CSV export, independent 7% impact methods, missing scores and measured zero. |
+| Measurements | `measurements.flexural`, `measurements.torsion`, `measurements.shrinkage` | Latest series modulus in MPa, peak torque in N·m and signed shrinkage from 80 mm. |
+| Public report builds and Website Preview | `reports.public-builds`, `website.preview` | Same Overall for the same evidence. Report peers, ranks and alternatives use the public-report selection. Website DATA covers all active materials. Previously generated artifacts retain their values. |
+
+## Website radar and historical impact · 2026-12-28
+
+| Surface | Help destination | Coverage |
+|---|---|---|
+| Filament Database → Selected filament performance profile | `website.preview` | Ten axes for both the filament and group. Izod and Charpy remain separate. |
+| Filament Database → Legacy Impact — historical comparison | `website.preview` | Final chart, Flat and Upright readings, filters and units. |
+| Reports → Public report builds | `reports.public-builds` | Material reports retain the historical reference. |
+
 ## Materials filters · 2026-12-21
 
 | Surface | Help destination | Coverage |

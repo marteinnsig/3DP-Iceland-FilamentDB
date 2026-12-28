@@ -108,7 +108,7 @@ public sealed class WebsiteVerificationService
             "3DP-THERMAL-PUBLIC-v61.0.7-r3",
             "<th>Stiffness</th><th>Thermal</th><th>Layer adhesion</th>",
             "3DP-DIRECT-PENDULUM-v70.0.1", "DATA.izod", "DATA.charpy",
-            "canonicalScoreRows", "scoreCoverage", "scorePolicyVersion", "isOverallComparable",
+            "canonicalScoreRows", "scoreCoverage", "scorePolicyVersion", "isOverallComparable", "measuredWeightPercent",
             "performanceProfileChart");
         var tensileSection = GetChartSection(templateHtml, "tensileChart");
         var impactSection = GetChartSection(templateHtml, "impactChart");

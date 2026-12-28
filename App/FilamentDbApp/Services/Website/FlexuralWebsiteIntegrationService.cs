@@ -7,9 +7,19 @@ public static class FlexuralWebsiteIntegrationService
 
     public static string Apply(string html)
     {
-        if (html.Contains(Marker, StringComparison.Ordinal)) return html;
         const string renderAnchor = "function renderAll(){renderFlexuralWebsite();";
         const string radarAnchor = " const w=560,h=580,cx=280,cy=315";
+        var start = html.IndexOf(Marker, StringComparison.Ordinal);
+        if (start >= 0)
+        {
+            // Older exports calculated the radar score in the browser and described
+            // the five-family Overall. Refresh this block without duplicating hooks.
+            var end = html.IndexOf(renderAnchor, start, StringComparison.Ordinal);
+            if (end < 0 || html.LastIndexOf(Marker, StringComparison.Ordinal) != start ||
+                !html.AsSpan(end + renderAnchor.Length).StartsWith("renderFlexuralIntegrations();", StringComparison.Ordinal))
+                throw new InvalidOperationException("The Flexural integration boundary is missing or ambiguous.");
+            return html[..start] + Marker + "\n" + Script + "\n" + html[end..];
+        }
         if (!html.Contains(renderAnchor, StringComparison.Ordinal) || !html.Contains(radarAnchor, StringComparison.Ordinal))
             throw new InvalidOperationException("The active website template does not support the Flexural comparison integration contract.");
         html = html.Replace(radarAnchor,
@@ -73,8 +83,7 @@ function flexuralIntegrationProfileSelectionUnique(){
 function flexuralIntegrationValues(raw){
  const result={materialId:raw.materialId,flexural:raw.flexural};
  Object.keys(flexuralIntegrationMetrics).forEach(id=>{result[id]=flexuralIntegrationValue(raw,id);});
- // The owner-approved fixed reference is display normalization, not a new Overall weight.
- result.flexuralModulusScore=result.flexuralModulus==null?null:Math.max(0,Math.min(100,result.flexuralModulus/5000*100));
+ result.flexuralModulusScore=result.flexuralModulus==null?null:flexuralIntegrationNumber(raw.flexuralModulusScore);
  return result;
 }
 const flexuralBaseAdvancedRows=advancedRows;
@@ -162,7 +171,7 @@ renderPerformanceProfile=function(){
  ['flexuralModulus','flexuralStress35','flexuralStrength','flexuralMaximumStress','flexuralExtendedPeak','flexuralBreakStrain','flexuralRetention','flexuralFinalForce'].forEach(id=>{
    const li=document.createElement('li');li.textContent=flexuralIntegrationStatText(raw,id);list.append(li);
  });box.append(list);
- const note=document.createElement('p');note.textContent='Radar reference: Estimated Flexural Modulus 5,000 MPa = 100 points, capped at 100. Matching-family radar averages use available material scores, not pooled specimen statistics. Strength and other Flexural metrics have no approved score normalization and are not added as radar axes. Flexural does not change Overall.';box.append(note);
+ const note=document.createElement('p');note.textContent='Estimated flexural modulus carries 14% of the full Overall weight. A modulus of 5,000 MPa or more earns 100 points. The radar averages available scores from matching filaments. Other flexural measurements are shown separately.';box.append(note);
  const method=document.createElement('p');method.textContent=flexuralIntegrationConfigurationText(raw)+' '+(raw.flexural.limitation||'');box.append(method);
  const button=document.createElement('button');button.type='button';button.textContent='Open Flexural details and measured points';button.addEventListener('click',()=>flexuralIntegrationOpen(raw.materialId));box.append(button);target.append(box);
 };

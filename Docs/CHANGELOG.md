@@ -1,3 +1,39 @@
+## Windows Release and website — Overall rating and historical impact · 2026-12-28
+
+The owner approved the preview. The local Release and live website now
+show 261 ratings for 277 active materials. Of these ratings, 174 have full
+coverage and 87 have partial coverage. The Windows download packages and
+update feed remain unchanged.
+
+The application, newly generated reports and website exports share
+`engineering-score-v3-available-weight`. Tensile, Stiffness, Layer adhesion,
+Consistency, Flexural modulus and Torsion contribute 14% each. Izod and
+Charpy contribute 7% each and Shrinkage contributes 2%. Each available
+score contributes independently. Overall divides the weighted sum by the
+measured weight shown on the website, in the application and in new reports.
+A measured zero retains its weight. No available scores means no rating. Live analysis now
+uses the same unrounded measurements as reports and website exports.
+Report fingerprints include the policy version. Historical files remain intact.
+Public material reports calculate ranks, group averages, peers and alternatives
+from the same selection of materials enabled for public reports. This prevents
+an excluded peer appearing with an incomplete score. The main website retains
+all active materials.
+
+The two interactive performance radars use ten axes. Legacy Impact —
+historical comparison now follows the color comparison at the bottom
+of Filament Database. Izod and Charpy retain their original position.
+Legacy Impact remains excluded from Overall and Consistency. The legend,
+ranking tooltips and group comparisons use the shared rating.
+
+Full Data Verification now tests the weights, incomplete and zero scores,
+duplicate labels, public ranking eligibility and exact agreement between
+Analytics and report inputs.
+The website tests also cover historical data, radar axes, score eligibility
+and older templates. The existing smoke scenario already runs Verification.
+The two read-only Measured weight columns reuse the existing ranking grids.
+No new input, AutomationId or tester permission is required. See
+[the acceptance record](OVERALL_RATING_ACCEPTANCE.md).
+
 ## Windows Release and website — Flexural Behavior Explorer · 2026-12-28
 
 The Filaments dropdown follows the main filters and compares up to five

@@ -17,11 +17,23 @@ public sealed class PublicReportPublishingService
         DocumentBrandIdentityService.DefaultBrandDisplayName;
     public const string PreviewRootFolderName = "public-report-preview";
 
+    // All reports render the application score. Radar coverage is a separate display measure.
+    internal static string OverallPolicyText =>
+        $"Overall rating ({EngineeringScoringService.PolicyVersion}). " +
+        "Tensile strength, stiffness, consistency, layer adhesion, estimated flexural modulus and torsion (peak torque) each carry 14%. " +
+        "Izod and Charpy count independently at 7% each using versioned method references. Shrinkage carries 2%. " +
+        "Measured weight is the sum of the weights for available scores. Overall is the sum of each available score " +
+        "multiplied by its weight, divided by the measured weight. At 0% measured weight, no rating is available. " +
+        "Legacy Impact and thermal results are excluded. Engineering-axis counts describe the displayed evidence.";
+
+    internal static string OverallCell(string score, int measuredWeightPercent) =>
+        $"{Value(score)}<br><small title=\"Measured weight\">{measuredWeightPercent}%</small>";
+
     public static IReadOnlyList<string> PublicFieldAllowlist { get; } = new[]
     {
         "MaterialID", "MaterialName", "FlexibleResults", "PendulumResults", "ShrinkageResults", "Manufacturer", "ProductLine", "BaseMaterial",
         "MaterialCategory", "VariantFinish", "Reinforcement", "Color", "TestCoverage",
-        "OverallScore", "TensileScore", "ImpactScore", "LegacyImpactRadarPercent", "IzodScore", "CharpyScore", "StiffnessScore", "ConsistencyScore",
+        "OverallScore", "MeasuredWeightPercent", "TensileScore", "ImpactScore", "LegacyImpactRadarPercent", "IzodScore", "CharpyScore", "StiffnessScore", "ConsistencyScore",
         "LayerAdhesionScore", "ThermalScore", "ThermalResultTemperatureC", "ThermalMethodVersion",
         "ThermalLimitation", "BestAxis", "MsrpUsdPerKg", "ManufacturerWebsite",
         "VideoReviewUrl", "VerifiedEngineeringAxes", "EngineeringSummary", "ExecutiveReview",
@@ -85,7 +97,7 @@ public sealed class PublicReportPublishingService
         var expectedPath = $"reports/materials/{SafeMaterialIdSegment(model.MaterialId)}";
         var materialIdPathPassed = string.Equals(publication.RelativeDirectory, expectedPath, StringComparison.Ordinal) &&
                                    publication.Html.Contains(WebUtility.HtmlEncode(model.MaterialId), StringComparison.Ordinal);
-        var publicFieldAllowlistPassed = PublicFieldAllowlist.Count == 54 &&
+        var publicFieldAllowlistPassed = PublicFieldAllowlist.Count == 55 &&
                                          publication.MetadataJson.Contains("publicFieldAllowlist", StringComparison.Ordinal) &&
                                          PublicFieldAllowlist.All(field => publication.MetadataJson.Contains($"\"{field}\"", StringComparison.Ordinal));
         var publicPayload = string.Join("\n", publication.Html, publication.Manifest, publication.MetadataJson, publication.PreviewIndexHtml);
@@ -110,6 +122,8 @@ public sealed class PublicReportPublishingService
         var methodologyLinksPassed = publication.Html.Contains("https://iskort.is/3dp/index.html#methodology", StringComparison.Ordinal) &&
                                      publication.Html.Contains("3DPIceland_Labs_Mechanical_Testing_Methodology_v1.0.pdf", StringComparison.Ordinal);
         var richContentPassed = publication.Html.Contains("Engineering interpretation", StringComparison.Ordinal) &&
+                                publication.Html.Contains(H(OverallPolicyText), StringComparison.Ordinal) &&
+                                publication.Html.Contains($"<th>Measured weight</th><td>{model.MeasuredWeightPercent}%</td>", StringComparison.Ordinal) &&
                                 publication.Html.Contains("Strengths", StringComparison.Ordinal) &&
                                 publication.Html.Contains("Limitations", StringComparison.Ordinal) &&
                                 publication.Html.Contains("Recommended applications", StringComparison.Ordinal) &&
@@ -177,7 +191,8 @@ public sealed class PublicReportPublishingService
         };
         var scoreRows = new[]
         {
-            ("Overall", model.OverallScore), ("Tensile", model.TensileScore), ("Impact", model.ImpactScore), ("Izod", model.IzodScore), ("Charpy", model.CharpyScore),
+            ("Overall", model.OverallScore), ("Measured weight", $"{model.MeasuredWeightPercent}%"),
+            ("Tensile", model.TensileScore), ("Impact", model.ImpactScore), ("Izod", model.IzodScore), ("Charpy", model.CharpyScore),
             ("Stiffness", model.StiffnessScore), ("Consistency", model.ConsistencyScore),
             ("Layer adhesion", model.LayerAdhesionScore), ("Thermal", model.ThermalScore),
             ("Best available axis", model.BestAxis)
@@ -193,7 +208,7 @@ public sealed class PublicReportPublishingService
         var applications = ListHtml(model.RecommendedApplications, "Review manually against the intended application.");
         var peerRows = model.PeerContext.Count == 0
             ? "<tr><td colspan=\"8\">No same-material peers with governed score context are available.</td></tr>"
-            : string.Join("", model.PeerContext.Select(peer => $"<tr><td>{H(peer.MaterialId)}</td><td>{H(peer.MaterialName)}</td><td>{H(peer.Manufacturer)}</td><td>{H(peer.OverallScore)}</td><td>{H(peer.TensileScore)}</td><td>{H(peer.ImpactScore)}</td><td>{H(peer.IzodScore)}</td><td>{H(peer.CharpyScore)}</td></tr>"));
+            : string.Join("", model.PeerContext.Select(peer => $"<tr><td>{H(peer.MaterialId)}</td><td>{H(peer.MaterialName)}</td><td>{H(peer.Manufacturer)}</td><td>{OverallCell(peer.OverallScore, peer.MeasuredWeightPercent)}</td><td>{H(peer.TensileScore)}</td><td>{H(peer.ImpactScore)}</td><td>{H(peer.IzodScore)}</td><td>{H(peer.CharpyScore)}</td></tr>"));
         var scoreProfile = ScoreProfileHtml(model);
         var radar = RadarHtml(model);
         var comparisonRows = ComparisonRowsHtml(model);
@@ -205,7 +220,7 @@ public sealed class PublicReportPublishingService
         var decisionGuidance = ListHtml(model.DecisionGuidance, "Review the governed score profile against the intended application.");
         var alternativeRows = model.BetterAlternatives.Count == 0
             ? "<tr><td colspan=\"8\">No stronger same-base-material alternatives were identified in the current governed dataset.</td></tr>"
-            : string.Join("", model.BetterAlternatives.Select(item => $"<tr><td>{H(item.MaterialId)}</td><td>{H(item.MaterialName)}</td><td>{H(item.Manufacturer)}</td><td>{Value(item.OverallScore)}</td><td>{Value(item.TensileScore)}</td><td>{Value(item.ImpactScore)}</td></tr>"));
+            : string.Join("", model.BetterAlternatives.Select(item => $"<tr><td>{H(item.MaterialId)}</td><td>{H(item.MaterialName)}</td><td>{H(item.Manufacturer)}</td><td>{OverallCell(item.OverallScore, item.MeasuredWeightPercent)}</td><td>{Value(item.TensileScore)}</td><td>{Value(item.ImpactScore)}</td></tr>"));
 
         return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
                $"<title>{H(model.MaterialName)} - Material Engineering Report</title>" +
@@ -226,8 +241,8 @@ public sealed class PublicReportPublishingService
                $"<div class=\"review-grid\"><section class=\"review\"><h2>Strengths</h2>{strengths}</section><section class=\"review\"><h2>Limitations</h2>{limitations}</section><section class=\"review\"><h2>Engineering trade-offs</h2>{tradeoffs}</section><section class=\"review\"><h2>Recommended applications</h2>{applications}</section></div>" +
                "<h2>Metric rankings and percentiles</h2><table><thead><tr><th>Metric</th><th>Score</th><th>Rank</th><th>Percentile</th></tr></thead><tbody>" + positionRows + "</tbody></table>" +
                "<h2>Decision guidance</h2><div class=\"note\">" + decisionGuidance + "</div>" +
-               "<h2>Better alternatives</h2><table><thead><tr><th>MaterialID</th><th>Material</th><th>Manufacturer</th><th>Overall</th><th>Tensile</th><th>Impact</th><th>Izod</th><th>Charpy</th></tr></thead><tbody>" + alternativeRows + "</tbody></table>" +
-               "<h2>Peer context</h2><p class=\"muted\">Highest-scoring same-base-material peers from the current governed dataset. This context is descriptive and is not recalculated by the public renderer.</p><table><thead><tr><th>MaterialID</th><th>Material</th><th>Manufacturer</th><th>Overall</th><th>Tensile</th><th>Impact</th><th>Izod</th><th>Charpy</th></tr></thead><tbody>" + peerRows + "</tbody></table>" +
+               "<h2>Better alternatives</h2><table><thead><tr><th>MaterialID</th><th>Material</th><th>Manufacturer</th><th>Overall<br><small>Weight</small></th><th>Tensile</th><th>Impact</th><th>Izod</th><th>Charpy</th></tr></thead><tbody>" + alternativeRows + "</tbody></table>" +
+               "<h2>Peer context</h2><p class=\"muted\">Highest-scoring same-base-material peers from the current governed dataset. This context is descriptive and is not recalculated by the public renderer.</p><table><thead><tr><th>MaterialID</th><th>Material</th><th>Manufacturer</th><th>Overall<br><small>Weight</small></th><th>Tensile</th><th>Impact</th><th>Izod</th><th>Charpy</th></tr></thead><tbody>" + peerRows + "</tbody></table>" +
                $"<h2>Public links</h2><div class=\"links\">{manufacturerLink}{videoLink}<a href=\"report.pdf\">Download PDF</a></div>" +
                "<h2>Methodology and limitations</h2><div class=\"note\">Results are comparative 3DPIceland measurements from home-built test equipment. Thermal is a nearby BlueDOT probe-indicated fixture temperature, not ASTM D648, ISO 75 or specimen temperature. Missing evidence remains n/a. Scores and test results are not recalculated by this publishing layer and do not replace certified manufacturer datasheets or accredited laboratory testing.</div>" +
                "<ul><li><a href=\"https://iskort.is/3dp/index.html#methodology\">Testing methodology</a></li><li><a href=\"https://iskort.is/3dp/3DPIceland_Labs_Mechanical_Testing_Methodology_v1.0.pdf\">Engineering methodology whitepaper</a></li></ul>" +
@@ -346,7 +361,8 @@ public sealed class PublicReportPublishingService
                      $"<div class=\"legend-item\"><span class=\"legend-line\" style=\"background:#2563eb\"></span><span>{Value(model.MaterialAverage.Label)}</span></div>" +
                      $"<div class=\"legend-item\"><span class=\"legend-line\" style=\"background:#0ea5e9\"></span><span>{Value(model.ManufacturerAverage.Label)}</span></div>" +
                      $"<p class=\"muted\">Legacy Impact radar: {Number(model.LegacyImpactRadarPercent, "% of legacy rig capacity")}. This historical visual reference is the mean corrected Flat/Upright result divided by the matching rig capacity; it is not a modern engineering score.</p>" +
-                     "<p class=\"muted\">Izod and Charpy use versioned method references and together form one equally weighted impact family. Overall requires all five families and both calibrated methods; incomplete profiles are not ranked. Legacy Impact and thermal are outside Overall. Missing axes have gaps with no marker or filled polygon; measured zero retains a centre marker.</p></div>";
+                     $"<p class=\"muted\">{H(OverallPolicyText)}</p>" +
+                     "<p class=\"muted\">Missing axes have gaps with no marker or filled polygon. Measured zero retains a centre marker.</p></div>";
         return svg + legend;
     }
     private static IEnumerable<double?> ProfileScores(PublicEngineeringScoreProfile profile) => new[]

@@ -14,10 +14,12 @@ public static class HorizontalWebsiteChartService
             "function renderCombined(){oldCombined();}function cvPartsFromRows(){return 9;}" +
             "function renderConsistency(){oldConsistency();}function strengthConsistencyRows(){return 7;}";
         var result = Apply(source);
+        var oldCombined = result.Replace("r.measuredWeightPercent", "OLD-OVERALL", StringComparison.Ordinal);
         var driftRejected = false;
         try { Apply(source.Replace("function rowScore", "function unsupported", StringComparison.Ordinal)); }
         catch (InvalidOperationException) { driftRejected = true; }
-        return driftRejected && Apply(result) == result && result.Contains("const DATA={sentinel:42};", StringComparison.Ordinal) &&
+        return driftRejected && oldCombined != result && Apply(oldCombined) == result && Apply(result) == result &&
+            result.Contains("const DATA={sentinel:42};", StringComparison.Ordinal) &&
             result.Contains("function rowScore(){return 42;}", StringComparison.Ordinal) &&
             !result.Contains("oldGrouped", StringComparison.Ordinal) && !result.Contains("oldSingle", StringComparison.Ordinal) &&
             !result.Contains("oldCombined", StringComparison.Ordinal) && !result.Contains("oldConsistency", StringComparison.Ordinal);
@@ -25,17 +27,28 @@ public static class HorizontalWebsiteChartService
 
     public static string Apply(string html)
     {
-        if (html.Contains(Marker, StringComparison.Ordinal)) return html;
+        var reused = html.Contains(Marker, StringComparison.Ordinal);
         using var stream = typeof(HorizontalWebsiteChartService).Assembly.GetManifestResourceStream(
             "FilamentDbApp.Assets.Website.HorizontalBarCharts.js")
             ?? throw new InvalidOperationException("The horizontal chart presentation resource is unavailable.");
         using var reader = new System.IO.StreamReader(stream);
         var script = reader.ReadToEnd();
         var helper = script[..script.IndexOf("// BEGIN renderGrouped", StringComparison.Ordinal)];
+        if (reused)
+        {
+            // Replace only the shared drawing helper. Method-specific chart hooks follow it.
+            var start = html.IndexOf(Marker, StringComparison.Ordinal) + Marker.Length;
+            var end = html.IndexOf("function renderGrouped(", start, StringComparison.Ordinal);
+            if (end < start || !html.AsSpan(start, end - start).Contains("function drawHorizontalMetrics(", StringComparison.Ordinal))
+                throw new InvalidOperationException("The saved horizontal chart helper is missing.");
+            html = html[..start] + "\n" + helper + html[end..];
+        }
         var boundaries = new[] { ("renderGrouped", "renderSingle"), ("renderSingle", "rowScore"),
             ("renderCombined", "cvPartsFromRows"), ("renderConsistency", "strengthConsistencyRows") };
         foreach (var (name, next) in boundaries)
         {
+            // Keep downstream measurement hooks intact on saved exports.
+            if (reused && name != "renderCombined") continue;
             var replacement = Regex.Match(script, $@"// BEGIN {name}\s*([\s\S]*?)// END {name}").Groups[1].Value;
             var pattern = $@"function {name}\([^)]*\)\{{[\s\S]*?(?=function {next}\()";
             if (string.IsNullOrWhiteSpace(replacement) || Regex.Matches(html, pattern).Count != 1)

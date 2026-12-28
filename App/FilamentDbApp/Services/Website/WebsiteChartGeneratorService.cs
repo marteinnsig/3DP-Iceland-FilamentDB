@@ -37,7 +37,10 @@ public sealed class WebsiteChartGeneratorService
             var summary = material.Summary;
             common["testedStatus"] = summary.TestedStatus;
             common["isFullyTested"] = summary.IsCompleteEngineeringSummary;
-            var profile = new EngineeringScoringService().BuildProfile(summary, FiniteCommonNumber(common, "thermalResultTemperatureC"));
+            var profile = new EngineeringScoringService().BuildProfile(summary with
+            {
+                FlexuralModulusMpa = FlexuralWebsiteExportService.PublishedModulus(material.Flexural)
+            }, FiniteCommonNumber(common, "thermalResultTemperatureC"));
             common["izodMeanKjM2"] = summary.Izod?.MeanKjM2;
             common["charpyMeanKjM2"] = summary.Charpy?.MeanKjM2;
             common["izodScore"] = profile.IzodScore;
@@ -47,10 +50,12 @@ public sealed class WebsiteChartGeneratorService
             common["legacyImpactRadarPercent"] = profile.LegacyImpactRadarPercent;
             common["legacyImpactRadarSource"] = profile.LegacyImpactRadarSource;
             common["impactFamilyScore"] = profile.ImpactFamilyScore;
+            common["flexuralModulusScore"] = profile.FlexuralModulusScore;
             common["stiffnessScore"] = profile.StiffnessScore;
             common["consistencyScore"] = profile.ConsistencyScore;
             common["layerAdhesionScore"] = profile.LayerAdhesionScore;
             common["overallScore"] = profile.OverallScore;
+            common["measuredWeightPercent"] = profile.MeasuredWeightPercent;
             common["scoreCoverage"] = profile.CoverageSummary;
             common["isOverallComparable"] = profile.IsOverallComparable;
             common["scorePolicyVersion"] = profile.ScorePolicyVersion;

@@ -2862,14 +2862,14 @@ public partial class MainWindow : Window
 
         var tensile = _database.GetTensileTestResult(materialId);
         var summaryMetrics = GetCanonicalTestSummaryMetrics(materialId)
-            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness" or "Rating")
+            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Flexural" or "Stiffness" or "Rating")
             .ToList();
 
         RenderPendulumDetails(materialId);
         RenderTorsionDetails(materialId);
         RenderShrinkageDetails(materialId);
         RenderEngineeringDashboard(row, tensile, summaryMetrics);
-        RenderChartScores(materialId, tensile, summaryMetrics);
+        RenderChartScores(materialId);
         TensileSummaryList.ItemsSource = BuildTensileSummaryFields(tensile);
 
         var metrics = summaryMetrics
@@ -2964,11 +2964,11 @@ public partial class MainWindow : Window
     }
 
 
-    private void RenderChartScores(string materialId, TensileTestResult? tensile, IReadOnlyList<TestSummaryMetric> metrics)
+    private void RenderChartScores(string materialId)
     {
         var thermalResults = _database.GetThermalDeflectionResults();
         var thermalResult = thermalResults.TryGetValue(materialId, out var result) ? result : (double?)null;
-        var profile = _scoringService.BuildProfile(tensile, metrics, thermalResult);
+        var profile = _scoringService.BuildProfile(CurrentScoringResults(materialId), thermalResult);
 
         ChartTensileScoreText.Text = FormatScore(profile.TensileScore);
         ChartImpactScoreText.Text = FormatLegacyImpactPercent(profile.LegacyImpactRadarPercent);
@@ -2987,7 +2987,7 @@ public partial class MainWindow : Window
             ? $"{profile.ThermalResultTemperatureC.Value:0.#} °C fixture result / fixed 200 °C reference"
             : profile.ThermalSource;
 
-        ChartScoreNoteText.Text = profile.CoverageSummary + ". Overall uses five equal families, including one combined Izod/Charpy family. Fixed method references do not follow filters. Legacy Impact and Thermal remain outside Overall.";
+        ChartScoreNoteText.Text = profile.CoverageSummary + ". Overall uses the weighted mean of available scores. Tensile, Stiffness, Consistency, Layer adhesion, Flexural modulus and Torsion count for 14% each, Izod and Charpy 7% each and Shrinkage 2%. Legacy Impact and Thermal remain outside Overall.";
     }
 
     private static string FormatScore(double? score)
@@ -3176,6 +3176,10 @@ public partial class MainWindow : Window
         AppendPendulumMetrics(materialId, metrics);
         AppendTorsionMetrics(materialId, metrics);
         AppendShrinkageMetrics(materialId, metrics);
+        // Choosing an older series for inspection does not change the score.
+        var latest = SelectComparisonFlexuralSeries(_flexuralSeries.Values, materialId, activeId: null);
+        if (latest is not null && FlexuralSummary(latest).Modulus is { Count: > 0, Mean: double mean })
+            Add("Flexural", "Estimated flexural modulus", mean.ToString("R", CultureInfo.InvariantCulture), "MPa");
         return metrics;
     }
 
@@ -4049,16 +4053,10 @@ public partial class MainWindow : Window
         var materialId = row.Table.Columns.Contains("Material ID")
             ? row["Material ID"]?.ToString()?.Trim() ?? string.Empty
             : string.Empty;
-        var tensile = _database.GetTensileTestResult(materialId);
-        var metrics = GetCanonicalTestSummaryMetrics(materialId)
-            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness" or "Rating")
-            .ToList();
-
+        var inputs = CurrentScoringResults(materialId);
         return new AnalyticsMaterialScore
         {
-            HasMeasurementEvidence = tensile?.HasAnyValue == true || metrics.Any(metric =>
-                (metric.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness") &&
-                !string.IsNullOrWhiteSpace(metric.MetricValue)),
+            HasMeasurementEvidence = inputs.HasAnyResults,
             Label = _detailService.BuildTitle(row),
             Manufacturer = DataTableHelpers.FirstValue(row, "Manufacturer", "Brand") ?? "",
             ProductLine = DataTableHelpers.FirstValue(row, "Product Line", "ProductLine") ?? "",
@@ -4066,8 +4064,7 @@ public partial class MainWindow : Window
             Variant = DataTableHelpers.FirstValue(row, "Variant / Finish", "Variant", "Finish") ?? "",
             Reinforcement = DataTableHelpers.FirstValue(row, "Reinforcement", "Reinforment") ?? "",
             Profile = _scoringService.BuildProfile(
-                tensile,
-                metrics,
+                inputs,
                 (thermalResults ?? _database.GetThermalDeflectionResults()).TryGetValue(materialId, out var thermalResult)
                     ? thermalResult
                     : null)
@@ -4083,6 +4080,7 @@ public partial class MainWindow : Window
             {
                 var items = group.ToList();
                 var profile = AverageProfile(items.Select(item => item.Profile));
+                var rated = items.Where(item => item.Profile.IsOverallComparable).ToList();
                 return new AnalyticsDisplayRow
                 {
                     Label = group.Key,
@@ -4109,7 +4107,8 @@ public partial class MainWindow : Window
                     LayerAdhesionDisplay = FormatScore(profile.LayerAdhesionScore),
                     ThermalDisplay = FormatScore(profile.ThermalScore),
                     OverallDisplay = FormatScore(profile.OverallScore),
-                    CoverageDisplay = $"{items.Count(item => item.Profile.IsOverallComparable)}/{items.Count} profiles eligible for Overall; available axes averaged separately"
+                    CoverageDisplay = rated.Count == 0 ? "Measured weight: 0%" :
+                        $"Mean measured weight: {rated.Average(item => item.Profile.MeasuredWeightPercent):0.#}% · {rated.Count}/{items.Count} rated"
                 };
             })
             .OrderByDescending(row => ParseScoreForSorting(row.OverallDisplay))
@@ -4142,6 +4141,8 @@ public partial class MainWindow : Window
             LegacyImpactRadarPercent = AverageNullable(list.Select(p => p.LegacyImpactRadarPercent)),
             IzodScore = AverageNullable(list.Select(p => p.IzodScore)),
             CharpyScore = AverageNullable(list.Select(p => p.CharpyScore)),
+            ImpactFamilyScore = AverageNullable(list.Select(p => p.ImpactFamilyScore)),
+            FlexuralModulusScore = AverageNullable(list.Select(p => p.FlexuralModulusScore)),
             TorsionScore = AverageNullable(list.Select(p => p.TorsionScore)),
             ShrinkageScore = AverageNullable(list.Select(p => p.ShrinkageScore)),
             StiffnessScore = AverageNullable(list.Select(p => p.StiffnessScore)),
@@ -4313,16 +4314,13 @@ public partial class MainWindow : Window
 
         var tensile = _database.GetTensileTestResult(materialId);
         var metrics = GetCanonicalTestSummaryMetrics(materialId)
-            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness" or "Rating")
+            .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Flexural" or "Stiffness" or "Rating")
             .ToList();
         var thermalResults = _database.GetThermalDeflectionResults();
         double? thermalMeasurement = thermalResults.TryGetValue(materialId, out var thermalResult)
             ? thermalResult
             : null;
-        var profile = _scoringService.BuildProfile(
-            tensile,
-            metrics,
-            thermalMeasurement);
+        var profile = _scoringService.BuildProfile(CurrentScoringResults(materialId), thermalMeasurement);
 
         var impactFlat = FindMetric(metrics, "Impact", "Flat", "kJ");
         var impactUpright = FindMetric(metrics, "Impact", "Upright", "kJ");
@@ -4393,7 +4391,8 @@ public partial class MainWindow : Window
             BuildComparisonRow("Thermal Score", snapshots, s => FormatScore(s?.Profile.ThermalScore), s => s?.Profile.ThermalScore),
             BuildComparisonRow("Torsion Score", snapshots, s => FormatScore(s?.Profile.TorsionScore), s => s?.Profile.TorsionScore),
             BuildComparisonRow("Shrinkage Score", snapshots, s => FormatScore(s?.Profile.ShrinkageScore), s => s?.Profile.ShrinkageScore),
-            BuildComparisonRow("Overall Profile", snapshots, s => FormatScore(s?.Profile.OverallScore), s => s?.Profile.OverallScore)
+            BuildComparisonRow("Overall Profile", snapshots, s => FormatScore(s?.Profile.OverallScore), s => s?.Profile.OverallScore),
+            BuildComparisonRow("Measured weight", snapshots, s => s is null ? "—" : $"{s.Profile.MeasuredWeightPercent}%", _ => null, rank: false, appendDelta: false)
         };
     }
 
@@ -4545,7 +4544,10 @@ public partial class MainWindow : Window
         public double? Thermal { get; init; }
         public double? PricePerKg { get; init; }
         public string RankScoreText => FormatScore(RankScore);
+        public int MeasuredWeightPercent { get; init; }
+        public string MeasuredWeightText => $"{MeasuredWeightPercent}%";
         public string OverallText => FormatScore(Overall);
+        public string OverallWithWeight => Overall.HasValue ? $"{OverallText} · {MeasuredWeightText} measured" : "—";
         public string TensileText => FormatScore(Tensile);
         public string ImpactText => FormatScore(Impact);
         public string IzodText => FormatScore(Izod);
@@ -4649,7 +4651,7 @@ public partial class MainWindow : Window
                 "Impact" => "Legacy Impact is retained as historical kJ/m² measurements; its modern score and ranking are retired.",
                 "Izod" or "Charpy" when ImpactScoreReferencePolicy.Current.ReferenceFor(metric) is null =>
                     $"{metric} scores and ranks await a fixed reference. Measured kJ/m² remains available in its measurement tab and Material Detail.",
-                "Overall" => "Overall requires all five score families and both Izod/Charpy scores. Missing measurements or fixed references leave Overall unavailable.",
+                "Overall" => "Overall needs at least one scored component. Measured weight shows how much of the full rating was available.",
                 _ => $"No ranking results for {metric}. Try Reset Filters, another metric, or clearing the Materials tab search/filter."
             };
             return;
@@ -4684,6 +4686,7 @@ public partial class MainWindow : Window
             Status = row.Status,
             RankScore = rankScore,
             Overall = row.OverallScore,
+            MeasuredWeightPercent = row.MeasuredWeightPercent,
             Tensile = row.TensileScore,
             Impact = row.ImpactScore,
             LegacyImpactRadarPercent = row.LegacyImpactRadarPercent,
@@ -4747,7 +4750,7 @@ public partial class MainWindow : Window
 
         var lines = new List<string>
         {
-            CsvLine("Rank", "Material", "Manufacturer", "Base Material", "Reinforcement", "Rank Score", "Overall", "Tensile", "Impact", "Izod", "Charpy", "Stiffness", "Consistency", "Layer Adhesion", "Thermal", "Best Axis", "Status")
+            CsvLine("Rank", "Material", "Manufacturer", "Base Material", "Reinforcement", "Rank Score", "Overall", "Measured weight", "Tensile", "Impact", "Izod", "Charpy", "Stiffness", "Consistency", "Layer Adhesion", "Thermal", "Best Axis", "Status")
         };
 
         lines.AddRange(rows.Select(row => CsvLine(
@@ -4758,6 +4761,7 @@ public partial class MainWindow : Window
             row.Reinforcement,
             row.RankScoreText,
             row.OverallText,
+            row.MeasuredWeightText,
             row.TensileText,
             row.ImpactText,
             row.IzodText,
@@ -4802,6 +4806,8 @@ public partial class MainWindow : Window
         public double? CategoryScore { get; init; }
         public double? Overall { get; init; }
         public string CategoryScoreText => FormatScore(CategoryScore);
+        public int MeasuredWeightPercent { get; init; }
+        public string MeasuredWeightText => $"{MeasuredWeightPercent}%";
         public string OverallText => FormatScore(Overall);
         public string BestAxis { get; init; } = string.Empty;
     }
@@ -4945,6 +4951,7 @@ public partial class MainWindow : Window
                         Status = row.Status,
                         CategoryScore = winners[i].Score,
                         Overall = row.Overall,
+                        MeasuredWeightPercent = row.MeasuredWeightPercent,
                         BestAxis = row.BestAxis
                     });
                 }
@@ -4955,7 +4962,7 @@ public partial class MainWindow : Window
         if (categoryRows.Count == 0)
         {
             CategoryRankingSummaryText.Text = "No category winners";
-            CategoryRankingStatusText.Text = $"No eligible category scores match this scope. Izod/Charpy need fixed references; Overall needs all five families and both methods. Other categories remain available when measured.";
+            CategoryRankingStatusText.Text = "No category scores match this scope. Overall uses the measured components. Individual rankings need the corresponding test.";
             return;
         }
 
@@ -5000,7 +5007,7 @@ public partial class MainWindow : Window
 
         var lines = new List<string>
         {
-            CsvLine("Category", "Group", "Rank", "Material", "Manufacturer", "Base Material", "Reinforcement", "Category Score", "Overall", "Best Axis", "Status")
+            CsvLine("Category", "Group", "Rank", "Material", "Manufacturer", "Base Material", "Reinforcement", "Category Score", "Overall", "Measured weight", "Best Axis", "Status")
         };
 
         lines.AddRange(rows.Select(row => CsvLine(
@@ -5013,6 +5020,7 @@ public partial class MainWindow : Window
             row.Reinforcement,
             row.CategoryScoreText,
             row.OverallText,
+            row.MeasuredWeightText,
             row.BestAxis,
             row.Status)));
 
@@ -5302,6 +5310,7 @@ public partial class MainWindow : Window
         public bool HasMechanical { get; init; }
         public bool HasFlexible { get; init; }
         public double? OverallScore { get; init; }
+        public int MeasuredWeightPercent { get; init; }
         public double? TensileScore { get; init; }
         public double? ImpactScore { get; init; }
         public double? LegacyImpactRadarPercent { get; init; }
@@ -5509,20 +5518,11 @@ public partial class MainWindow : Window
         MaterialResults? verifiedSummary = null;
         verifiedSummaries?.TryGetValue(materialId, out verifiedSummary);
 
-        // Verified Material Summary is the canonical downstream source. Avoid legacy
-        // per-material database reads when that governed summary is already available.
-        var tensile = verifiedSummary is null ? _database.GetTensileTestResult(materialId) : null;
-        var metrics = verifiedSummary is null
-            ? GetCanonicalTestSummaryMetrics(materialId)
-                .Where(m => m.TestType is "Tensile" or "Impact" or "Izod" or "Charpy" or "Torsion" or "Shrinkage" or "Stiffness" or "Rating")
-                .ToList()
-            : new List<TestSummaryMetric>();
+        var inputs = verifiedSummary ?? CurrentScoringResults(materialId);
         thermalResults ??= _database.GetThermalDeflectionResults();
         var thermalResult = thermalResults.TryGetValue(materialId, out var result) ? result : (double?)null;
-        var profile = verifiedSummary is not null
-            ? _scoringService.BuildProfile(verifiedSummary, thermalResult)
-            : _scoringService.BuildProfile(tensile, metrics, thermalResult);
-        var hasMechanical = verifiedSummary?.HasAnyResults == true || profile.OverallScore.HasValue || tensile?.HasAnyValue == true || metrics.Count > 0;
+        var profile = _scoringService.BuildProfile(inputs, thermalResult);
+        var hasMechanical = inputs.HasAnyResults || profile.OverallScore.HasValue;
         var nativePricingRow = _nativeMaterialRows.FirstOrDefault(item =>
             item.MaterialID.Equals(materialId, StringComparison.OrdinalIgnoreCase));
         var pricePerKg = ResolveCanonicalMsrpUsdPerKg(nativePricingRow, row);
@@ -5558,6 +5558,7 @@ public partial class MainWindow : Window
             HasVideo = hasVideo,
             HasMechanical = hasMechanical,
             OverallScore = profile.OverallScore,
+            MeasuredWeightPercent = profile.MeasuredWeightPercent,
             TensileScore = profile.TensileScore,
             ImpactScore = profile.ImpactScore,
             LegacyImpactRadarPercent = profile.LegacyImpactRadarPercent,
@@ -6708,7 +6709,8 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             LayerAdhesionScore = material.LayerAdhesionScore,
             ThermalScore = material.ThermalScore,
             ThermalResultTemperatureC = material.ThermalResultTemperatureC,
-            OverallScore = material.OverallScore
+            OverallScore = material.OverallScore,
+            MeasuredWeightPercent = material.MeasuredWeightPercent
         };
         var consistency = _engineeringConsistencyService.Analyze(material.VerifiedSummary, profile.ConsistencyScore);
         var peerCandidates = (activePlannerRows ?? BuildFilteredRecommendationPlannerRows())
@@ -6725,7 +6727,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
 
         RenderSelectedFlexibleHandoffs(row);
         SelectedMaterialIntelligenceTitle.Text = material.Label;
-        SelectedMaterialIntelligenceScore.Text = $"Overall engineering profile: {FormatScoreValue(profile.OverallScore)}/100 · Verified summary: {material.VerifiedSummary?.SummaryStatus ?? "unavailable"}";
+        SelectedMaterialIntelligenceScore.Text = $"Overall engineering profile: {FormatScore(profile.OverallScore)} · Measured weight: {profile.MeasuredWeightPercent}% · Verified summary: {material.VerifiedSummary?.SummaryStatus ?? "unavailable"}";
         SelectedMaterialIntelligenceEvidence.Text = BuildSelectedMaterialEvidence(profile);
         SelectedMaterialIntelligenceConsistencyStatus.Text = consistency.StatusLabel;
         SelectedMaterialIntelligenceConsistencySummary.Text = consistency.RepeatabilitySummary;
@@ -8908,10 +8910,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             if (string.IsNullOrWhiteSpace(materialId)) continue;
 
             verifiedSummaries.TryGetValue(materialId, out var summary);
-            var metrics = GetCanonicalTestSummaryMetrics(materialId)
-                .Where(metric => metric.TestType is "Tensile" or "Impact" or "Stiffness" or "Rating")
-                .ToList();
-            var profile = _scoringService.BuildProfile(_database.GetTensileTestResult(materialId), metrics);
+            var profile = _scoringService.BuildProfile(summary ?? CurrentScoringResults(materialId), summary?.HeatTemperatureC);
             var label = !string.IsNullOrWhiteSpace(GetCell(row, "Website Display Name"))
                 ? GetCell(row, "Website Display Name")!.Trim()
                 : _detailService.BuildTitle(row);
@@ -9240,13 +9239,60 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         return filtered.Count > 0 ? filtered : candidates;
     }
 
+    // Display strings round the measurements and can lose the unit of a CV.
+    // Read the same numeric inputs in the live views and the batch exports.
+    private MaterialResults CurrentScoringResults(string materialId)
+    {
+        bool Matches(string? id) => string.Equals(id?.Trim(), materialId, StringComparison.OrdinalIgnoreCase);
+        var calculate = CreateNativeResultsCalculator();
+        var results = calculate(materialId,
+            _nativeTensileRows.FirstOrDefault(row => Matches(row.MaterialID)),
+            _nativeImpactRows.FirstOrDefault(row => Matches(row.MaterialID)),
+            _nativeStiffnessRows.FirstOrDefault(row => Matches(row.MaterialID)));
+        var direct = GetPendulumProjection(materialId);
+        var latest = SelectComparisonFlexuralSeries(_flexuralSeries.Values, materialId, activeId: null);
+        var modulus = latest is null ? null : FlexuralSummary(latest).Modulus;
+        return results with
+        {
+            Izod = direct?.Izod,
+            Charpy = direct?.Charpy,
+            Torsion = GetTorsionProjection(materialId),
+            Shrinkage = BuildShrinkageProjection(materialId),
+            HasFlexuralResults = modulus is { Count: > 0 },
+            FlexuralModulusMpa = modulus is { Count: > 0 } ? modulus.Mean : null
+        };
+    }
+
+    private Func<string, NativeTensileMeasurementRow?, NativeImpactMeasurementRow?, NativeStiffnessMeasurementRow?, MaterialResults>
+        CreateNativeResultsCalculator()
+    {
+        // Capture the current fixture settings once per batch.
+        var tensileArea = GetNativeTensileCrossSectionArea();
+        var impactAngle = GetNativeImpactNoSampleAngle();
+        var impactArea = GetNativeImpactNetAreaMm2();
+        var availableEnergyJ = GetNativeImpactAvailableEnergyJ();
+        var stiffnessMmPerRevolution = GetNativeStiffnessMmPerRevolution();
+        var stiffnessSpan = GetNativeStiffnessSpanLength();
+        var stiffnessLoad = GetNativeStiffnessLoad();
+        var stiffnessSecondMoment = GetNativeStiffnessSecondMomentOfArea();
+        return (materialId, tensile, impact, stiffness) => _resultsService.CalculateMaterialResults(materialId,
+            tensile is null ? null : _resultsService.CalculateTensile(tensile.SampleValues(true), tensile.SampleValues(false), tensileArea),
+            impact is null ? null : _resultsService.CalculateImpact(impact.SampleValues(true), impact.SampleValues(false), impactAngle, impactArea, availableEnergyJ),
+            stiffness is null ? null : _resultsService.CalculateStiffness(stiffness.Revolutions, stiffness.Degrees, stiffnessMmPerRevolution, stiffnessSpan, stiffnessLoad, stiffnessSecondMoment));
+    }
+
     private Dictionary<string, MaterialResults> BuildVerifiedMaterialSummaryMap(IReadOnlyList<NativeMaterialRow> materialRows)
     {
         var summaries = new Dictionary<string, MaterialResults>(StringComparer.OrdinalIgnoreCase);
         var pendulum = BuildPendulumProjections(_nativeMaterialRows.Where(row => !row.IsArchived));
         var shrinkageById = _database.LoadShrinkageMeasurements().ToDictionary(record => record.MaterialID, StringComparer.OrdinalIgnoreCase);
         var torsionById = _database.LoadTorsionMeasurements().ToDictionary(record => record.MaterialID, StringComparer.OrdinalIgnoreCase);
-        var flexuralIds = FlexuralStatisticsService.MeasuredMaterialIds(_database.LoadFlexuralSeries(), materialRows.Select(row => row.MaterialID));
+        var flexuralSeries = _database.LoadFlexuralSeries();
+        var flexuralIds = FlexuralStatisticsService.MeasuredMaterialIds(flexuralSeries, materialRows.Select(row => row.MaterialID));
+        var latestFlexural = flexuralSeries.Where(series => !series.IsDevelopment)
+            .GroupBy(series => series.MaterialID.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(series => series.CreatedUtc, StringComparer.Ordinal)
+                .ThenByDescending(series => series.SeriesID, StringComparer.Ordinal).First(), StringComparer.OrdinalIgnoreCase);
         var heat = _database.GetThermalDeflectionResults();
 
         var tensileByMaterialId = _nativeTensileRows
@@ -9262,15 +9308,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             .GroupBy(row => row.MaterialID.Trim(), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
-        var tensileArea = GetNativeTensileCrossSectionArea();
-        var impactAngle = GetNativeImpactNoSampleAngle();
-        var impactArea = GetNativeImpactNetAreaMm2();
-        var availableEnergyJ = GetNativeImpactAvailableEnergyJ();
-        var stiffnessMmPerRevolution = GetNativeStiffnessMmPerRevolution();
-        var stiffnessSpan = GetNativeStiffnessSpanLength();
-        var stiffnessLoad = GetNativeStiffnessLoad();
-        var stiffnessSecondMoment = GetNativeStiffnessSecondMomentOfArea();
-
+        var calculate = CreateNativeResultsCalculator();
         foreach (var material in materialRows)
         {
             var materialId = material.MaterialID?.Trim() ?? string.Empty;
@@ -9280,21 +9318,13 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             impactByMaterialId.TryGetValue(materialId, out var impactRow);
             stiffnessByMaterialId.TryGetValue(materialId, out var stiffnessRow);
 
-            var tensileResults = tensileRow is null
-                ? null
-                : _resultsService.CalculateTensile(tensileRow.SampleValues(true), tensileRow.SampleValues(false), tensileArea);
-            var impactResults = impactRow is null
-                ? null
-                : _resultsService.CalculateImpact(impactRow.SampleValues(true), impactRow.SampleValues(false), impactAngle, impactArea, availableEnergyJ);
-            var stiffnessResults = stiffnessRow is null
-                ? null
-                : _resultsService.CalculateStiffness(stiffnessRow.Revolutions, stiffnessRow.Degrees, stiffnessMmPerRevolution, stiffnessSpan, stiffnessLoad, stiffnessSecondMoment);
-
             pendulum.TryGetValue(materialId, out var direct);
             var torsion = TorsionProjectionService.Build(torsionById.GetValueOrDefault(materialId), _torsionDiameterMm);
+            var modulus = latestFlexural.TryGetValue(materialId, out var series)
+                ? FlexuralStatisticsService.Summarize(series).Modulus : null;
             _flexibleMaterialEvidence.TryGetValue(materialId, out var flexible);
-            summaries[materialId] = _resultsService.CalculateMaterialResults(materialId, tensileResults, impactResults, stiffnessResults)
-                with { IsFlexibleMaterial = NormalizeNativeYesNo(material.InFlexible) == "Yes", HasFlexibleResults = flexible?.HasResults == true, HasShoreResults = flexible?.HasShoreResults == true, HasCompressionResults = flexible?.HasCompressionResults == true, Torsion = torsion, Shrinkage = ShrinkageStatistics.Build(shrinkageById.GetValueOrDefault(materialId)), HasFlexuralResults = flexuralIds.Contains(materialId), Izod = direct?.Izod, Charpy = direct?.Charpy, HeatTemperatureC = heat.TryGetValue(materialId, out var temperature) ? temperature : null };
+            summaries[materialId] = calculate(materialId, tensileRow, impactRow, stiffnessRow)
+                with { IsFlexibleMaterial = NormalizeNativeYesNo(material.InFlexible) == "Yes", HasFlexibleResults = flexible?.HasResults == true, HasShoreResults = flexible?.HasShoreResults == true, HasCompressionResults = flexible?.HasCompressionResults == true, Torsion = torsion, Shrinkage = ShrinkageStatistics.Build(shrinkageById.GetValueOrDefault(materialId)), HasFlexuralResults = flexuralIds.Contains(materialId), FlexuralModulusMpa = modulus is { Count: > 0 } ? modulus.Mean : null, Izod = direct?.Izod, Charpy = direct?.Charpy, HeatTemperatureC = heat.TryGetValue(materialId, out var temperature) ? temperature : null };
         }
 
         return summaries;
@@ -9688,10 +9718,11 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             }
 
             var generatedAt = DateTime.Now;
+            var cohort = BuildPublicReportCohort();
             var batch = selectedMaterials
                 .Select(row =>
                 {
-                    var model = BuildPublicMaterialEngineeringReportModel(BuildNativeMaterialDataRow(row));
+                    var model = BuildPublicMaterialEngineeringReportModel(BuildNativeMaterialDataRow(row), cohort);
                     var publication = _publicReportPublishingService.Build(model, generatedAt, BuildInfo.ShortLabel, BuildInfo.ReleaseTitle);
                     var verification = _publicReportPublishingService.Verify(model, publication);
                     return (Model: model, Publication: publication, Verification: verification);
@@ -9770,8 +9801,9 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                 .Where(row => !row.IsArchived && row.PublishPublicReports && !string.IsNullOrWhiteSpace(row.MaterialID))
                 .Select(BuildNativeMaterialDataRow)
                 .ToList();
+            var cohort = BuildPublicReportCohort();
             var models = publicRows
-                .Select(BuildPublicMaterialEngineeringReportModel)
+                .Select(row => BuildPublicMaterialEngineeringReportModel(row, cohort))
                 .Where(model => !string.IsNullOrWhiteSpace(model.BaseMaterial))
                 .GroupBy(model => model.BaseMaterial.Trim(), StringComparer.CurrentCultureIgnoreCase)
                 .Where(group => group.Count() >= 2)
@@ -9789,6 +9821,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                             MaterialId = item.MaterialId, MaterialName = item.MaterialName, Manufacturer = item.Manufacturer, ProductLine = item.ProductLine,
                             BaseMaterial = item.BaseMaterial, Reinforcement = item.Reinforcement, TestCoverage = item.TestCoverage,
                             VerifiedEngineeringAxes = item.VerifiedEngineeringAxes, OverallScore = item.OverallScore,
+                            MeasuredWeightPercent = item.MeasuredWeightPercent,
                             TensileScore = item.TensileScore, ImpactScore = item.ImpactScore, IzodScore = item.IzodScore, CharpyScore = item.CharpyScore, StiffnessScore = item.StiffnessScore,
                             ConsistencyScore = item.ConsistencyScore, LayerAdhesionScore = item.LayerAdhesionScore,
                             ThermalScore = item.ThermalScore, ThermalResultTemperatureC = item.ThermalResultTemperatureC,
@@ -9868,7 +9901,11 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         try
         {
             AutomationRuntimeProfile.DemandReportGenerationAuthorized();
-            var publicSource = _nativeMaterialRows.Where(row => !row.IsArchived && row.PublishPublicReports && !string.IsNullOrWhiteSpace(row.MaterialID)).Select(row => (Row: BuildNativeMaterialDataRow(row), Model: BuildPublicMaterialEngineeringReportModel(BuildNativeMaterialDataRow(row)))).Where(x => !string.IsNullOrWhiteSpace(x.Model.Manufacturer)).ToList();
+            var cohort = BuildPublicReportCohort();
+            var publicSource = _nativeMaterialRows.Where(IsPublicReportMaterial)
+                .Select(BuildNativeMaterialDataRow)
+                .Select(row => (Row: row, Model: BuildPublicMaterialEngineeringReportModel(row, cohort)))
+                .Where(x => !string.IsNullOrWhiteSpace(x.Model.Manufacturer)).ToList();
             if (publicSource.Count == 0) { ReportPreviewLog.Text = "Select one or more active MaterialIDs with Public reports before building public manufacturer reports."; return; }
             var manufacturerGroups = publicSource.GroupBy(x => x.Model.Manufacturer.Trim(), StringComparer.CurrentCultureIgnoreCase).ToList();
             var manufacturerBenchmark = manufacturerGroups.Select(group => (Manufacturer: group.Key, Average: group.Select(x => PublicComparisonScore(x.Model.OverallScore)).Where(x => x.HasValue).Select(x => x!.Value).DefaultIfEmpty().Average(), Scored: group.Count(x => PublicComparisonScore(x.Model.OverallScore).HasValue))).Where(x => x.Scored > 0).OrderByDescending(x => x.Average).ThenBy(x => x.Manufacturer).ToList();
@@ -9884,7 +9921,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                     return new PublicManufacturerCategoryPositionModel { BaseMaterial = baseMaterial, Position = index >= 0 ? $"{index + 1} of {benchmark.Count}" : "n/a", AverageOverallScore = index >= 0 ? own.Average.ToString("0.#", CultureInfo.CurrentCulture) + "/100" : "n/a", ScoredProducts = index >= 0 ? own.Count : 0 };
                 }).ToList();
                 var globalIndex = manufacturerBenchmark.FindIndex(x => string.Equals(x.Manufacturer, group.Key, StringComparison.CurrentCultureIgnoreCase));
-                return new PublicManufacturerReportModel { ManufacturerSlug = PublicComparisonReportPublishingService.SafeSlug(group.Key), Manufacturer = group.Key, ManufacturerWebsite = values.Select(x => x.Model.ManufacturerWebsite).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? string.Empty, ProductLines = values.Select(x => x.Model.ProductLine).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.CurrentCultureIgnoreCase).Count(), MaterialTypes = categories.Count, MaterialsWithResults = values.Count(x => x.Model.VerifiedEngineeringAxes > 0), CompleteProfiles = values.Count(x => PublicComparisonScore(x.Model.OverallScore).HasValue), MaterialsWithMsrp = values.Count(x => !string.IsNullOrWhiteSpace(x.Model.MsrpUsdPerKg)), MaterialsWithVideo = values.Count(x => !string.IsNullOrWhiteSpace(x.Model.VideoReviewUrl)), PublicBenchmarkManufacturers = manufacturerBenchmark.Count, GlobalManufacturerRank = globalIndex >= 0 ? $"{globalIndex + 1} of {manufacturerBenchmark.Count}" : "n/a", AverageOverallScore = scored.Count == 0 ? "n/a" : scored.Average(x => x.Score!.Value).ToString("0.#", CultureInfo.CurrentCulture) + "/100", PortfolioLeader = leader.Model?.MaterialName ?? string.Empty, StrongestAxis = leader.Model?.BestAxis ?? string.Empty, CategoryPositions = categories, Materials = values.OrderBy(x => x.Model.BaseMaterial).ThenBy(x => x.Model.MaterialName).Select(x => new PublicManufacturerMaterialModel { FlexibleResults = x.Model.FlexibleResults, PendulumResults = x.Model.PendulumResults, ShrinkageResults = x.Model.ShrinkageResults, MaterialId = x.Model.MaterialId, MaterialName = x.Model.MaterialName, ProductLine = x.Model.ProductLine, BaseMaterial = x.Model.BaseMaterial, Reinforcement = x.Model.Reinforcement, TestCoverage = x.Model.TestCoverage, EngineeringAxes = x.Model.VerifiedEngineeringAxes, OverallScore = x.Model.OverallScore, TensileScore = x.Model.TensileScore, ImpactScore = x.Model.ImpactScore, IzodScore = x.Model.IzodScore, CharpyScore = x.Model.CharpyScore, StiffnessScore = x.Model.StiffnessScore, ConsistencyScore = x.Model.ConsistencyScore, LayerAdhesionScore = x.Model.LayerAdhesionScore, StrongestAxis = x.Model.BestAxis, MsrpUsdPerKg = x.Model.MsrpUsdPerKg, ProductUrl = GetCell(x.Row, "Manufacturer Website", "Product Page", "Product URL"), VideoReviewUrl = x.Model.VideoReviewUrl }).ToList() };
+                return new PublicManufacturerReportModel { ManufacturerSlug = PublicComparisonReportPublishingService.SafeSlug(group.Key), Manufacturer = group.Key, ManufacturerWebsite = values.Select(x => x.Model.ManufacturerWebsite).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)) ?? string.Empty, ProductLines = values.Select(x => x.Model.ProductLine).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.CurrentCultureIgnoreCase).Count(), MaterialTypes = categories.Count, MaterialsWithResults = values.Count(x => x.Model.VerifiedEngineeringAxes > 0), CompleteProfiles = values.Count(x => x.Model.MeasuredWeightPercent == 100), MaterialsWithMsrp = values.Count(x => !string.IsNullOrWhiteSpace(x.Model.MsrpUsdPerKg)), MaterialsWithVideo = values.Count(x => !string.IsNullOrWhiteSpace(x.Model.VideoReviewUrl)), PublicBenchmarkManufacturers = manufacturerBenchmark.Count, GlobalManufacturerRank = globalIndex >= 0 ? $"{globalIndex + 1} of {manufacturerBenchmark.Count}" : "n/a", AverageOverallScore = scored.Count == 0 ? "n/a" : scored.Average(x => x.Score!.Value).ToString("0.#", CultureInfo.CurrentCulture) + "/100", PortfolioLeader = leader.Model?.MaterialName ?? string.Empty, StrongestAxis = leader.Model?.BestAxis ?? string.Empty, CategoryPositions = categories, Materials = values.OrderBy(x => x.Model.BaseMaterial).ThenBy(x => x.Model.MaterialName).Select(x => new PublicManufacturerMaterialModel { FlexibleResults = x.Model.FlexibleResults, PendulumResults = x.Model.PendulumResults, ShrinkageResults = x.Model.ShrinkageResults, MaterialId = x.Model.MaterialId, MaterialName = x.Model.MaterialName, ProductLine = x.Model.ProductLine, BaseMaterial = x.Model.BaseMaterial, Reinforcement = x.Model.Reinforcement, TestCoverage = x.Model.TestCoverage, EngineeringAxes = x.Model.VerifiedEngineeringAxes, OverallScore = x.Model.OverallScore, MeasuredWeightPercent = x.Model.MeasuredWeightPercent, TensileScore = x.Model.TensileScore, ImpactScore = x.Model.ImpactScore, IzodScore = x.Model.IzodScore, CharpyScore = x.Model.CharpyScore, StiffnessScore = x.Model.StiffnessScore, ConsistencyScore = x.Model.ConsistencyScore, LayerAdhesionScore = x.Model.LayerAdhesionScore, StrongestAxis = x.Model.BestAxis, MsrpUsdPerKg = x.Model.MsrpUsdPerKg, ProductUrl = GetCell(x.Row, "Manufacturer Website", "Product Page", "Product URL"), VideoReviewUrl = x.Model.VideoReviewUrl }).ToList() };
             }).OrderBy(x => x.Manufacturer).ToList();
             var at = DateTime.Now; var output = string.IsNullOrWhiteSpace(ReportOutputFolderBox.Text) ? GetDefaultReportOutputFolder() : ReportOutputFolderBox.Text.Trim(); var root = System.IO.Path.Combine(output, PublicReportPublishingService.PreviewRootFolderName); var built = new List<(PublicManufacturerReportModel Model, PublicManufacturerPublicationResult Result)>();
             foreach (var model in models) { var result = _publicManufacturerReportPublishingService.Build(model, at, BuildInfo.ShortLabel, BuildInfo.ReleaseTitle); var verification = _publicManufacturerReportPublishingService.Verify(model, result); if (!verification.Passed) throw new InvalidOperationException(verification.Detail); var folder = result.RelativeDirectory.Split('/', StringSplitOptions.RemoveEmptyEntries).Aggregate(root, System.IO.Path.Combine); var assets = System.IO.Path.Combine(folder, "assets"); Directory.CreateDirectory(assets); CopyReportPackageAssets(assets); var html = System.IO.Path.Combine(folder, "index.html"); SafeFileOperations.WriteAllTextAtomic(html, result.Html, Encoding.UTF8); SafeFileOperations.WriteAllTextAtomic(System.IO.Path.Combine(folder, "manifest.txt"), result.Manifest, Encoding.UTF8); SafeFileOperations.WriteAllTextAtomic(System.IO.Path.Combine(folder, "report-metadata.json"), result.MetadataJson, Encoding.UTF8); await WriteReportPdfFromCanonicalHtmlAsync(System.IO.Path.Combine(folder, "report.pdf"), html); built.Add((model, result)); }
@@ -9967,22 +10004,20 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             var reportRows = materialRows.ToDictionary(
                 row => row,
                 BuildNativeMaterialDataRow);
-            var summaries = GetCanonicalVerifiedSummaryMap();
-            var publicRankings = reportRows.Values
-                .Select(row => BuildRankingRow(BuildVideoPlannerRow(row, summaries), "Overall"))
-                .ToList();
+            var cohort = BuildPublicReportCohort();
             var models = materialRows.Select(material =>
             {
                 var row = reportRows[material];
-                var source = BuildPublicMaterialEngineeringReportModel(row);
-                var ranking = BuildRankingRow(BuildVideoPlannerRow(row, summaries), "Overall");
-                var alternatives = BuildBetterAlternativeRows(ranking, publicRankings)
+                var source = BuildPublicMaterialEngineeringReportModel(row, cohort);
+                var ranking = cohort.ById[source.MaterialId].Ranking;
+                var alternatives = BuildBetterAlternativeRows(ranking, cohort.Rankings)
                     .Select(item => new PublicAlternativeModel
                     {
                         MaterialId = item.MaterialId,
                         MaterialName = item.Label,
                         Manufacturer = item.Manufacturer,
                         OverallScore = item.OverallText,
+                        MeasuredWeightPercent = item.MeasuredWeightPercent,
                         TensileScore = item.TensileText,
                         ImpactScore = item.ImpactText
                     })
@@ -9996,6 +10031,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                     TestCoverage = source.TestCoverage,
                     EngineeringAxes = source.VerifiedEngineeringAxes,
                     OverallScore = source.OverallScore,
+                    MeasuredWeightPercent = source.MeasuredWeightPercent,
                     TensileScore = source.TensileScore,
                     ImpactScore = source.ImpactScore,
                     IzodScore = source.IzodScore,
@@ -10082,14 +10118,14 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         try
         {
             AutomationRuntimeProfile.DemandReportGenerationAuthorized();
-            var summaries = GetCanonicalVerifiedSummaryMap();
+            var cohort = BuildPublicReportCohort();
             var source = _nativeMaterialRows
-                .Where(row => !row.IsArchived && row.PublishPublicReports && !string.IsNullOrWhiteSpace(row.MaterialID))
+                .Where(IsPublicReportMaterial)
                 .Select(row =>
                 {
                     var dataRow = BuildNativeMaterialDataRow(row);
-                    var material = BuildPublicMaterialEngineeringReportModel(dataRow);
-                    summaries.TryGetValue(material.MaterialId, out var summary);
+                    var material = BuildPublicMaterialEngineeringReportModel(dataRow, cohort);
+                    var summary = cohort.ById[material.MaterialId].Video.VerifiedSummary;
                     return (Material: material, Summary: summary);
                 })
                 .OrderBy(item => item.Material.BaseMaterial)
@@ -10140,6 +10176,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                     TestCoverage = item.Material.TestCoverage,
                     EngineeringAxes = item.Material.VerifiedEngineeringAxes,
                     OverallScore = item.Material.OverallScore,
+                    MeasuredWeightPercent = item.Material.MeasuredWeightPercent,
                     TensileScore = item.Material.TensileScore,
                     ImpactScore = item.Material.ImpactScore,
                     IzodScore = item.Material.IzodScore,
@@ -10262,7 +10299,8 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                 entries.Add(Entry("printing-recommendation", title + " Printing Recommendation", "MaterialID", id, $"reports/printing-recommendations/{segment}"));
             }
 
-            var publicMaterialModels = publicRows.Select(row => BuildPublicMaterialEngineeringReportModel(BuildNativeMaterialDataRow(row))).ToList();
+            var cohort = BuildPublicReportCohort();
+            var publicMaterialModels = publicRows.Select(row => BuildPublicMaterialEngineeringReportModel(BuildNativeMaterialDataRow(row), cohort)).ToList();
             foreach (var family in publicMaterialModels
                          .Select(model => model.BaseMaterial?.Trim() ?? string.Empty)
                          .Where(value => !string.IsNullOrWhiteSpace(value))
@@ -10419,27 +10457,38 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         return missing.OrderBy(value => value, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private PublicMaterialEngineeringReportModel BuildPublicMaterialEngineeringReportModel(DataRow row)
+    private sealed record PublicReportCohort(
+        IReadOnlyDictionary<string, (VideoPlannerRow Video, RankingRow Ranking)> ById,
+        IReadOnlyList<RankingRow> Rankings);
+
+    private static bool IsPublicReportMaterial(NativeMaterialRow row) =>
+        !row.IsArchived && row.PublishPublicReports && !string.IsNullOrWhiteSpace(row.MaterialID);
+
+    private PublicReportCohort BuildPublicReportCohort()
     {
-        var verifiedSummaries = GetCanonicalVerifiedSummaryMap();
-        var publicPendulum = BuildPendulumProjections(_nativeMaterialRows.Where(item => !item.IsArchived && item.PublishPublicReports));
-        foreach (var key in verifiedSummaries.Keys.ToArray())
-        {
-            publicPendulum.TryGetValue(key, out var direct);
-            verifiedSummaries[key] = verifiedSummaries[key] with { Izod = direct?.Izod, Charpy = direct?.Charpy };
-        }
-        var video = BuildVideoPlannerRow(row, verifiedSummaries);
-        var ranking = BuildRankingRow(video, "Overall");
+        // Select the public cohort before scoring. Dropping just the impact methods
+        // of a non-public peer previously gave it a second, partial Overall rating.
+        var materials = _nativeMaterialRows.Where(IsPublicReportMaterial).ToList();
+        var summaries = BuildVerifiedMaterialSummaryMap(materials);
+        var thermal = _database.GetThermalDeflectionResults();
+        var byId = materials.Select(BuildNativeMaterialDataRow)
+            .Select(row => BuildVideoPlannerRow(row, summaries, thermal))
+            .ToDictionary(video => video.MaterialId,
+                video => (Video: video, Ranking: BuildRankingRow(video, "Overall")), StringComparer.OrdinalIgnoreCase);
+        return new PublicReportCohort(byId, byId.Values.Select(item => item.Ranking).ToList());
+    }
+
+    private PublicMaterialEngineeringReportModel BuildPublicMaterialEngineeringReportModel(DataRow row, PublicReportCohort cohort)
+    {
+        var id = (GetCell(row, "Material ID", "MaterialID") ?? string.Empty).Trim();
+        if (!cohort.ById.TryGetValue(id, out var member))
+            throw new InvalidOperationException("The selected material is outside the public report scope.");
+        var (video, ranking) = member;
+        var contextRankings = cohort.Rankings;
         var thermalMeasurement = _database.GetThermalDeflectionMeasurements()
             .FirstOrDefault(item => string.Equals(item.MaterialId, video.MaterialId, StringComparison.OrdinalIgnoreCase));
         var thermalProjection = ThermalAnalyticsService.Project(thermalMeasurement?.ResultTemperatureC);
         var publicScoreProfile = _scoringService.BuildProfile(video.VerifiedSummary, thermalMeasurement?.ResultTemperatureC);
-        var contextRankings = GetCanonicalActiveMaterialRows()
-            .Select(source => BuildRankingRow(BuildVideoPlannerRow(source, verifiedSummaries), "Overall"))
-            .Where(item => !string.IsNullOrWhiteSpace(item.Label))
-            .ToList();
-        if (contextRankings.All(item => !string.Equals(item.MaterialId, video.MaterialId, StringComparison.OrdinalIgnoreCase)))
-            contextRankings.Add(ranking);
         var materialAverage = AverageRankingRow(
             "Material average - " + DisplayText(ranking.BaseMaterial),
             contextRankings.Where(item => SameText(item.BaseMaterial, ranking.BaseMaterial)));
@@ -10468,7 +10517,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
         }).ToList();
         var axes = new[]
         {
-            ranking.Tensile, ranking.Impact, ranking.Izod, ranking.Charpy, ranking.Stiffness, ranking.Consistency, ranking.LayerAdhesion, ranking.Thermal
+            ranking.Tensile, publicScoreProfile.LegacyImpactRadarPercent, ranking.Izod, ranking.Charpy, ranking.Stiffness, ranking.Consistency, ranking.LayerAdhesion, ranking.Thermal
         }.Count(value => value.HasValue);
 
         return new PublicMaterialEngineeringReportModel
@@ -10485,6 +10534,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
             Color = GetCell(row, "Color"),
             TestCoverage = $"{video.VerifiedSummary?.SummaryStatus ?? "No verified results"}; {publicScoreProfile.CoverageSummary}; policy {publicScoreProfile.ScorePolicyVersion}",
             OverallScore = ranking.OverallText,
+            MeasuredWeightPercent = ranking.MeasuredWeightPercent,
             TensileScore = ranking.TensileText,
             ImpactScore = ranking.ImpactText,
             LegacyImpactRadarPercent = publicScoreProfile.LegacyImpactRadarPercent,
@@ -10524,6 +10574,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                 MaterialName = item.Label,
                 Manufacturer = item.Manufacturer,
                 OverallScore = item.OverallText,
+                MeasuredWeightPercent = item.MeasuredWeightPercent,
                 TensileScore = item.TensileText,
                 ImpactScore = item.ImpactText
             }).ToList(),
@@ -10539,6 +10590,7 @@ Keep the title style similar to 3DP Iceland Labs: catchy first part, then materi
                     MaterialName = item.Label,
                     Manufacturer = item.Manufacturer,
                     OverallScore = item.OverallText,
+                    MeasuredWeightPercent = item.MeasuredWeightPercent,
                     TensileScore = item.TensileText,
                     ImpactScore = item.ImpactText
                 })
@@ -11265,7 +11317,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         foreach (var item in summaries.Take(10))
         {
             var row = item.Ranking;
-            sb.AppendLine($"- {row.Label} | {DisplayText(row.Manufacturer)} | {DisplayText(row.BaseMaterial)} | Status {DisplayText(row.Status)} | Overall {row.OverallText}");
+            sb.AppendLine($"- {row.Label} | {DisplayText(row.Manufacturer)} | {DisplayText(row.BaseMaterial)} | Status {DisplayText(row.Status)} | Overall {row.OverallWithWeight}");
         }
 
         if (rows.Count > 10)
@@ -11291,7 +11343,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             sb.AppendLine($"Manufacturer: {video.Manufacturer}");
             sb.AppendLine($"Material Type: {video.BaseMaterial}");
             sb.AppendLine($"Reinforcement: {DisplayText(video.Reinforcement)}");
-            sb.AppendLine($"Overall: {ranking.OverallText}");
+            sb.AppendLine($"Overall: {ranking.OverallWithWeight}");
             sb.AppendLine($"Tensile: {ranking.TensileText}");
             sb.AppendLine($"Impact: {ranking.ImpactText}");
             sb.AppendLine($"Stiffness: {ranking.StiffnessText}");
@@ -11325,7 +11377,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         for (var i = 0; i < rankedRows.Count; i++)
         {
             var row = rankedRows[i];
-            sb.AppendLine($"{i + 1}. {row.Label} | Overall {row.OverallText} | Tensile {row.TensileText} | Impact {row.ImpactText}");
+            sb.AppendLine($"{i + 1}. {row.Label} | Overall {row.OverallWithWeight} | Tensile {row.TensileText} | Impact {row.ImpactText}");
         }
 
         if (rankedRows.Count == 0) sb.AppendLine("- No scored materials found in the current visible set.");
@@ -11638,7 +11690,15 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         var recommendations = new List<RecommendationRow>();
         AddContextUseCaseRows(recommendations, new[] { new VideoPlannerRow { Label = "Zero", HasMechanical = true }, new VideoPlannerRow { Label = "Missing", HasMechanical = true } }, "Best functional part material", row => row.Label == "Zero" ? 0 : double.NaN, "Fixture");
         if (recommendations.Count != 1 || recommendations[0].Score != 0) return false;
-        var missing = new RankingRow { Label = "Missing", BaseMaterial = "PLA", Impact = 99 };
+        var missing = new RankingRow { MaterialId = "incomplete", Label = "Missing", BaseMaterial = "PLA", Impact = 99 };
+        var duplicate = new RankingRow { MaterialId = "other", Label = missing.Label, BaseMaterial = "PLA", Overall = 0 };
+        var peers = new[] { missing, duplicate };
+        if (MatchesRankingRow(missing, duplicate) ||
+            BuildSelectedRankContext("Overall", peers, missing, _ => true, row => row.Overall).Rank != 0 ||
+            BuildSelectedRankContext("Overall", peers, duplicate, _ => true, row => row.Overall).Rank != 1 ||
+            ToReportAdvisorCandidate(new VideoPlannerRow()) is not null ||
+            ToReportAdvisorCandidate(new VideoPlannerRow { OverallScore = 0 })?.RecommendationScore != 0 ||
+            BuildPrintingDecisionSummary(missing).Contains("low-load", StringComparison.OrdinalIgnoreCase)) return false;
         var guidance = string.Join(" ", BuildDecisionGuidanceItems(missing, 0).Concat(BuildRecommendedApplications(missing)));
         return !guidance.Contains("low-load", StringComparison.OrdinalIgnoreCase)
             && !guidance.Contains("Avoid", StringComparison.Ordinal)
@@ -11733,7 +11793,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         if (overall >= 70) guidance.Add("Use this material when its best feature aligns with the part requirement.");
         else if (overall >= 50) guidance.Add("Use this material for moderate requirements after checking the weakest axis.");
         else if (overall.HasValue) guidance.Add("Use this material mainly for low-load, visual or experimental parts.");
-        else guidance.Add("Overall suitability is unavailable until the required measurements and method references are complete.");
+        else guidance.Add("Overall is unavailable until at least one measurement provides a score.");
 
         if (alternativesCount > 0) guidance.Add("Review the listed alternatives if the application needs stronger overall performance.");
         if (selected.Tensile < 35) guidance.Add("Do not choose it as a tensile-strength benchmark material.");
@@ -11773,7 +11833,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
     private static string GetPrimarySuitability(RankingRow selected)
     {
         var overall = selected.Overall;
-        if (!overall.HasValue) return "a material awaiting complete scoring evidence or approved method references";
+        if (!overall.HasValue) return "a material awaiting scoring evidence or approved method references";
         if (overall >= 75) return "a strong candidate for engineering-oriented prints";
         if (overall >= 55) return "a balanced material for general functional prototypes";
         if (selected.Consistency.GetValueOrDefault(0) >= 65) return "a repeatable material for cosmetic, concept and low-load prototype work";
@@ -11826,7 +11886,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         var manufacturerDelta = Difference(overall, manufacturerAverage?.Overall);
 
         var overallValue = overall;
-        var level = !overallValue.HasValue ? "profile awaiting complete scoring evidence" : overallValue >= 75
+        var level = !overallValue.HasValue ? "profile awaiting scoring evidence" : overallValue >= 75
             ? "strong engineering profile"
             : overallValue >= 55
                 ? "balanced mid-range engineering profile"
@@ -11898,7 +11958,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             Manufacturer = "Average",
             BaseMaterial = rows.FirstOrDefault()?.BaseMaterial ?? string.Empty,
             Reinforcement = "Average",
-            Overall = rows.All(row => row.Overall.HasValue) ? AverageOrNull(rows.Select(row => row.Overall)) : null,
+            Overall = AverageOrNull(rows.Select(row => row.Overall)),
             RankScore = AverageOrNull(rows.Select(row => row.RankScore ?? row.Overall)),
             Tensile = AverageOrNull(rows.Select(row => row.Tensile)),
             Impact = AverageOrNull(rows.Select(row => row.Impact)),
@@ -11990,7 +12050,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         {
             var video = BuildVideoPlannerRow(row);
             var ranking = BuildRankingRow(video, "Overall");
-            return $"<tr><td>{Html(video.Label)}</td><td>{Html(video.Manufacturer)}</td><td>{Html(video.BaseMaterial)}</td><td>{Html(DisplayText(video.Reinforcement))}</td><td>{Html(ranking.OverallText)}</td><td>{Html(ranking.TensileText)}</td><td>{Html(ranking.ImpactText)}</td><td>{Html(ranking.StiffnessText)}</td></tr>";
+            return $"<tr><td>{Html(video.Label)}</td><td>{Html(video.Manufacturer)}</td><td>{Html(video.BaseMaterial)}</td><td>{Html(DisplayText(video.Reinforcement))}</td><td>{Html(ranking.OverallWithWeight)}</td><td>{Html(ranking.TensileText)}</td><td>{Html(ranking.ImpactText)}</td><td>{Html(ranking.StiffnessText)}</td></tr>";
         });
 
         var body = "<div class=\"note\"><strong>REPORT-101 Branded Material Engineering Report:</strong> production report output generated from verified report models. This layer does not read raw mechanical measurement rows.</div>" +
@@ -12017,7 +12077,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         var fieldRows = _detailService.BuildKeyFields(row).Select(field => $"<tr><td>{Html(field.Key)}</td><td>{Html(field.Value)}</td></tr>");
         var metricRows = new[]
         {
-            ("Overall rating", ranking.OverallText),
+            ("Overall rating", ranking.OverallWithWeight),
             ("Tensile", ranking.TensileText),
             ("Impact", ranking.ImpactText),
             ("Stiffness", ranking.StiffnessText),
@@ -12032,9 +12092,10 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             .Where(peer => peer.Overall.HasValue && SameText(peer.BaseMaterial, video.BaseMaterial))
             .OrderByDescending(peer => peer.Overall ?? peer.RankScore ?? double.MinValue)
             .Take(10)
-            .Select((peer, index) => $"<tr><td>{index + 1}</td><td>{Html(peer.Label)}</td><td>{Html(peer.Manufacturer)}</td><td>{Html(peer.OverallText)}</td><td>{Html(peer.TensileText)}</td><td>{Html(peer.ImpactText)}</td></tr>");
+            .Select((peer, index) => $"<tr><td>{index + 1}</td><td>{Html(peer.Label)}</td><td>{Html(peer.Manufacturer)}</td><td>{Html(peer.OverallWithWeight)}</td><td>{Html(peer.TensileText)}</td><td>{Html(peer.ImpactText)}</td></tr>");
 
         var body = $"<div class=\"note\"><strong>REPORT-101 Branded Material Engineering Report:</strong> {Html(video.Label)}. Source: verified Material Summary and generated report model only.</div>" +
+                   $"<div class=\"note\">{Html(PublicReportPublishingService.OverallPolicyText)}</div>" +
                    $"<div class=\"note\"><strong>Governed Engineering Intelligence handoff:</strong><br>{Html(intelligenceHandoff.ReportSummary).Replace(Environment.NewLine, "<br>", StringComparison.Ordinal)}<br><em>{Html(intelligenceHandoff.SourceStatement)}</em></div>" +
                    "<div class=\"cards\">" +
                    $"<div class=\"card\"><div class=\"card-label\">Material</div><div class=\"card-value\">{Html(video.Label)}</div></div>" +
@@ -12057,9 +12118,10 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             .Where(row => !string.IsNullOrWhiteSpace(row.MaterialId))
             .GroupBy(row => row.MaterialId, StringComparer.OrdinalIgnoreCase)
             .Select(group => ToReportAdvisorCandidate(group.First()))
+            .OfType<EngineeringAdvisorCandidate>()
             .ToList();
         var selectedCandidate = ToReportAdvisorCandidate(selected);
-        if (candidates.All(candidate => !candidate.MaterialId.Equals(selected.MaterialId, StringComparison.OrdinalIgnoreCase)))
+        if (selectedCandidate is not null && candidates.All(candidate => !candidate.MaterialId.Equals(selected.MaterialId, StringComparison.OrdinalIgnoreCase)))
             candidates.Add(selectedCandidate);
 
         var comparison = candidates
@@ -12067,7 +12129,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             .Where(candidate => candidate.Profile.OverallScore.HasValue && selected.OverallScore.HasValue)
             .OrderBy(candidate => Math.Abs(candidate.Profile.OverallScore!.Value - selected.OverallScore!.Value))
             .FirstOrDefault();
-        var advisor = _engineeringAdvisorService.Explain(selectedCandidate, comparison);
+        var advisor = selectedCandidate is null ? null : _engineeringAdvisorService.Explain(selectedCandidate, comparison);
         var consistency = _engineeringConsistencyService.Analyze(selected.VerifiedSummary, selected.ConsistencyScore);
         var context = _engineeringContextService.Analyze(
             selected.MaterialId,
@@ -12085,19 +12147,19 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                 Category = row.Category,
                 OverallScore = row.OverallScore
             }).ToList());
-        var alternatives = _engineeringAdvisorService.FindAlternatives(selectedCandidate, candidates);
+        var alternatives = selectedCandidate is null ? null : _engineeringAdvisorService.FindAlternatives(selectedCandidate, candidates);
 
         return _engineeringIntelligenceHandoffService.Build(advisor, consistency, context, peer, alternatives);
     }
 
-    private static EngineeringAdvisorCandidate ToReportAdvisorCandidate(VideoPlannerRow row) => new()
+    private static EngineeringAdvisorCandidate? ToReportAdvisorCandidate(VideoPlannerRow row) => row.OverallScore is not double score ? null : new()
     {
         MaterialId = row.MaterialId,
         Label = row.Label,
         RecommendationType = "Material engineering report",
         Category = row.Category,
         BaseMaterial = row.BaseMaterial,
-        RecommendationScore = row.OverallScore ?? 0,
+        RecommendationScore = score,
         PricePerKg = row.PricePerKg,
         Profile = new EngineeringScoreProfile
         {
@@ -12174,7 +12236,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                     BuildExternalReportLinkHtml(
                         GetCell(item.Source, "YouTube Review URL", "Video URL", "YouTube URL"),
                         "Watch video"),
-                    Html(item.Ranking.OverallText),
+                    Html(item.Ranking.OverallWithWeight),
                     Html(item.Ranking.TensileText),
                     Html(item.Ranking.ImpactText),
                     Html(item.Ranking.StiffnessText),
@@ -12289,7 +12351,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         foreach (var item in comparisonRows.Take(10))
         {
             var reason = string.IsNullOrWhiteSpace(item.ContextReason) ? string.Empty : $" | {item.ContextReason}";
-            sb.AppendLine($"- {item.Ranking.Label} | Overall {item.Ranking.OverallText} | Tensile {item.Ranking.TensileText} | Impact {item.Ranking.ImpactText} | Stiffness {item.Ranking.StiffnessText} | Evidence {item.EvidenceAxes}/8{reason}");
+            sb.AppendLine($"- {item.Ranking.Label} | Overall {item.Ranking.OverallWithWeight} | Tensile {item.Ranking.TensileText} | Impact {item.Ranking.ImpactText} | Stiffness {item.Ranking.StiffnessText} | Evidence {item.EvidenceAxes}/8{reason}");
         }
 
         if (comparisonRows.Count > 10)
@@ -12304,7 +12366,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         var rankings = comparisonRows.Select(item => item.Ranking).ToList();
         var selected = selectedScope && comparisonRows.Count > 0 ? comparisonRows[0] : null;
         var scored = comparisonRows.Count(item => item.Ranking.Overall.HasValue);
-        var completeEvidence = comparisonRows.Count(item => item.EvidenceAxes == 5);
+        var completeEvidence = comparisonRows.Count(item => item.EvidenceAxes == EngineeringScoreProfile.RequiredFamilyCount);
         var sameFamilyPeers = selected is null
             ? 0
             : comparisonRows.Skip(1).Count(item => SameText(item.Ranking.BaseMaterial, selected.Ranking.BaseMaterial));
@@ -12349,7 +12411,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             var price = item.Video.PricePerKg.HasValue && item.Video.PricePerKg.Value > 0
                 ? "$" + item.Video.PricePerKg.Value.ToString("0.00", CultureInfo.InvariantCulture) + "/kg"
                 : "n/a";
-            return $"<tr{rowClass}><td>{Html(item.Ranking.Label)}</td><td>{Html(item.Ranking.OverallText)}</td><td>{delta}</td><td>{Html(item.Ranking.TensileText)}</td><td>{Html(item.Ranking.ImpactText)}</td><td>{Html(item.Ranking.StiffnessText)}</td><td>{Html(item.Ranking.ConsistencyText)}</td><td>{Html(item.Ranking.LayerAdhesionText)}</td><td>{Html(price)}</td></tr>";
+            return $"<tr{rowClass}><td>{Html(item.Ranking.Label)}</td><td>{Html(item.Ranking.OverallWithWeight)}</td><td>{delta}</td><td>{Html(item.Ranking.TensileText)}</td><td>{Html(item.Ranking.ImpactText)}</td><td>{Html(item.Ranking.StiffnessText)}</td><td>{Html(item.Ranking.ConsistencyText)}</td><td>{Html(item.Ranking.LayerAdhesionText)}</td><td>{Html(price)}</td></tr>";
         });
 
         var selectedContext = selected is null
@@ -12358,12 +12420,13 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
 
         var body =
             "<div class=\"note\"><strong>REPORT-120 - Engineering Comparison:</strong> side-by-side comparison of existing governed engineering scores and Verified Material Summary coverage. Missing results are shown as n/a. This report does not recalculate tensile, impact, stiffness, consistency or layer-adhesion results and does not replace manufacturer datasheets.</div>" +
+            $"<div class=\"note\">{Html(PublicReportPublishingService.OverallPolicyText)}</div>" +
             $"<div class=\"note\"><strong>Comparison scope:</strong> {Html(scopeText)}</div>" +
             selectedContext +
             "<div class=\"cards\">" +
             $"<div class=\"card\"><div class=\"card-label\">Materials compared</div><div class=\"card-value\">{comparisonRows.Count}</div></div>" +
             $"<div class=\"card\"><div class=\"card-label\">Overall score available</div><div class=\"card-value\">{scored}</div></div>" +
-            $"<div class=\"card\"><div class=\"card-label\">All 5 axes available</div><div class=\"card-value\">{completeEvidence}</div></div>" +
+            $"<div class=\"card\"><div class=\"card-label\">All 8 score families available</div><div class=\"card-value\">{completeEvidence}</div></div>" +
             (selected is null ? string.Empty : $"<div class=\"card\"><div class=\"card-label\">Same material-family peers</div><div class=\"card-value\">{sameFamilyPeers}</div></div>") +
             "</div>" +
             "<h2>Engineering-axis leaders in this comparison</h2><table><thead><tr><th>Axis</th><th>Leading material</th><th>Score</th></tr></thead><tbody>" + string.Join("", leaderRows) + "</tbody></table>" +
@@ -12422,7 +12485,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                 verifiedSummaries.TryGetValue(materialId, out var summary);
                 var video = BuildVideoPlannerRow(row, verifiedSummaries);
                 var ranking = BuildRankingRow(video, "Overall");
-                var evidenceAxes = new[] { ranking.Tensile, ranking.Impact, ranking.Stiffness, ranking.Consistency, ranking.LayerAdhesion }.Count(value => value.HasValue);
+                var evidenceAxes = _scoringService.BuildProfile(summary).ScoredComponentCount;
                 return new ComparisonReportMaterial
                 {
                     Source = row,
@@ -12543,7 +12606,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                         ? " style=\"background:#e8f0ff;font-weight:600\""
                         : string.Empty;
                     var selectedMarker = selectedScope && SameText(item.MaterialId, selectedMaterialId) ? " (selected source)" : string.Empty;
-                    return $"<tr{selectedRowStyle}><td>{Html(item.MaterialId)}</td><td>{Html(item.Ranking.Label + selectedMarker)}</td><td>{Html(DisplayText(GetCell(item.Source, "Product Line")))}</td><td>{Html(DisplayText(item.Ranking.BaseMaterial))}</td><td>{Html(DisplayText(item.Ranking.Reinforcement))}</td><td>{Html(item.TestCoverage)}</td><td>{item.EvidenceAxes}/8</td><td>{Html(item.Ranking.OverallText)}</td><td>{Html(item.Ranking.BestAxis)}</td><td>{Html(price)}</td><td>{productLink}</td><td>{videoLink}</td></tr>";
+                    return $"<tr{selectedRowStyle}><td>{Html(item.MaterialId)}</td><td>{Html(item.Ranking.Label + selectedMarker)}</td><td>{Html(DisplayText(GetCell(item.Source, "Product Line")))}</td><td>{Html(DisplayText(item.Ranking.BaseMaterial))}</td><td>{Html(DisplayText(item.Ranking.Reinforcement))}</td><td>{Html(item.TestCoverage)}</td><td>{item.EvidenceAxes}/8</td><td>{Html(item.Ranking.OverallWithWeight)}</td><td>{Html(item.Ranking.BestAxis)}</td><td>{Html(price)}</td><td>{productLink}</td><td>{videoLink}</td></tr>";
                 });
             var categoryPosition = BuildManufacturerCategoryPositionHtml(portfolio, allActiveMaterials);
             var scoreCharts = "<div class=\"chart-grid\">" +
@@ -12980,7 +13043,8 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
 
     private static string BuildPrintingDecisionSummary(RankingRow ranking)
     {
-        var overall = (ranking.Overall ?? ranking.RankScore).GetValueOrDefault(0);
+        if (ranking.Overall is not double overall)
+            return "Overall rating unavailable. Review the individual tests until the missing measurements are available.";
         if (overall >= 70) return "Strong candidate when the leading axis matches the part requirement.";
         if (overall >= 50) return "Moderate candidate; review the weakest axis before functional use.";
         return "Use mainly for low-load or exploratory work unless further validation supports the application.";
@@ -13034,7 +13098,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
 
         var metricRows = new[]
         {
-            ("Overall", ranking.OverallText),
+            ("Overall", ranking.OverallWithWeight),
             ("Tensile", ranking.TensileText),
             ("Impact", ranking.ImpactText),
             ("Stiffness", ranking.StiffnessText),
@@ -13045,6 +13109,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         }.Select(item => $"<tr><td>{Html(item.Item1)}</td><td>{Html(item.Item2)}</td></tr>");
 
         var body = $"<div class=\"note\"><strong>Selected material detail:</strong> {Html(video.Label)}. This report uses the selected row from the Materials grid instead of the full visible dataset.</div>" +
+                   $"<div class=\"note\">{Html(PublicReportPublishingService.OverallPolicyText)}</div>" +
                    "<div class=\"cards\">" +
                    $"<div class=\"card\"><div class=\"card-label\">Material</div><div class=\"card-value\">{Html(video.Label)}</div></div>" +
                    $"<div class=\"card\"><div class=\"card-label\">Manufacturer</div><div class=\"card-value\">{Html(video.Manufacturer)}</div></div>" +
@@ -13111,7 +13176,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
                    string.Join("\n", rankRows) +
                    "\n</tbody></table>\n" +
                    "<h2>Metric summary</h2>\n<table><tbody>" +
-                   $"<tr><td>Overall</td><td>{Html(selected.OverallText)}</td></tr>" +
+                   $"<tr><td>Overall</td><td>{Html(selected.OverallWithWeight)}</td></tr>" +
                    $"<tr><td>Tensile</td><td>{Html(selected.TensileText)}</td></tr>" +
                    $"<tr><td>Impact</td><td>{Html(selected.ImpactText)}</td></tr>" +
                    $"<tr><td>Stiffness</td><td>{Html(selected.StiffnessText)}</td></tr>" +
@@ -13129,7 +13194,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
 
         foreach (var definition in AwardDefinitions())
         {
-            if (!definition.AppliesTo(selected)) continue;
+            if (!definition.AppliesTo(selected) || !definition.ScoreSelector(selected).HasValue) continue;
             var candidates = allRanked
                 .Where(definition.AppliesTo)
                 .Select(row => (Row: row, Score: definition.ScoreSelector(row)))
@@ -13172,7 +13237,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         var body = $"<div class=\"note\"><strong>Selected material video notes:</strong> title, angle, comparison idea, and talking points for {Html(video.Label)}.</div>" +
                    "<div class=\"cards\">" +
                    $"<div class=\"card\"><div class=\"card-label\">Priority</div><div class=\"card-value\">{Html(video.Priority.ToString(CultureInfo.CurrentCulture))}</div></div>" +
-                   $"<div class=\"card\"><div class=\"card-label\">Overall</div><div class=\"card-value\">{Html(FormatScore(video.OverallScore))}</div></div>" +
+                   $"<div class=\"card\"><div class=\"card-label\">Overall</div><div class=\"card-value\">{Html(ranking.OverallWithWeight)}</div></div>" +
                    $"<div class=\"card\"><div class=\"card-label\">Best axis</div><div class=\"card-value\">{Html(DisplayText(ranking.BestAxis))}</div></div>" +
                    "</div>" +
                    BuildBarChartHtml("Selected material score profile", BuildSelectedMaterialScoreItems(ranking), "/100") +
@@ -13196,7 +13261,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         public string Note { get; init; } = string.Empty;
     }
 
-    private SelectedRankContext BuildSelectedRankContext(string scope, IReadOnlyList<RankingRow> rows, RankingRow selected, Func<RankingRow, bool> filter, Func<RankingRow, double?> scoreSelector)
+    private static SelectedRankContext BuildSelectedRankContext(string scope, IReadOnlyList<RankingRow> rows, RankingRow selected, Func<RankingRow, bool> filter, Func<RankingRow, double?> scoreSelector)
     {
         var candidates = rows
             .Where(filter)
@@ -13206,7 +13271,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             .ThenByDescending(item => item.Row.Overall ?? double.MinValue)
             .ThenBy(item => item.Row.Label, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-        var index = candidates.FindIndex(item => MatchesRankingRow(item.Row, selected));
+        var index = scoreSelector(selected).HasValue ? candidates.FindIndex(item => MatchesRankingRow(item.Row, selected)) : -1;
         return new SelectedRankContext
         {
             Scope = scope,
@@ -13220,6 +13285,8 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
 
     private static bool MatchesRankingRow(RankingRow left, RankingRow right)
     {
+        if (!string.IsNullOrWhiteSpace(left.MaterialId) && !string.IsNullOrWhiteSpace(right.MaterialId))
+            return SameText(left.MaterialId, right.MaterialId);
         return SameText(left.Label, right.Label)
             && SameText(left.Manufacturer, right.Manufacturer)
             && SameText(left.BaseMaterial, right.BaseMaterial)
@@ -16136,7 +16203,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         nonfiniteImpactProbe.SetSample(true, 1, "NaN");
         checks.Add(new VerificationCheck("Legacy Impact energy and area units", LegacyImpactCalculationVerification.RunVerification() && nonfiniteImpactProbe.ValidationSummary == "Invalid needle %", "Percent endpoints, independent midpoint, invalid calibration, nonfinite raw validation and service parity"));
         checks.Add(new VerificationCheck("v70.0.1 legacy radar reference", LegacyImpactRadarVerification.RunVerification() && VerifyLegacyImpactRadarPresentation(), "Rig-capacity percent, typed/metric parity, grouped and exported radar binding, modern scoring isolation"));
-        checks.Add(new VerificationCheck("v70 method-aware score policy", ImpactScorePolicyVerification.RunVerification() && VerifyMissingScoreGuidance() && double.IsNaN(WeightedScore(new VideoPlannerRow(), (null, 0.5), (80, 0.5))) && WeightedScore(new VideoPlannerRow(), (0, 0.5), (80, 0.5)) == 40, "Fixed references, five equal families, coverage, zero and legacy isolation"));
+        checks.Add(new VerificationCheck("v70 method-aware score policy", ImpactScorePolicyVerification.RunVerification() && VerifyMissingScoreGuidance() && double.IsNaN(WeightedScore(new VideoPlannerRow(), (null, 0.5), (80, 0.5))) && WeightedScore(new VideoPlannerRow(), (0, 0.5), (80, 0.5)) == 40, "Fixed references, eight weighted families, coverage, zero and legacy isolation"));
         checks.Add(new VerificationCheck("v68.0.2 Izod and Charpy projection", PendulumImpactProjectionVerification.RunVerification(), "Direct method statistics, eight-test completeness, explicit cohort isolation and missing/zero semantics"));
         checks.Add(new VerificationCheck("v68.0.1 Izod and Charpy calculations", PendulumImpactVerification.RunCalculationVerification(),
             "Direct instrument kJ/m², ten slots, sample SD/CV/confidence, blank/no-break and legacy energy isolation"));
@@ -16145,7 +16212,7 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
         checks.Add(new VerificationCheck("v71.0.1 Torsion website", TorsionWebsiteVerification.Verify(), "Two torque orientations, public allowlist, grouped constituent details, nine radar axes and versioned reference"));
         checks.Add(new VerificationCheck("Managed IIS publication CSP", IisWebsiteCspPolicyService.Verify() && IisWebsiteCspPolicyService.VerifyHashUpdate() && WebsitePreviewCspPolicyService.Verify() && WebsiteCspDeploymentVerification.Verify(), "Exact hashes update automatically with backup, predecessor guards, Test isolation, HTTPS verification and paired recovery"));
         checks.Add(new VerificationCheck("v71.0.1 Torsion methodology", TorsionMethodologyVerification.VerifyContract(), "Matching HTML and PDF torque method, raw-unit and score limitations"));
-        checks.Add(new VerificationCheck("v71.0.1 Torsion projection and radar", VerifyTorsionIntegration(), "Fixed 2 N·m reference, typed/metric parity, nine radar axes, grouped values and preserved Overall"));
+        checks.Add(new VerificationCheck("v71.0.1 Torsion projection and radar", VerifyTorsionIntegration(), "Fixed 2 N·m reference, typed/metric parity, nine radar axes, grouped values and 14% Overall contribution"));
         checks.Add(new VerificationCheck("Flexural post-peak engineering", FlexuralPostPeakVerification.Verify(), "ABS development verification only; paired retention, chronology, survival denominators and preserved historical snapshots"));
         checks.Add(new VerificationCheck("Flexural post-peak persistence", FlexuralPostPeakPersistenceVerification.Verify(), "New configuration and termination metadata roundtrip SQLite/XLSX without changing historical snapshots"));
         checks.Add(new VerificationCheck("Flexural behavior export data", FlexuralPostPeakExportVerification.Verify(), "Approved opt-in discrete points, geometry, independent statistics, privacy and compatible configuration keys"));
@@ -18093,8 +18160,27 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
              GetCanonicalVisibleMaterialReportRows().All(row => !IsTruthy(GetCell(row, "Archived"))));
         var nativeReportSummaryMap = BuildVerifiedMaterialSummaryMap(GetNativeWebsiteExportCandidateRows());
         var activeNativeMaterials = _nativeMaterialRows.Where(row => !row.IsArchived && !string.IsNullOrWhiteSpace(row.MaterialID)).ToList();
-        var thermalCoverageIds = _database.GetThermalDeflectionResults().Keys
+        var reportThermalResults = _database.GetThermalDeflectionResults();
+        var thermalCoverageIds = reportThermalResults.Keys
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var overallParityReady = GetCanonicalActiveMaterialRows().All(row =>
+        {
+            var id = (GetCell(row, "Material ID", "MaterialID") ?? string.Empty).Trim();
+            if (!nativeReportSummaryMap.TryGetValue(id, out var summary)) return false;
+            var live = BuildAnalyticsMaterialScore(row, reportThermalResults).Profile;
+            var report = _scoringService.BuildProfile(summary);
+            return live.OverallScore == report.OverallScore && live.MeasuredWeightPercent == report.MeasuredWeightPercent;
+        });
+        var reportCohort = BuildPublicReportCohort();
+        var expectedPublicIds = activeNativeMaterials.Where(row => row.PublishPublicReports)
+            .Select(row => row.MaterialID.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        overallParityReady &= expectedPublicIds.SetEquals(reportCohort.Rankings.Select(row => row.MaterialId)) &&
+            reportCohort.Rankings.All(row =>
+            {
+                if (!nativeReportSummaryMap.TryGetValue(row.MaterialId, out var summary)) return false;
+                var profile = _scoringService.BuildProfile(summary);
+                return row.Overall == profile.OverallScore && row.MeasuredWeightPercent == profile.MeasuredWeightPercent;
+            });
         var materialSummarySourceParityReady = activeNativeMaterials.Count == 0 ||
             (activeNativeMaterials.Count(row => string.Equals(row.InTensile, "Yes", StringComparison.OrdinalIgnoreCase)) == activeNativeMaterials.Count(row => nativeReportSummaryMap.TryGetValue(row.MaterialID.Trim(), out var summary) && summary.HasTensileResults) &&
              activeNativeMaterials.Count(row => string.Equals(row.InImpact, "Yes", StringComparison.OrdinalIgnoreCase)) == activeNativeMaterials.Count(row => nativeReportSummaryMap.TryGetValue(row.MaterialID.Trim(), out var summary) && summary.HasImpactResults) &&
@@ -19272,9 +19358,10 @@ private void AppendMaterialReportPreview(StringBuilder sb, IReadOnlyList<DataRow
             materialSummaryReportReady
                 ? "Material Summary has distinct identity, scope, coverage and material content"
                 : "Material Summary fell back to generic or unrelated report content"));
-        checks.Add(new VerificationCheck("REPORT-110 native test coverage parity", materialSummarySourceParityReady,
+        checks.Add(new VerificationCheck("REPORT-110 native test coverage parity", materialSummarySourceParityReady && overallParityReady,
+            !overallParityReady ? "Check public report scope and Overall score, weight and eligibility across Analytics, summaries and public rankings" :
             materialSummarySourceParityReady
-                ? "Material Summary module counts match native Materials test flags and Verified Material Summary presence"
+                ? "Native test coverage matches Material Summary and all live Overall scores match unrounded report inputs"
                 : "Material Summary coverage differs from native Materials test flags"));
         checks.Add(new VerificationCheck("REPORT-120 Comparison Report identity", comparisonReportReady,
             comparisonReportReady
@@ -26952,12 +27039,10 @@ private List<string> GetVisibleAiMaterialLabels()
         var thermal = ThermalAnalyticsService.Project(
             thermalResults.TryGetValue(materialId, out var thermalResult) ? thermalResult : null);
 
-        var numericScore = BuildVideoPlannerRow(row, thermalResults: thermalResults).OverallScore.GetValueOrDefault();
-
-        if (numericScore > 0)
+        if (BuildVideoPlannerRow(row, thermalResults: thermalResults).OverallScore is double numericScore)
         {
             score += Math.Min(numericScore, 100);
-            reasonParts.Add("canonical Overall uses all five families, including both Izod and Charpy");
+            reasonParts.Add("Overall uses the weighted mean of available test scores");
         }
 
         if (thermal is not null)

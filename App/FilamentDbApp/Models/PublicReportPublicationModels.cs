@@ -16,6 +16,7 @@ public sealed class PublicMaterialEngineeringReportModel
     public string Reinforcement { get; init; } = string.Empty;
     public string Color { get; init; } = string.Empty;
     public string TestCoverage { get; init; } = string.Empty;
+    public int MeasuredWeightPercent { get; init; }
     public string OverallScore { get; init; } = "n/a";
     public string TensileScore { get; init; } = "n/a";
     public string ImpactScore { get; init; } = "n/a";
@@ -98,6 +99,7 @@ public sealed class PublicAlternativeModel
     public string MaterialId { get; init; } = string.Empty;
     public string MaterialName { get; init; } = string.Empty;
     public string Manufacturer { get; init; } = string.Empty;
+    public int MeasuredWeightPercent { get; init; }
     public string OverallScore { get; init; } = "n/a";
     public string TensileScore { get; init; } = "n/a";
     public string ImpactScore { get; init; } = "n/a";
@@ -125,6 +127,7 @@ public sealed class PublicMaterialPeerModel
     public string MaterialId { get; init; } = string.Empty;
     public string MaterialName { get; init; } = string.Empty;
     public string Manufacturer { get; init; } = string.Empty;
+    public int MeasuredWeightPercent { get; init; }
     public string OverallScore { get; init; } = "n/a";
     public string TensileScore { get; init; } = "n/a";
     public string ImpactScore { get; init; } = "n/a";
@@ -177,6 +180,7 @@ public sealed class PublicComparisonMaterialModel
     public string Reinforcement { get; init; } = string.Empty;
     public string TestCoverage { get; init; } = string.Empty;
     public int VerifiedEngineeringAxes { get; init; }
+    public int MeasuredWeightPercent { get; init; }
     public string OverallScore { get; init; } = "n/a";
     public string TensileScore { get; init; } = "n/a";
     public string ImpactScore { get; init; } = "n/a";
@@ -246,6 +250,7 @@ public sealed class PublicManufacturerMaterialModel
     public string Reinforcement { get; init; } = string.Empty;
     public string TestCoverage { get; init; } = string.Empty;
     public int EngineeringAxes { get; init; }
+    public int MeasuredWeightPercent { get; init; }
     public string OverallScore { get; init; } = "n/a";
     public string TensileScore { get; init; } = "n/a";
     public string ImpactScore { get; init; } = "n/a";
@@ -296,6 +301,7 @@ public sealed class PublicPrintingRecommendationReportModel
     public PublicShrinkageResult? ShrinkageResults { get; init; }
     public IReadOnlyList<PublicFlexibleMetricGroup> FlexibleResults { get; init; } = Array.Empty<PublicFlexibleMetricGroup>();
     public string MaterialId { get; init; } = string.Empty; public string MaterialName { get; init; } = string.Empty; public string Manufacturer { get; init; } = string.Empty; public string BaseMaterial { get; init; } = string.Empty; public string TestCoverage { get; init; } = string.Empty; public int EngineeringAxes { get; init; }
+    public int MeasuredWeightPercent { get; init; }
     public string OverallScore { get; init; } = "n/a"; public string TensileScore { get; init; } = "n/a"; public string ImpactScore { get; init; } = "n/a";
     public string IzodScore { get; init; } = "n/a";
     public string CharpyScore { get; init; } = "n/a"; public string StiffnessScore { get; init; } = "n/a"; public string ConsistencyScore { get; init; } = "n/a"; public string LayerAdhesionScore { get; init; } = "n/a"; public string OverallRank { get; init; } = string.Empty; public string MsrpUsdPerKg { get; init; } = string.Empty;
@@ -364,6 +370,7 @@ public sealed class PublicMaterialSummaryRowModel
     public string BaseMaterial { get; init; } = string.Empty;
     public string TestCoverage { get; init; } = string.Empty;
     public int EngineeringAxes { get; init; }
+    public int MeasuredWeightPercent { get; init; }
     public string OverallScore { get; init; } = "n/a";
     public string TensileScore { get; init; } = "n/a";
     public string ImpactScore { get; init; } = "n/a";

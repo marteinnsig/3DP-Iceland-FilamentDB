@@ -9,13 +9,16 @@ public static class WebsitePortalSectionRefreshService
 
     public static string RefreshMethodology(string html, string freshMethodology)
     {
-        foreach (var id in new[] { "methodology-torsion", "methodology-flexural" })
+        foreach (var id in new[] { "methodology-torsion", "methodology-flexural", "methodology-impact" })
         {
             var old = Element(html, "article", id);
             var next = Element(freshMethodology, "article", id);
             html = html.Remove(old.Start, old.Length).Insert(old.Start, freshMethodology.Substring(next.Start, next.Length));
         }
-        return html;
+        var current = Section(html, "methodology-statistics");
+        var statistics = Section(freshMethodology, "methodology-statistics");
+        return html.Remove(current.Start, current.Length).Insert(current.Start,
+            freshMethodology.Substring(statistics.Start, statistics.Length));
     }
 
     public static string RefreshManufacturer(string html, string freshManufacturerPage)
@@ -62,7 +65,7 @@ public static class WebsitePortalSectionRefreshService
             RegexOptions.IgnoreCase).Where(match => Regex.IsMatch(match.Value, @"^</?section\b", RegexOptions.IgnoreCase)).ToArray();
         var starts = tags.Select((tag, index) => (tag, index)).Where(item =>
             !item.tag.Value.StartsWith("</", StringComparison.Ordinal) && HasId(item.tag.Value[8..], id)).ToArray();
-        if (starts.Length != 1) throw new InvalidOperationException("The website requires exactly one owned Flexible section.");
+        if (starts.Length != 1) throw new InvalidOperationException("The website requires exactly one section with ID " + id + ".");
         var start = starts[0];
         var depth = 0;
         foreach (var tag in tags.Skip(start.index))
@@ -73,7 +76,7 @@ public static class WebsitePortalSectionRefreshService
             }
             else depth++;
         }
-        throw new InvalidOperationException("The owned Flexible section is unbalanced.");
+        throw new InvalidOperationException("The website section with ID " + id + " is unbalanced.");
     }
 
     public static bool VerifyContract()
@@ -94,8 +97,12 @@ public static class WebsitePortalSectionRefreshService
         const string currentManufacturer = "<section id=\"portalPageManufacturers\"><section>NEW COUNT</section></section>";
         var renewed = RefreshManufacturer(before + manufacturer + after, currentManufacturer);
         const string oldMethod = "<article id=\"methodology-flexural\">OLD-SAMPLES</article>" +
+            "<article id=\"methodology-impact\">OLD-AXIS</article>" +
+            "<section id=\"methodology-statistics\">OLD-OVERALL</section>" +
             "<article id=\"methodology-torsion\">OLD-NO-MPA</article>";
         const string newMethod = "<article id=\"methodology-flexural\">NEW-MEANS</article>" +
+            "<article id=\"methodology-impact\">HISTORY</article>" +
+            "<section id=\"methodology-statistics\">NEW-OVERALL</section>" +
             "<article id=\"methodology-torsion\">NEW-NOMINAL-MPA</article>";
         var method = RefreshMethodology(before + oldMethod + after, newMethod);
         return method == before + newMethod + after && RefreshMethodology(method, newMethod) == method &&

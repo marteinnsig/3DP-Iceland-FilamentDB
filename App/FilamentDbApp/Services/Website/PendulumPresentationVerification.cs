@@ -26,8 +26,13 @@ public static class PendulumPresentationVerification
         var pending = new WebsiteChartGeneratorService().BuildPayload(new[]
         { Input("PENDING", Result(25) with { ReferencePolicyVersion = "", ReferenceMaximumKjM2 = null }) });
         scopeAndMissing &= Equals(alone.Izod[0]["score"], payload.Izod[0]["score"]) &&
-            pending.Izod[0]["score"] is null && pending.Izod[0]["overallScore"] is null &&
-            Equals(pending.Izod[0]["value"], 25d) && Equals(pending.Izod[0]["isOverallComparable"], false) &&
+            Equals(payload.Izod[0]["measuredWeightPercent"], 21) &&
+            Equals(payload.Izod[2]["measuredWeightPercent"], 0) && payload.Izod[2]["overallScore"] is null &&
+            Equals(payload.Izod[2]["isOverallComparable"], false) &&
+            // The pending method score is excluded, its measured CV still supports Consistency.
+            pending.Izod[0]["score"] is null && Equals(pending.Izod[0]["overallScore"], 88d) &&
+            Equals(pending.Izod[0]["measuredWeightPercent"], 14) &&
+            Equals(pending.Izod[0]["value"], 25d) && Equals(pending.Izod[0]["isOverallComparable"], true) &&
             pending.Izod[0]["scoreCoverage"] is string && payload.Impact.All(x => x["impactScore"] is null);
         MeasurementSetResult Set(double mean) => new(mean, 1, 0.5, 10, 10, new RatingResult(5, "fixture", "fixture"));
         var historicalInput = Input("LEGACY", Result(25));
@@ -62,9 +67,11 @@ public static class PendulumPresentationVerification
             new TestSummaryMetric { TestType = "Charpy", MetricName = "Score", MetricValue = "NaN", SourceSheet = "Charpy", SourceColumn = "Score" }
         });
         return scopeAndMissing && independent.IzodScore == 100 && independent.CharpyScore is null &&
-            independent.OverallScore is null && scores.BuildProfile(baseline).OverallScore is null &&
+            independent.OverallScore == 92 && independent.MeasuredWeightPercent == 21 &&
+            scores.BuildProfile(baseline).OverallScore is null &&
             metricProfile.IzodScore is null && metricProfile.CharpyScore is null &&
             metricProfile.OverallScore is null && VerifyScoringContract() && VerifyTooltipEvidenceContract() &&
+            VerifyWebsiteHistory() &&
             service.Verify(model, publication).Passed &&
             publication.Html.Contains(">Izod</text>", StringComparison.Ordinal) &&
             publication.Html.Contains(">Charpy</text>", StringComparison.Ordinal) &&
@@ -74,6 +81,40 @@ public static class PendulumPresentationVerification
             System.Text.RegularExpressions.Regex.Matches(publication.Html, "<circle class=\"radar-poly-selected\"").Count == 2 &&
             publication.Html.Contains("versioned method references", StringComparison.Ordinal) &&
             publication.MetadataJson.Contains("\"CharpyScore\": \"n/a\"", StringComparison.Ordinal);
+    }
+
+    private static bool VerifyWebsiteHistory()
+    {
+        const string history = "<section class=\"card\"><h2>Legacy Impact — historical comparison</h2>" +
+            "<div id=\"impactChart\"></div></section>";
+        const string colors = "<section class=\"card\"><div id=\"colorCompareChart\"></div></section>";
+        const string boundary = "</section><section id=\"portalPagePricing\">";
+        const string old = """
+            /* 3DP-DIRECT-PENDULUM-v70.0.1 */
+            const anchor=$('impactChart')?.closest('section')||$('stiffnessChart')?.closest('section');
+            const metrics=[['Legacy Impact %',metricValue(row.legacyImpactRadarPercent)],['Izod',metricValue(row.izodScore)]];
+            const tip=`${fmt(m[1])}${m[0]==='Legacy Impact %'?'% of legacy rig capacity':' / 100'}`;
+            function canonicalScoreRows(){
+            const scoreKeys=['layerAdhesionScore','legacyImpactRadarPercent','torsionScore','shrinkageScore','shrinkageMeanPercent'];
+            const source=apply(DATA.tensile||[]);
+            return source.every(r=>r.isOverallComparable)?source:[];
+            }
+            function renderPendulumCharts(){}
+            """;
+        var updated = PendulumWebsitePresentationService.Apply(history + colors + boundary + old);
+        var strict = updated.Replace("const scored=items.filter(r=>r.overall!==null);", "const scored=items.every(r=>r.isOverallComparable);", StringComparison.Ordinal)
+            + "Overall requires all eight score families";
+        var refreshed = PendulumWebsitePresentationService.Apply(strict);
+        return updated.StartsWith(colors + "\n" + history + boundary, StringComparison.Ordinal) &&
+            updated.Contains("measuredWeightPercent:scored.length", StringComparison.Ordinal) &&
+            !updated.Contains("source.every(", StringComparison.Ordinal) &&
+            refreshed == updated + "Overall uses the available scores and their measured weight" &&
+            updated.Contains("const anchor=$('stiffnessChart')?.closest('section');", StringComparison.Ordinal) &&
+            updated.Contains("['Izod',metricValue(row.izodScore)]", StringComparison.Ordinal) &&
+            updated.Contains("['layerAdhesionScore','torsionScore','shrinkageScore','shrinkageMeanPercent']", StringComparison.Ordinal) &&
+            !updated.Contains("legacyImpactRadarPercent", StringComparison.Ordinal) &&
+            !updated.Contains("Legacy Impact %", StringComparison.Ordinal) &&
+            PendulumWebsitePresentationService.Apply(updated) == updated;
     }
 
     private static bool VerifyTooltipEvidenceContract()
@@ -121,10 +162,13 @@ public static class PendulumPresentationVerification
         var both = scoring.BuildProfile(measured with { Charpy = method with
         { Statistics = method.Statistics with { Mean = 50, CvPercent = 1.5 } } });
         var repeatability = new EngineeringConsistencyService().Analyze(measured);
-        return profile.IzodScore == 50 && profile.ConsistencyScore == 99.5 && profile.OverallScore is null &&
+        return profile.IzodScore == 50 && profile.ConsistencyScore == 99.5 && profile.OverallScore == 83 &&
+            profile.MeasuredWeightPercent == 21 && metrics.MeasuredWeightPercent == 21 &&
             metrics.IzodScore == profile.IzodScore && metrics.ConsistencyScore == profile.ConsistencyScore && metrics.OverallScore == profile.OverallScore &&
-            zero.IzodScore == 0 && zero.ConsistencyScore is null && zero.OverallScore is null &&
-            both.ConsistencyScore == 99 && both.OverallScore is null && both.ImpactFamilyScore == 75 &&
+            zero.IzodScore == 0 && zero.ConsistencyScore is null && zero.OverallScore == 0 &&
+            zero.MeasuredWeightPercent == 7 && zero.IsOverallComparable &&
+            both.ConsistencyScore == 99 && both.OverallScore == 87 && both.ImpactFamilyScore == 75 &&
+            both.MeasuredWeightPercent == 28 &&
             scoring.BuildProfile(measured, 150).OverallScore == profile.OverallScore &&
             repeatability.MeasurementSetCount == 1 && repeatability.AverageCvPercent == 0.5 &&
             repeatability.ConsistencyScore == 99.5;

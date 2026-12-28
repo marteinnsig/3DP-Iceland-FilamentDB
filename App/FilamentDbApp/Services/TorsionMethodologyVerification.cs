@@ -20,7 +20,7 @@ public static class TorsionMethodologyVerification
             text.Contains("(n - 1)", StringComparison.Ordinal) &&
             text.Contains("2 N m = 100 points", StringComparison.Ordinal) &&
             text.Contains("No measured orientation means no score", StringComparison.Ordinal) &&
-            text.Contains("does not add Torsion to Overall or Consistency", StringComparison.Ordinal) &&
+            text.Contains("Torsion contributes 14% to Overall", StringComparison.Ordinal) &&
             text.Contains("physical protocol details are not established", StringComparison.Ordinal) &&
             text.Contains("16 * 1000 * T (N m) / (pi * d (mm)^3)", StringComparison.Ordinal) &&
             text.Contains("1.5 N m and d = 6 mm give 35.368 MPa", StringComparison.Ordinal) &&

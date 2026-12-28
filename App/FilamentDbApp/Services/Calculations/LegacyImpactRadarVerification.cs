@@ -35,19 +35,21 @@ public static class LegacyImpactRadarVerification
         PendulumMethodResults Method(double mean, double reference) => new(
             new(10, 10, 10, 0, 0, 0, mean, mean * .1, 10, mean, mean), reference, "2026-09-28")
             { ReferencePolicyVersion = "test-v1" };
-        var summary = new MaterialResults("fixture", new(Set(20), Set(40), 1, DateTime.UnixEpoch),
+        var summary = ImpactScorePolicyVerification.WithAdditionalMeasurements(new MaterialResults("fixture", new(Set(20), Set(40), 1, DateTime.UnixEpoch),
             new(Set(25, 2), Set(75), 105.411, .0000481603, 100, DateTime.UnixEpoch),
             new(1, 1500, rating, DateTime.UnixEpoch), DateTime.UnixEpoch)
-            { Izod = Method(100, 200), Charpy = Method(25, 100) };
+            { Izod = Method(100, 200), Charpy = Method(25, 100) });
         var service = new EngineeringScoringService();
         var profile = service.BuildProfile(summary);
-        if (!Near(profile.LegacyImpactRadarPercent, 50) || profile.ImpactScore is not null || !Near(profile.OverallScore, 53)) return false;
+        if (!Near(profile.LegacyImpactRadarPercent, 50) || profile.ImpactScore is not null ||
+            !profile.IsOverallComparable || profile.MeasuredWeightPercent != 100 ||
+            profile.ScoredComponentCount != 8 || !Near(profile.OverallScore, 54.2)) return false;
         foreach (var impact in new ImpactResults?[] { null,
             new(Set(0, 1, 0), Set(0, 1, 0), 105.411, .0000481603, 100, DateTime.UnixEpoch),
             new(Set(100, 100, 9), Set(100, 100, 9), 105.411, .0000481603, 100, DateTime.UnixEpoch) })
         {
             var changed = service.BuildProfile(summary with { Impact = impact });
-            if (changed.ImpactScore is not null || changed.OverallScore != profile.OverallScore ||
+            if (changed.ImpactScore is not null || changed.MeasuredWeightPercent != 100 || changed.OverallScore != profile.OverallScore ||
                 changed.ConsistencyScore != profile.ConsistencyScore || changed.ScoredComponentCount != profile.ScoredComponentCount) return false;
         }
 
@@ -61,12 +63,15 @@ public static class LegacyImpactRadarVerification
         var metricProfile = service.BuildProfile(null, metrics);
         var impactOnly = service.BuildProfile(new MaterialResults("fixture", null, summary.Impact, null, DateTime.UnixEpoch));
         if (metricProfile.LegacyImpactRadarPercent != profile.LegacyImpactRadarPercent ||
-            metricProfile.LegacyImpactRadarPercent != impactOnly.LegacyImpactRadarPercent ||
-            metricProfile.OverallScore is not null || metricProfile.ImpactScore is not null || metricProfile.ConsistencyScore is not null) return false;
+            metricProfile.LegacyImpactRadarPercent != impactOnly.LegacyImpactRadarPercent) return false;
+        foreach (var historical in new[] { impactOnly, metricProfile })
+            if (historical.MeasuredWeightPercent != 0 || historical.IsOverallComparable ||
+                historical.OverallScore is not null || historical.ImpactScore is not null || historical.ConsistencyScore is not null) return false;
         if (service.BuildProfile(null, metrics.Where(x => x.MetricName != "Radar maximum kJ/m²").ToArray()).LegacyImpactRadarPercent is not null ||
             service.BuildProfile(null, metrics.Where(x => !x.MetricName.Contains("Samples", StringComparison.Ordinal)).ToArray()).LegacyImpactRadarPercent is not null) return false;
         metrics[0] = Metric("Upright kJ", "0");
         metrics[1] = Metric("Flat kJ", "0");
-        return Near(service.BuildProfile(null, metrics).LegacyImpactRadarPercent, 0);
+        var legacyZero = service.BuildProfile(null, metrics);
+        return Near(legacyZero.LegacyImpactRadarPercent, 0) && legacyZero.MeasuredWeightPercent == 0 && legacyZero.OverallScore is null;
     }
 }

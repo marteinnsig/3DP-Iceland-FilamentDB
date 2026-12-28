@@ -17,7 +17,7 @@ const context={window:{},document:{getElementById:id=>hosts[id]??null},DATA:{ten
 vm.createContext(context);vm.runInContext(script,context);vm.runInContext(integration,context);
 const api=context.window.FlexuralWebsite,integrations=context.window.FlexuralWebsiteIntegration;
 const stat=(mean,n=1,sd=null)=>({mean,validSpecimenCount:n,sampleStandardDeviation:sd,excludedSpecimenCount:1,cvPercent:n>=2?4:null});
-const row={materialId:'A',label:'<img src=x onerror="bad()">',flexural:{hasNumericResults:true,publicationApproved:true,
+const row={materialId:'A',label:'<img src=x onerror="bad()">',flexuralModulusScore:0,flexural:{hasNumericResults:true,publicationApproved:true,
  estimatedFlexuralModulusMPa:stat(0,2,0),stressAtApprox35PercentMPa:stat(18,3,2),flexuralStrengthMPa:stat(24),
  maximumMeasuredFlexuralStressMPa:stat(30,4,3),extendedFlexuralPeakStressMPa:stat(null,0),strainAtBreakPercent:stat(5,1,99),
  behavior:{publicationApproved:true,development:false,fixtureMetadataKnown:true,comparisonKey:'CONFIG-A',
@@ -90,14 +90,16 @@ context.DATA.tensile=[row,{...row,materialId:'B',label:'Other setup',flexural:{.
 context.fxRenderExtended();assert.equal((hosts.flexuralExtendedChart.innerHTML.match(/<svg /g)||[]).length,2,'Different endpoint cohorts are shown separately without a setup selector or pooled means');
 context.DATA.tensile=[row];
 assert.equal(integrations.values(row).flexuralModulusScore,0);
-const high={...row,flexural:{...row.flexural,estimatedFlexuralModulusMPa:stat(6000,2,0)}};
-assert.equal(integrations.values(high).flexuralModulusScore,100,'Only fixed5000 MPa normalization, capped100');
+const high={...row,flexuralModulusScore:100,flexural:{...row.flexural,estimatedFlexuralModulusMPa:stat(6000,2,0)}};
+assert.equal(integrations.values(high).flexuralModulusScore,100,'Use the exported capped modulus score');
+assert.equal(integrations.values({...high,flexuralModulusScore:null}).flexuralModulusScore,null,'Missing exported scores stay missing');
+assert.equal(integrations.values({...high,flexuralModulusScore:73}).flexuralModulusScore,73,'The browser never normalizes a second time');
 const unknownEndpoint={...row,materialId:'UNKNOWN',flexural:{...row.flexural,behavior:{...row.flexural.behavior,fixtureMetadataKnown:false}}};
 assert.deepEqual(Array.from(integrations.endpointRows([row,unknownEndpoint]),r=>r.materialId),['A'],'Unknown setup values never enter the automatic endpoint cohort');
 assert.deepEqual(Array.from(integrations.endpointRows([row,{...row,materialId:'OTHER',flexural:{...row.flexural,behavior:{...row.flexural.behavior,comparisonKey:'OTHER'}}}])),[],'Price/scatter with multiple endpoint cohorts withhold incomparable values automatically');
 assert.equal(integrations.value(row,'flexuralMaximumStress'),30);assert.equal(integrations.value(row,'flexuralStrength'),24);
 assert.equal(integrations.values({...row,flexural:null}).flexuralModulusScore,null);
-assert.equal(Object.hasOwn(integrations.values(row),'overallScore'),false,'Flexural does not replace Overall');
+assert.equal(Object.hasOwn(integrations.values(row),'overallScore'),false,'Flexural details leave the exported eight-family Overall intact');
 const sameLabel={...high,materialId:'B',label:row.label};context.DATA.tensile=[row,sameLabel];
 context.baseAdvancedRows=[{materialId:'A',label:row.label,original:'A'},{materialId:'B',label:row.label,original:'B'}];
 const joined=context.advancedRows();

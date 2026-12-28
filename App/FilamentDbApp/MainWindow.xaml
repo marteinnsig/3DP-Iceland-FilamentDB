@@ -751,7 +751,7 @@
                                         <StackPanel>
                                             <TextBlock Text="Engineering Profile" Foreground="#64748B" FontWeight="SemiBold" />
                                             <TextBlock x:Name="ChartOverallScoreText" Text="—" FontSize="28" FontWeight="SemiBold" Margin="0,4,0,0" />
-                                            <TextBlock Text="Five equally weighted families; Izod and Charpy share one impact family. All five families and both methods are required. Legacy Impact and Thermal remain separate." Foreground="#334155" TextWrapping="Wrap" />
+                                            <TextBlock Text="Only measured scores count. A measured zero counts at its full weight." Foreground="#334155" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Border>
 
@@ -819,7 +819,7 @@
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                                 <StackPanel Margin="14">
                                     <TextBlock Text="Analytics &amp; Radar Framework" FontSize="20" FontWeight="SemiBold" />
-                                    <TextBlock Text="Izod and Charpy each use 80 kJ/m² = 100 points. Legacy Impact shows percent of rig capacity and is excluded from Overall. Overall requires all five equal score families, including both impact methods. Thermal uses the fixed 200 °C reference." Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,14" />
+                                    <TextBlock Text="Izod and Charpy each use 80 kJ/m² = 100 points. Legacy Impact shows percent of rig capacity and is excluded from Overall. Overall uses available scores. Measured weight shows how much of the full rating is covered. Thermal uses the fixed 200 °C reference." Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,14" />
 
                                     <Border Padding="12" CornerRadius="6" Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" Margin="0,0,0,14">
                                     <Grid>
@@ -907,7 +907,7 @@
                                     </Grid>
 
                                     <Border Padding="12" CornerRadius="6" Background="#EFF6FF" BorderBrush="#BFDBFE" BorderThickness="1" Margin="0,12,0,0">
-                                        <TextBlock Text="The radar uses ten axes: Tensile, Legacy Impact (%), Izod, Charpy, Stiffness, Thermal, Layer Adhesion, Consistency, Torsion and Shrinkage. Shrinkage uses 0 mm shortening = 100 points and 2 mm shortening (2.5%) = 0 points, clamped. Torsion averages available Flat/Upright mean peak torque; fixed 2 N·m = 100 points, capped at 100. Missing values leave gaps; zero retains a marker. Overall still requires all five existing families; Torsion is a separate comparative axis." TextWrapping="Wrap" Foreground="#1E3A8A" />
+                                        <TextBlock Text="The radar uses ten axes: Tensile, Legacy Impact (%), Izod, Charpy, Stiffness, Thermal, Layer Adhesion, Consistency, Torsion and Shrinkage. Shrinkage uses 0 mm shortening = 100 points and 2 mm shortening (2.5%) = 0 points, clamped. Torsion averages available Flat/Upright mean peak torque; fixed 2 N·m = 100 points, capped at 100. Missing values leave gaps; zero retains a marker. Overall includes available Flexural modulus, Torsion and Shrinkage scores." TextWrapping="Wrap" Foreground="#1E3A8A" />
                                     </Border>
                                 </StackPanel>
                             </ScrollViewer>
@@ -3076,7 +3076,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
                                     <TextBlock Text="Rankings Dashboard" FontSize="22" FontWeight="SemiBold" />
-                                    <TextBlock Text="Top material rankings from the currently visible dataset. Thermal is an independent fixture-specific axis; Overall includes Izod and Charpy." Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                    <TextBlock Text="Top material rankings from the currently visible dataset. Overall uses available scores. Measured weight shows the share of the full rating covered by tests." Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="1" x:Name="RankingSummaryText" Text="Rankings use the current visible Materials scope." Foreground="#2563EB" FontWeight="SemiBold" VerticalAlignment="Center" />
                             </Grid>
@@ -3179,6 +3179,7 @@
                                 <DataGridTextColumn Header="Reinforcement" Binding="{Binding Reinforcement}" Width="120" />
                                 <DataGridTextColumn Header="Rank Score" Binding="{Binding RankScoreText}" Width="95" />
                                 <DataGridTextColumn Header="Overall" Binding="{Binding OverallText}" Width="82" />
+                                <DataGridTextColumn Header="Measured weight" Binding="{Binding MeasuredWeightText}" SortMemberPath="MeasuredWeightPercent" Width="145" />
                                 <DataGridTextColumn Header="Tensile" Binding="{Binding TensileText}" Width="82" />
                                 <DataGridTextColumn Header="Impact" Binding="{Binding ImpactText}" Width="82" />
                                 <DataGridTextColumn Header="Izod" Binding="{Binding IzodText}" Width="82" />
@@ -3321,6 +3322,7 @@
                                 <DataGridTextColumn Header="Reinforcement" Binding="{Binding Reinforcement}" Width="120" />
                                 <DataGridTextColumn Header="Category Score" Binding="{Binding CategoryScoreText}" Width="105" />
                                 <DataGridTextColumn Header="Overall" Binding="{Binding OverallText}" Width="82" />
+                                <DataGridTextColumn Header="Measured weight" Binding="{Binding MeasuredWeightText}" SortMemberPath="MeasuredWeightPercent" Width="145" />
                                 <DataGridTextColumn Header="Best Axis" Binding="{Binding BestAxis}" Width="150" />
                                 <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="190" />
                             </DataGrid.Columns>

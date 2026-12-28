@@ -15,6 +15,9 @@ public sealed record MaterialResults(
     public bool HasShrinkageResults => Shrinkage?.HasResults == true;
     public bool HasTorsionResults => Torsion?.HasResults == true;
     public bool HasFlexuralResults { get; init; }
+    // Only the latest non-development series can supply the modulus. Other
+    // valid flexural measurements still count as tested without this value.
+    public double? FlexuralModulusMpa { get; init; }
     public double? HeatTemperatureC { get; init; }
     public bool HasTensileResults => HasMeasurementSet(Tensile?.Upright) || HasMeasurementSet(Tensile?.Flat);
     public bool HasImpactResults => HasMeasurementSet(Impact?.Upright) || HasMeasurementSet(Impact?.Flat);

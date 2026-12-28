@@ -79,17 +79,21 @@ function renderTorsionShearChart(source){
             var flexural = html.IndexOf("\n" + FlexuralWebsitePresentationService.Marker, start, StringComparison.Ordinal);
             if (flexural >= 0 && flexural < end) end = flexural;
             html = html[..start] + Marker + "\n" + script + html[end..];
-            return UpgradeNominalDetail(EnsureTooltipLayer(html));
+            return UpgradeNominalDetail(EnsureTooltipLayer(html))
+                .Replace("Torsion is a radar axis and remains outside Overall.",
+                    "Torsion carries 14% of the full Overall weight.", StringComparison.Ordinal)
+                .Replace("Torsion contributes 14% to Overall.",
+                    "Torsion carries 14% of the full Overall weight.", StringComparison.Ordinal);
         }
         var replacements = new (string Old, string New)[]
         {
             ("function renderAll(){", "function renderAll(){renderTorsionChart();"),
-            ("'legacyImpactRadarPercent'];", "'legacyImpactRadarPercent','torsionScore'];"),
-            ("legacyImpactRadarPercent:canonicalScores.get(label)?.legacyImpactRadarPercent??null,", "legacyImpactRadarPercent:canonicalScores.get(label)?.legacyImpactRadarPercent??null,torsionMean:ref.torsionMeanNm??null,"),
-            ("||r.legacyImpactRadarPercent!=null);", "||r.legacyImpactRadarPercent!=null||r.torsionMean!=null);"),
+            ("'layerAdhesionScore'];", "'layerAdhesionScore','torsionScore'];"),
+            ("izodMean:izodMap.get(label)?.value??null,", "torsionMean:ref.torsionMeanNm??null,izodMean:izodMap.get(label)?.value??null,"),
+            ("||r.charpyMean!=null);", "||r.charpyMean!=null||r.torsionMean!=null);"),
             ("   thermalScore:avg(group.map(x=>x.thermalScore)),", "   thermalScore:avg(group.map(x=>x.thermalScore)),\n   torsionScore:avg(group.map(x=>x.torsionScore)),"),
             ("   ['Consistency',metricValue(row.consistencyScore)],\n   ['Layer adhesion',metricValue(row.layerAdhesionScore)]", "   ['Layer adhesion',metricValue(row.layerAdhesionScore)],\n   ['Consistency',metricValue(row.consistencyScore)],\n   ['Torsion',metricValue(row.torsionScore)]"),
-            (" attachTips('performanceProfileChart');", " target.insertAdjacentHTML('beforeend',`<div class=\"value-note\"><strong>Torsion:</strong> ${selected.torsionMeanNm==null?'N/A':fmt(selected.torsionMeanNm)+' N·m · '+fmt(selected.torsionScore)+' / 100'}<br>Fixed reference: 2 N·m = 100 points, capped at 100. Mean of the available Flat/Upright means; missing orientations are omitted. Comparative peak torque, not geometry-normalized strength. Torsion is a radar axis and remains outside Overall. Reference: ${esc(selected.torsionReferencePolicyVersion||'torsion-peak-torque-fixed2nm-v1')}.</div>`);\n attachTips('performanceProfileChart');")
+            (" attachTips('performanceProfileChart');", " target.insertAdjacentHTML('beforeend',`<div class=\"value-note\"><strong>Torsion:</strong> ${selected.torsionMeanNm==null?'N/A':fmt(selected.torsionMeanNm)+' N·m · '+fmt(selected.torsionScore)+' / 100'}<br>Fixed reference: 2 N·m = 100 points, capped at 100. Mean of the available Flat/Upright means; missing orientations are omitted. Comparative peak torque, not geometry-normalized strength. Torsion carries 14% of the full Overall weight. Reference: ${esc(selected.torsionReferencePolicyVersion||'torsion-peak-torque-fixed2nm-v1')}.</div>`);\n attachTips('performanceProfileChart');")
         };
         foreach (var (oldValue, newValue) in replacements)
         {

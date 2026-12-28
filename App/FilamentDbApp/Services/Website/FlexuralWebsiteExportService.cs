@@ -63,11 +63,19 @@ public static class FlexuralWebsiteExportService
         };
     }
 
-    private static object Metric(FlexuralMetricStatistics metric) => new
-    {
-        mean = metric.Mean, minimum = metric.Min, maximum = metric.Max, median = metric.Median,
-        sampleStandardDeviation = metric.StandardDeviation, cvPercent = metric.CvPercent, validSpecimenCount = metric.Count, excludedSpecimenCount = metric.ExcludedCount
-    };
+    // Use only the same approved (or local preview) figure that the chart can
+    // show. A private series must never leak through a derived public score.
+    internal static double? PublishedModulus(IReadOnlyDictionary<string, object?>? projection) =>
+        projection is not null &&
+        (projection.GetValueOrDefault("localPreview") is true || projection.GetValueOrDefault("publicationApproved") is true) &&
+        projection.GetValueOrDefault("estimatedFlexuralModulusMPa") is PublishedMetric { validSpecimenCount: > 0 } modulus
+            ? modulus.mean : null;
+
+    private sealed record PublishedMetric(double? mean, double? minimum, double? maximum, double? median,
+        double? sampleStandardDeviation, double? cvPercent, int validSpecimenCount, int excludedSpecimenCount);
+
+    private static PublishedMetric Metric(FlexuralMetricStatistics metric) => new(metric.Mean, metric.Min,
+        metric.Max, metric.Median, metric.StandardDeviation, metric.CvPercent, metric.Count, metric.ExcludedCount);
 
     private static object Specimen(FlexuralSpecimen specimen, FlexuralTestSeries series)
     {

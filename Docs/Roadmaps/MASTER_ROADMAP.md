@@ -2,11 +2,39 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Flexural Behavior Explorer filament averages, 2026-12-28**
+Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Shared Overall rating and historical impact preview, 2026-12-28**
 
 Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-28, all 54 files verified. Windows distribution unchanged.**
 
-Current roadmap increment: **Flexural Behavior Explorer filament averages · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+Latest completed increment: **Shared Overall rating · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+
+### Shared Overall rating · 2026-12-28
+
+**Owner accepted the preview, local Release updated and website published.**
+One versioned calculation serves the application, generated reports and
+website. The public report selection now also determines ranks, averages,
+peers and alternatives in public material reports. This resolved six
+inconsistent references in three reports without changing publication flags.
+Removing a blocked font setting allowed both the rating and radar charts
+to render under the existing security policy without browser violations.
+The owner chose 14% each for Tensile, Stiffness, Consistency, Layer adhesion,
+Flexural modulus, Torsion and the equally split impact family (7% Izod and
+7% Charpy), plus 2% for Shrinkage. On 2026-12-28 the owner confirmed
+that each measured component contributes independently. Divide by the
+available weight, display measured weight in the app, reports and website,
+include real zeros and omit Overall only when weight is zero. This
+supersedes the preliminary strict-coverage preview. Legacy Impact and
+thermal stay separate. Retain previously issued artifacts.
+The [acceptance record](../OVERALL_RATING_ACCEPTANCE.md) covers 261 ratings
+from 277 materials, 4,494 matching score references in 875 reports, 518/518
+passing checks and HTTPS and browser verification of the live site.
+
+### Website Legacy Impact placement · 2026-12-28
+
+**Owner accepted, promoted locally and published.** Both interactive profile
+radars use ten axes. Chrome confirmed that Legacy Impact is the final chart
+on Filament Database. Modern impact charts, historical measurements and
+desktop and report radars remain available.
 
 ### Flexural Behavior Explorer filament averages · 2026-12-28
 

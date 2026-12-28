@@ -10,7 +10,7 @@ public static class ShrinkageWebsitePresentationService
     public static bool VerifyContract()
     {
         const string template = "<head></head><script>" +
-            "'legacyImpactRadarPercent','torsionScore'];torsionMean:ref.torsionMeanNm??null," +
+            "'layerAdhesionScore','torsionScore'];torsionMean:ref.torsionMeanNm??null," +
             "||r.torsionMean!=null);   torsionScore:avg(group.map(x=>x.torsionScore))," +
             "['Torsion',metricValue(row.torsionScore)]\nfunction renderAll(){" +
             " attachTips('performanceProfileChart');</script>";
@@ -35,6 +35,10 @@ public static class ShrinkageWebsitePresentationService
         // Upgrade the owned note while previously generated Shrinkage templates remain supported.
         html = html.Replace("Radar: 0% = 100 points; 5% = 0 points, clamped to 0–100.",
             "Radar: 0 mm shortening = 100 points; 2 mm shortening (2.5%) = 0 points, clamped to 0–100.", StringComparison.Ordinal);
+        html = html.Replace("clamped to 0–100. Outside Overall and Consistency.",
+            "clamped to 0–100. Shrinkage carries 2% of the full Overall weight and does not affect Consistency.", StringComparison.Ordinal);
+        html = html.Replace("Shrinkage contributes 2% to Overall and does not affect Consistency.",
+            "Shrinkage carries 2% of the full Overall weight and does not affect Consistency.", StringComparison.Ordinal);
         // This separately owned script is outside the Torsion refresh region. Always replace
         // its bytes so a previously generated template cannot retain obsolete presentation.
         html = Regex.Replace(html, "<script id=\"" + ScriptId + "\">[\\s\\S]*?</script>\\s*", "");
@@ -43,13 +47,13 @@ public static class ShrinkageWebsitePresentationService
             "shrinkageMean:canonicalScores.get(label)?.shrinkageMeanPercent??null,", StringComparison.Ordinal);
         var replacements = new (string Old, string New)[]
         {
-            ("'legacyImpactRadarPercent','torsionScore'];", "'legacyImpactRadarPercent','torsionScore','shrinkageScore','shrinkageMeanPercent'];"),
+            ("'layerAdhesionScore','torsionScore'];", "'layerAdhesionScore','torsionScore','shrinkageScore','shrinkageMeanPercent'];"),
             ("torsionMean:ref.torsionMeanNm??null,", "torsionMean:ref.torsionMeanNm??null,shrinkageMean:canonicalScores.get(label)?.shrinkageMeanPercent??null,"),
             ("||r.torsionMean!=null);", "||r.torsionMean!=null||r.shrinkageMean!=null);"),
             ("   torsionScore:avg(group.map(x=>x.torsionScore)),", "   torsionScore:avg(group.map(x=>x.torsionScore)),\n   shrinkageScore:avg(group.map(x=>x.shrinkageScore)),\n   shrinkageMeanPercent:avg(group.map(x=>x.shrinkageMeanPercent)),"),
             ("['Torsion',metricValue(row.torsionScore)]", "['Torsion',metricValue(row.torsionScore)],\n   ['Shrinkage',metricValue(row.shrinkageScore)]"),
             ("function renderAll(){", "function renderAll(){renderShrinkageChart();"),
-            (" attachTips('performanceProfileChart');", " target.insertAdjacentHTML('beforeend',`<div class=\"value-note\" data-shrinkage-radar-detail><strong>Shrinkage:</strong> ${selected.shrinkageMeanPercent==null?'N/A':fmt(selected.shrinkageMeanPercent)+'% · '+fmt(selected.shrinkageScore)+' / 100'}<br>80 mm model; (80 − measured length) / 80 × 100. Radar: 0 mm shortening = 100 points; 2 mm shortening (2.5%) = 0 points, clamped to 0–100. Outside Overall and Consistency.</div>`);\n attachTips('performanceProfileChart');")
+            (" attachTips('performanceProfileChart');", " target.insertAdjacentHTML('beforeend',`<div class=\"value-note\" data-shrinkage-radar-detail><strong>Shrinkage:</strong> ${selected.shrinkageMeanPercent==null?'N/A':fmt(selected.shrinkageMeanPercent)+'% · '+fmt(selected.shrinkageScore)+' / 100'}<br>80 mm model; (80 − measured length) / 80 × 100. Radar: 0 mm shortening = 100 points; 2 mm shortening (2.5%) = 0 points, clamped to 0–100. Shrinkage carries 2% of the full Overall weight and does not affect Consistency.</div>`);\n attachTips('performanceProfileChart');")
         };
         foreach (var (oldValue, newValue) in replacements)
         {
