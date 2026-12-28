@@ -4,10 +4,16 @@
 Measurement 5, Equal weights, Custom weights, How the combined score works,
 the ranked table and Reset all. One choice ranks by value. Two to five use
 the mean of their scores by default. Custom weights adds a slider and numeric
-percentage per selection. The weighted score updates before rounding and
-later measurements adjust first to keep the total at 100%. Equal weights
-restores the default while keeping the filters and measurements. Every
-selected result is required even at 0% weight. Measured zero counts.
+percentage per selection. Its padlock fixes both controls for that measurement.
+Later unlocked weights adjust first to keep the total at 100%. At least
+two unlocked measurements and a positive remainder are needed to adjust
+the split. If removing a measurement would leave only locked percentages
+below 100%, unlock a remaining one first. Filters keep locks. Replacing a
+measurement clears its lock. Equal weights clears locks and restores the
+default while keeping the filters and measurements. Returning to one choice,
+Reset all and reload also clear locks. The weighted score uses unrounded
+points. Every selected result is required even at 0% weight. Measured
+zero counts.
 Filters preserve the scoring scales. Reset restores All manufacturers and
 All materials with no measurement selected. These browser controls use the
 public snapshot and do not save to SQLite. No WPF controls or automation IDs change.

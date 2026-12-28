@@ -2,11 +2,48 @@
 
 Public printing-guidance baseline: **v59.0.11 — Public Base-material Printing Guidance**
 
-Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Filament Selector custom weights, 2026-12-28**
+Last owner interaction acceptance: **71.0.35-TEST-STATUS-PREVIEW — Filament Selector weight locks, 2026-12-28**
 
 Current normal application runtime: **71.0.35-TEST-STATUS-PREVIEW — owner-approved local promotion on 2026-12-28, all 54 files verified. Windows distribution unchanged.**
 
-Latest completed increment: **Filament Selector custom weights · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+Latest completed increment: **Filament Selector weight locks · 2026-12-28.** Unrelated cleanup remains paused by the owner.
+
+### Filament Selector weight locks · 2026-12-28
+
+**Owner accepted, local Release updated and website published.**
+A padlock beside each Custom
+weights slider fixes its percentage. Only unlocked measurements share
+the remainder. If just one is unlocked, it receives the full remainder.
+Filters and unrelated selection changes preserve locks. Equal weights,
+Reset all, returning to one measurement and reloading clear them.
+
+Debug and Release built without warnings or errors. Full Data Verification
+passed 519/519 checks. Chrome kept Tensile at 50% through typed, keyboard
+and pointer changes to Izod and Charpy. Checks covered 226 eligible rows,
+multiple locks, filter changes, removal, reset, reload and mobile layout.
+The website test exercises all 60 lock combinations across two to five
+measurements. Verification checks the embedded controls and template
+refresh. The browser owns the controls, so WPF automation IDs, scenarios
+and permissions are unchanged.
+
+After backup, all 54 installed files matched the approved candidate.
+Application DLL SHA-256 `1CE8E612DBF964A190503EA458A8D9DA5D11D60AE1400CE1E45BB11D2833DA8F`.
+The export matched the approved selector and the previous published data
+for all 277 materials. All 4,494 score and weight comparisons across 875
+reports passed.
+
+The guarded publisher backed up and activated six files at 11:47:44 UTC,
+with the root page last. It skipped 5,255 unchanged files. Independent
+HTTPS checks at the normal root and with a fresh query confirmed the
+normalized page, data and security policy coverage for seven scripts and
+14 styles. All 14 sampled downloads matched the export.
+
+On the [live Filament Selector](https://3dpiceland.is/#filament-selector),
+changing the Tensile, Izod and Charpy split from 50/30/20 to 50/15/35
+with Tensile locked moved 200 of 226 eligible filaments. The leading
+material, MAT0245, went from 77.31 to 77.87. Both results matched the
+independent calculation. Chrome checked all 57 measurements, keyboard
+and pointer input, filters, multiple locks, mobile layout, reset and reload.
 
 ### Filament Selector custom weights · 2026-12-28
 

@@ -12,11 +12,13 @@ assert.match(template, /<select id="selectorManufacturer"[^>]*><option value="">
 assert.match(template, /id="selectorWeightMode"[^>]* hidden>/);
 assert.match(template, /id="selectorEqual" aria-pressed="true"/);
 assert.match(template, /id="selectorCustom" aria-pressed="false"/);
+assert.match(template, /<template id="selectorLockTemplate">\s*<button type="button" class="fs-lock" aria-pressed="false"/);
+assert.match(template, /id="selectorLockStatus" role="status"/);
 assert.equal((html.match(/id="portalPageFilamentSelector"/g)||[]).length, 1);
 assert.equal((html.match(/id="filamentSelectorScript"/g)||[]).length, 1);
 assert.ok(template.includes(script));
 const api = {};
-vm.runInNewContext(script.replace("if(document.readyState==='loading')", "Object.assign(api,{rankedRows,measurements,distribute,adjustWeight});if(document.readyState==='loading')"),
+vm.runInNewContext(script.replace("if(document.readyState==='loading')", "Object.assign(api,{rankedRows,measurements,distribute,adjustWeight,resizeWeights});if(document.readyState==='loading')"),
   {api, document:{readyState:'loading',addEventListener(){}}});
 
 // Percentages in tenths stay exact even for thirds and repeated changes.
@@ -39,6 +41,49 @@ for(let n=2;n<=5;n++){
     assert.ok(next.every(v=>Number.isInteger(v)&&v>=0&&v<=1000));
     assert.equal(next.reduce((sum,v)=>sum+v),1000);
     w=next;
+  }
+}
+
+// A lock is a fixed percentage, including when another field is clamped or removed.
+const lockFirst=[true,false,false];
+assert.deepEqual(api.adjustWeight([500,300,200],1,900,lockFirst),[500,500,0]);
+assert.deepEqual(api.adjustWeight([500,300,200],2,350,lockFirst),[500,150,350]);
+assert.deepEqual(api.adjustWeight([500,300,200],0,100,lockFirst),[500,300,200]);
+assert.deepEqual(api.adjustWeight([500,500],1,900,[true,false]),[500,500]);
+assert.deepEqual(api.adjustWeight([0,1000,0],0,200,[false,true,false]),[0,1000,0]);
+assert.deepEqual(api.adjustWeight([400,0,600],0,300,[false,true,false]),[300,0,700]);
+assert.deepEqual(api.resizeWeights([500,500],[true,false]),[500,250,250]);
+assert.deepEqual(api.resizeWeights([500,500],[true,true]),[500,500,0]);
+assert.deepEqual(api.resizeWeights([500,300,200],lockFirst,1),[500,500]);
+assert.deepEqual(api.resizeWeights([500,300,200],lockFirst,0),[600,400]);
+assert.equal(api.resizeWeights([500,300,200],[true,true,false],2),null);
+assert.deepEqual(api.resizeWeights([500,500,0],[true,true,false],2),[500,500]);
+for(let n=2;n<=5;n++){
+  const start=api.distribute([17,3,0,5,1].slice(0,n));
+  for(let mask=0;mask<(1<<n);mask++){
+    const locks=start.map((_,i)=>!!(mask&(1<<i)));
+    const available=start.reduce((sum,w,i)=>sum+(locks[i]?0:w),0);
+    const check=(next,removed=-1)=>{
+      assert.equal(next.reduce((a,b)=>a+b,0),1000);
+      assert.ok(next.every(v=>Number.isInteger(v)&&v>=0));
+      start.forEach((w,i)=>{
+        if(locks[i]&&i!==removed)assert.equal(next[removed>=0&&i>removed?i-1:i],w);
+      });
+    };
+    if(n<5)check(api.resizeWeights(start,locks));
+    for(let i=0;i<n;i++){
+      const frozen=locks[i]||locks.filter(v=>!v).length<2;
+      for(const amount of [0,1,234,501,999,1000]){
+        const next=api.adjustWeight(start,i,amount,locks);
+        check(next);
+        assert.equal(next[i],frozen?start[i]:Math.min(available,amount));
+      }
+      if(n>2){
+        const next=api.resizeWeights(start,locks,i);
+        if(start[i]>0&&locks.every((locked,j)=>locked||j===i))assert.equal(next,null);
+        else check(next,i);
+      }
+    }
   }
 }
 
@@ -196,4 +241,4 @@ if(process.argv[2]){
   for(const row of flexible.filter(r=>Number.isFinite(r.mean)))
     assert.equal(actual.get('flexible-'+row.groupId).values.get(row.materialId),row.mean);
 }
-console.log('PASS: Filament Selector defaults, equal and custom weights for 2–5 inputs, rebalancing, filters, precision, identity, missing values, zero and sort direction.');
+console.log('PASS: Filament Selector defaults, equal and custom weights for 2–5 inputs, locks, rebalancing, filters, precision, identity, missing values, zero and sort direction.');

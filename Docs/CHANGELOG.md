@@ -1,3 +1,31 @@
+## Windows Release and website — Filament Selector weight locks · 2026-12-28
+
+The owner approved the preview. The installed Windows Release and the
+[live Filament Selector](https://3dpiceland.is/#filament-selector) now
+support locking individual percentages. Windows downloads and the update
+feed remain unchanged.
+
+In **Filament Selector**, select at least two measurements and choose
+**Custom weights**. Select the padlock beside a percentage to keep it
+fixed. Select it again to unlock. For example, lock Tensile at 50% and
+divide the other 50% between Izod and Charpy. The remaining share and
+the number of unlocked measurements appear above the sliders.
+
+The last unlocked measurement takes the remainder. To change the split,
+leave at least two measurements unlocked with some weight available.
+Filters preserve locks. Replacing a measurement clears its own lock.
+**Equal weights** clears the locks without changing your selection.
+
+In the live test, Tensile stayed locked at 50% while Izod changed from
+30% to 15% and Charpy from 20% to 35%. Of the 226 eligible filaments,
+200 changed position, matching the independent calculation.
+
+The website test covers locked shares, rounding, adding and removing
+measurements and all lock combinations for two to five choices. The
+application verifies the embedded control and template refresh. These
+browser controls do not change WPF automation IDs, tester scenarios,
+permissions, the database or the shared Overall rating.
+
 ## Windows Release and website — Filament Selector custom weights · 2026-12-28
 
 The owner approved the preview. The installed Windows Release and the

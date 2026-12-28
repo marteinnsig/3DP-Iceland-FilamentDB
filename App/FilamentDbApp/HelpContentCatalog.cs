@@ -2262,13 +2262,17 @@ internal static class HelpContentCatalog
             Choose Measurement 1 to rank by its value. Choose two to five measurements to rank by Combined score.
             Equal weights is the default. For example, Tensile strength · Flat and Izod impact count 50% each.
             Choose Custom weights to drag a slider or type a percentage from 0 to 100 for each measurement.
-            Results update as you edit. Set the percentages in order. Later measurements adjust first to keep the total at
-            100%. Adding a measurement gives it an equal share and scales the others. Removing one redistributes its share.
-            Choose Equal weights to restore equal shares and keep your selections. Only filaments with every selected
-            result and score appear, even at 0% weight. Measured zero counts. Shrinkage ranks closest to zero.
+            Results update as you edit. Select the padlock beside a weight to fix its percentage. Select it again to unlock.
+            For example, lock Tensile strength · Flat at 50% and split the remaining 50% between Izod and Charpy.
+            Only unlocked weights adjust, starting with later measurements. The total stays at 100%. To change the split,
+            keep at least two measurements unlocked with some weight available. The last unlocked weight takes the remainder.
+            Adding a measurement shares the unlocked percentage. Replacing a measurement clears its lock. If removing one
+            would leave only locked weights below 100%, unlock a remaining measurement first. Filters keep your locks.
+            Choose Equal weights to clear locks and restore equal shares without losing your selections. Every selected
+            result and score is required, even at 0% weight. Measured zero counts. Shrinkage ranks closest to zero.
             Open How the combined score works to see how the values become points. Range uses all exported results for that
             test and setup before filtering. Filters keep the selected weights. Returning to one measurement, Reset all
-            and reloading restore equal weighting. Reset all also clears the choices and restores both filters. These
+            and reloading clear locks and restore equal weighting. Reset all also clears the choices and restores both filters. These
             settings stay in this page and never change the database or the Overall rating.
 
             In the Filament Database tab, Flexural Performance contains five bar charts. Extended Flexural Analysis provides

@@ -71,6 +71,9 @@ public static class FilamentSelectorWebsiteService
                result.Contains("id=\"selectorEqual\" aria-pressed=\"true\"", StringComparison.Ordinal) &&
                result.Contains("id=\"selectorCustom\" aria-pressed=\"false\"", StringComparison.Ordinal) &&
                result.Contains("id=\"selectorWeightGuide\" hidden", StringComparison.Ordinal) &&
+               result.Contains("id=\"selectorLockTemplate\"", StringComparison.Ordinal) &&
+               result.Contains("id=\"selectorLockStatus\" role=\"status\"", StringComparison.Ordinal) &&
+               result.Contains("class=\"fs-lock\" aria-pressed=\"false\"", StringComparison.Ordinal) &&
                result.Contains("Combined score", StringComparison.Ordinal) &&
                Apply(result) == result && Apply(stale) == result;
     }

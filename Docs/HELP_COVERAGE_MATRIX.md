@@ -2,7 +2,7 @@
 
 | Surface | Help destination | Coverage |
 |---|---|---|
-| Website → Filament Selector | `website.preview` | All manufacturers and All materials by default. One measurement sorts by value. Two to five use Equal weights by default. Custom weights offers sliders and numeric percentages with automatic balancing to 100%. All selected results are required. Covers scoring scales, measured zeros and Reset all. |
+| Website → Filament Selector | `website.preview` | All manufacturers and All materials by default. One measurement sorts by value. Two to five use Equal weights by default. Custom weights offers percentage sliders and fields with individual locks. Unlocked weights share the remainder. All selected results are required. Covers measurement changes, scoring scales, measured zeros and Reset all. |
 
 ## Shared Overall rating · 2026-12-28
 

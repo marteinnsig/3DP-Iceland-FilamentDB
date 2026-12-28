@@ -22,8 +22,17 @@
 #selectorWeightMode button{cursor:pointer;padding:8px 13px;background:transparent;color:#b6c9df;border:0;border-radius:8px;font:inherit;font-size:14px;font-weight:600;min-height:34px;width:auto}
 #selectorWeightMode button:hover{color:white;background:#20344b}
 #selectorWeightMode button[aria-pressed=true]{background:#24474f;color:#93f4e7}
-.fs-weight{display:flex;align-items:center;gap:10px;margin-top:10px}
+.fs-weight{display:flex;align-items:center;gap:7px;margin-top:10px}
 .fs-weight input[type=range]{flex:1;min-width:0;width:100%;height:32px;accent-color:var(--fs-accent);cursor:pointer;padding:0;margin:0;border:0;background:transparent}
+.fs-weight input:disabled{cursor:default}
+.fs-weight input[type=range]:disabled{opacity:.65}
+.fs-weight .fs-lock{display:grid;place-items:center;width:36px;height:36px;padding:0;flex:none;border-radius:8px;border:1px solid #465975;background:#121d30;color:#b6c9df;cursor:pointer}
+.fs-weight .fs-lock:hover{border-color:#86b6e8;color:#fff}
+.fs-weight .fs-lock[aria-pressed=true]{background:var(--fs-accent);border-color:var(--fs-accent);color:#102737}
+.fs-lock[aria-pressed=true] .fs-open,.fs-lock[aria-pressed=false] .fs-closed{display:none}
+.fs-weight.locked .fs-pct{border-color:#4ba69e;background:#163239}
+#selectorLockStatus{display:block;color:var(--fs-accent);margin-top:4px}
+#selectorLockStatus:empty{display:none}
 .fs-pct{display:flex;align-items:center;gap:2px;background:#0c1526;border:1px solid #465975;border-radius:8px;padding-right:8px;color:var(--fs-muted);font-size:14px}
 .fs-pct input[type=number]{width:57px;min-width:0;height:34px;background:transparent;color:var(--fs-accent);font:inherit;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;padding:5px;border:0;appearance:textfield}
 .fs-pct input::-webkit-inner-spin-button,.fs-pct input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
@@ -52,10 +61,11 @@
 #selectorScoring summary{cursor:pointer;color:var(--fs-accent);width:fit-content}
 #selectorScoring p{margin:6px 0}
 .fs-scroll tbody tr:last-child>*{border-bottom:0}
+@media(min-width:1061px) and (max-width:1170px){#selectorWeightGuide:not([hidden])~.fs-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:1060px){.fs-choices{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:720px){.fs-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.fs-scroll tr>:nth-child(2){min-width:170px}.fs-scroll th,.fs-scroll td{font-size:14px;min-width:106px;padding:10px}.fs-scroll tr>:first-child{min-width:30px;padding:8px 5px}}
 @media(max-width:540px){.fs-filters,.fs-choices{grid-template-columns:1fr;gap:12px}.fs-filters{margin:15px 0;padding-bottom:16px}.fs-choice{display:grid;grid-template-columns:32px minmax(0,1fr);align-items:center}.fs-choice label{font-size:0;margin:0;gap:0}.fs-caption,.fs-weight{grid-column:2}.fs-panel select{height:43px}.fs-title svg{display:none}#selectorReset{padding:8px 10px;font-size:13px}.fs-title h1{font-size:22px}.fs-title{gap:6px}
-  #selectorWeightMode{width:100%}#selectorWeightMode button{flex:1;padding:8px 4px;font-size:13px}.fs-weight{margin-top:6px}.fs-pct input[type=number]{font-size:16px;height:38px}
+  #selectorWeightMode{width:100%}#selectorWeightMode button{flex:1;padding:8px 4px;font-size:13px}.fs-weight{margin-top:6px}.fs-pct input[type=number]{font-size:16px;height:38px}.fs-weight .fs-lock{width:40px;height:40px}
 }
 @media(max-width:720px){
   html[data-portal-route="filament-selector"] .portal-navigation{position:static}
@@ -89,12 +99,23 @@
       </div>
     </div>
     <p class="fs-note" id="selectorGuide">Choose one measurement to rank by its value. Additional measurements count equally by default. Only filaments with all selected measurements are ranked.</p>
-    <p class="fs-note" id="selectorWeightGuide" hidden>Drag a slider or type a percentage. Later measurements adjust first to keep the total at 100%. All selected measurements are required, even at 0%.</p>
+    <p class="fs-note" id="selectorWeightGuide" hidden>Drag a slider or type a percentage. Lock a weight to keep it fixed. Unlocked weights adjust to keep the total at 100%. All selected measurements are required, even at 0%.<span id="selectorLockStatus" role="status"></span></p>
+    <template id="selectorLockTemplate">
+      <button type="button" class="fs-lock" aria-pressed="false" aria-describedby="selectorLockStatus">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <rect x="4" y="10" width="16" height="12" rx="3"/>
+          <path class="fs-open" d="M8 10V6a4 4 0 0 1 7.9-1"/>
+          <path class="fs-closed" d="M8 10V6a4 4 0 0 1 8 0v4"/>
+          <path d="M12 15v2"/>
+        </svg>
+      </button>
+    </template>
     <div class="fs-choices" id="selectorChoices" role="group" aria-labelledby="selectorPriorities" aria-describedby="selectorGuide"></div>
     <details id="selectorScoring" hidden>
       <summary>How the combined score works</summary>
       <p>Each selected measurement earns up to 100 points. The combined score is the weighted average of these points before rounding. A filament needs a score for every selection. Measured zero counts.</p>
-      <p>Equal weights gives every measurement the same share. With Custom weights, set percentages in order from the first measurement. A 75% weight on tensile strength and 25% on Izod gives tensile strength three times the influence. Choose Equal weights to start over without clearing your filters or measurements.</p>
+      <p>Equal weights gives every measurement the same share and clears all locks. With Custom weights, set percentages in order. Later unlocked measurements adjust first.</p>
+      <p>For example, lock tensile strength at 50% to split the other 50% between Izod and Charpy. Select the padlock again to unlock it. Changing a measurement clears its lock. The other locks stay in place.</p>
       <p>Each tensile orientation uses its own reading against the 80 MPa reference. Shrinkage scores highest at zero. Measurements without a fixed scale use the range across the full dataset for that test and setup. If all readings match, each earns 50 points. Changing filters keeps these scales fixed.</p>
     </details>
   </div>
@@ -225,18 +246,49 @@ function distribute(parts,total=fullWeight){
     return share;
   });
 }
-function adjustWeight(weights,index,value){
+function weightBudget(weights,locked){
+  const open=[];
+  let available=fullWeight;
+  weights.forEach((value,i)=>{
+    if(locked[i])available-=value;
+    else open.push(i);
+  });
+  return {open,available};
+}
+function adjustWeight(weights,index,value,locked=[]){
   const result=weights.slice();
-  result[index]=value;
-  let remaining=fullWeight-value;
-  // Keep earlier entries where possible. Editing the last field balances against its neighbour.
-  const keep=Math.min(index,weights.length-2);
+  const {open,available}=weightBudget(weights,locked);
+  const position=open.indexOf(index);
+  if(position<0||open.length<2||!available)return result;
+  result[index]=Math.min(available,Math.max(0,value));
+  let remaining=available-result[index];
+  // Apply the same adjustment order within the unlocked measurements only.
+  const keep=Math.min(position,open.length-2);
   for(let i=0;i<keep;i++){
-    result[i]=Math.min(remaining,weights[i]);
-    remaining-=result[i];
+    const slot=open[i];
+    result[slot]=Math.min(remaining,weights[slot]);
+    remaining-=result[slot];
   }
-  if(index===weights.length-1)result[index-1]=remaining;
-  else result.splice(index+1,weights.length,...distribute(weights.slice(index+1),remaining));
+  const rest=position===open.length-1?[open[position-1]]:open.slice(position+1);
+  const shares=distribute(rest.map(i=>weights[i]),remaining);
+  rest.forEach((slot,i)=>result[slot]=shares[i]);
+  return result;
+}
+function resizeWeights(weights,locked,removeIndex){
+  const result=weights.slice(),flags=locked.slice();
+  if(removeIndex!==undefined){
+    result.splice(removeIndex,1);
+    flags.splice(removeIndex,1);
+  }
+  const {open,available}=weightBudget(result,flags);
+  // A new measurement shares the free budget. Removing the last free share
+  // is impossible if all remaining weights are locked below 100%.
+  const add=removeIndex===undefined;
+  if(!add&&!open.length&&available)return null;
+  const share=add?Math.round(available/(open.length+1)):0;
+  const scaled=distribute(open.map(i=>result[i]),available-share);
+  open.forEach((slot,i)=>result[slot]=scaled[i]);
+  if(add)result.push(share);
   return result;
 }
 
@@ -283,12 +335,31 @@ function init(){
   fillFilter(type,'type');
   const selects=[],editors=[];
   const equalButton=byId('selectorEqual'),customButton=byId('selectorCustom');
-  let weights=null,frame;
+  const lockedKeys=new Set(),lockStatus=byId('selectorLockStatus');
+  let selected=[],weights=null,frame;
+  const lockFlags=()=>selected.map(metric=>lockedKeys.has(metric.key));
   function showWeights(active){
-    editors.forEach(({field,slider,input},i)=>{
+    const locked=lockFlags();
+    const {open,available}=weightBudget(weights||[],locked);
+    const fixed=open.length<2||available===0;
+    let message='';
+    if(lockedKeys.size){
+      message=(fullWeight-available)/10+'% locked. ';
+      if(!available)message+='Unlock a positive weight to change the split.';
+      else if(fixed)message+='Keep at least two measurements unlocked to change the split.';
+      else message+=available/10+'% shared by '+open.length+' unlocked measurements.';
+    }
+    if(lockStatus.textContent!==message)lockStatus.textContent=message;
+    editors.forEach(({field,slider,input,lock},i)=>{
       field.hidden=!weights||i>=weights.length;
       if(field.hidden)return;
       const label=metrics.get(selects[i].value).label+' weight';
+      field.classList.toggle('locked',locked[i]);
+      lock.setAttribute('aria-label','Lock '+label);
+      lock.setAttribute('aria-pressed',String(locked[i]));
+      lock.title=(locked[i]?'Unlock ':'Lock ')+label;
+      slider.disabled=input.disabled=locked[i]||fixed;
+      slider.max=input.max=locked[i]||!available?100:available/10;
       slider.setAttribute('aria-label',label);
       input.setAttribute('aria-label',label+' in percent');
       const percent=weights[i]/10;
@@ -299,6 +370,14 @@ function init(){
   }
   function weightEditor(index){
     const field=element('div'),pct=element('span'),slider=element('input'),input=element('input');
+    const lock=byId('selectorLockTemplate').content.firstElementChild.cloneNode(true);
+    lock.id='selectorLock'+(index+1);
+    lock.addEventListener('click',()=>{
+      const key=selected[index].key;
+      if(lockedKeys.has(key))lockedKeys.delete(key);
+      else lockedKeys.add(key);
+      showWeights();
+    });
     field.className='fs-weight';
     pct.className='fs-pct';
     slider.type='range';
@@ -309,17 +388,16 @@ function init(){
     let start;
     for(const control of [slider,input]){
       control.min='0';
-      control.max='100';
       control.step='0.1';
       control.autocomplete='off';
       control.setAttribute('aria-describedby','selectorWeightGuide');
       control.addEventListener('input',()=>{
         const value=control.valueAsNumber;
-        if(!Number.isFinite(value))return;
+        if(control.disabled||!Number.isFinite(value))return;
         // Use the same baseline throughout a drag or while typing a multi-digit number.
         start??=weights;
-        const bounded=Math.min(100,Math.max(0,value));
-        weights=adjustWeight(start,index,Math.round(bounded*10));
+        const bounded=Math.min(Number(control.max),Math.max(0,value));
+        weights=adjustWeight(start,index,Math.round(bounded*10),lockFlags());
         showWeights(value===bounded?control:null);
         cancelAnimationFrame(frame);
         frame=requestAnimationFrame(renderTable);
@@ -333,8 +411,8 @@ function init(){
     }
     input.addEventListener('keydown',event=>{if(event.key==='Enter')input.blur()});
     pct.append(input,element('span','%'));
-    field.append(slider,pct);
-    editors.push({field,slider,input});
+    field.append(slider,pct,lock);
+    editors.push({field,slider,input,lock});
     return field;
   }
   for(let i=1;i<=5;i++){
@@ -364,17 +442,24 @@ function init(){
       groups.get(metric.group).append(option);
     }
     select.addEventListener('change',()=>{
+      const previous=selected[i-1];
       if(!select.value){
         if(i===1)for(const other of selects)other.value='';
         else{
-          if(weights)weights=distribute(weights.filter((_,pos)=>pos!==i-1));
+          if(weights&&weights.length>2){
+            const next=resizeWeights(weights,lockFlags(),i-1);
+            if(!next){
+              select.value=previous.key;
+              lockStatus.textContent='Unlock a remaining measurement before removing this one so the weights can total 100%.';
+              return;
+            }
+            weights=next;
+          }
           for(let pos=i-1;pos<selects.length-1;pos++)selects[pos].value=selects[pos+1].value;
           selects.at(-1).value='';
         }
-      }else if(weights&&i>weights.length){
-        const share=Math.round(fullWeight/i);
-        weights=[...distribute(weights,fullWeight-share),share];
-      }
+      }else if(weights&&!previous)weights=resizeWeights(weights,lockFlags());
+      if(previous&&previous.key!==select.value)lockedKeys.delete(previous.key);
       render();
     });
     field.append(label,select,weightEditor(i-1),caption);
@@ -382,12 +467,12 @@ function init(){
     selects.push(select);
   }
 
-  let selected=[];
   function render(){
     const keys=selects.map(s=>s.value).filter(Boolean);
     selected=keys.map(key=>metrics.get(key));
     const combined=selected.length>1;
     if(!combined)weights=null;
+    if(!weights)lockedKeys.clear();
     byId('selectorWeightMode').hidden=!combined;
     equalButton.setAttribute('aria-pressed',String(!weights));
     customButton.setAttribute('aria-pressed',String(!!weights));
